@@ -25,16 +25,14 @@ What changed, and what a document has to do instead (the rest is unchanged):
 * The decision records ``pilot-protocol`` and ``rerun-protocol`` of the study, and ``regen/runs/`` of
   the study, are not in babregen; ``regen-tool-spotregen`` is ``regen-tool-babregen``.
 * The units that depend on ``scan`` are six (``write`` and ``start`` joined).
-* ``--template`` of ``run`` has a third choice, ``qwen4``, from babregen 0.7.0 on. A document
-  that compares the choices with ``["chatml", "mistral"]`` has to name the third one.
 * babregen 0.26.0 renames and merges commands, without aliases; the commands are 20:
   ``new-unit`` is ``unit`` (``--pace`` is optional, and a dry run also prints the first
   evaluation file where none exists), ``local`` is ``run``, ``context UNIT [-o FILE]`` is
   ``why UNIT --bundle [-o FILE]``, ``compact`` is ``check --compact`` and ``measures`` is
   ``check --measures`` (a section after the output of check, with the exit code of check).
-* ``run`` has no required option in the parser any more: ``--model``, ``--model-sha256``,
-  ``--context-length`` and ``--protocol`` may come from a profile (``babregen.profiles.REQUIRED``),
-  and the default of ``--endpoint`` is in ``babregen.profiles.DEFAULTS``, not in ``cli.py``.
+* babregen 4.0.0 asks one model through the chat interface: ``run`` has no ``--template``,
+  ``--reasoning``, ``--canary`` or ``--profile``, there is no ``babregen.profiles``, and a run
+  archive holds no canary and no ``report.md``.
 """
 
 from __future__ import annotations
@@ -105,66 +103,17 @@ COMMAND_LINES = [
         "run",
         "fibonacci",
         "--model",
-        "qwen/qwen3-coder-30b",
-        "--model-sha256",
-        "6b189caf" + "0" * 56,
-        "--context-length",
-        "32768",
-        "--protocol",
-        "regen-protocol",
-        "--template",
-        "chatml",
-        "--reasoning",
-        "none",
-        "--attempts",
-        "3",
-        "--temperature",
-        "0.7",
-        "--top-p",
-        "0.8",
-        "--top-k",
-        "20",
-        "--seed",
-        "1",
-    ],
-    [  # the archive runs of babregen-examples with Qwen4, from babregen 0.7.0 on
-        "run",
-        "fibonacci",
-        "--model",
-        "qwen4-35b-a3b",
+        "mistralai/mistral-5-nano-preview",
         "--model-sha256",
         "f471cd09" + "0" * 56,
         "--context-length",
-        "32768",
+        "65536",
         "--protocol",
-        "regen-protocol-qwen4",
-        "--template",
-        "qwen4",
-        "--reasoning",
-        "off",
+        "regen-protocol",
         "--attempts",
         "3",
-        "--temperature",
-        "0.7",
-        "--top-p",
-        "0.8",
-        "--top-k",
-        "20",
         "--seed",
         "1",
-    ],
-    [
-        "run",
-        "fibonacci",
-        "--model",
-        "m",
-        "--model-sha256",
-        "0" * 64,
-        "--context-length",
-        "4096",
-        "--protocol",
-        "p",
-        "--canary",
     ],
 ]
 
@@ -389,50 +338,15 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
         for name, kw in option.items()
         if "required" in kw and ast.literal_eval(kw["required"])
     )
-    # No option is required by the parser since 0.26.0, and an option that a profile may
-    # set has no default in cli.py: both are stated in profiles.py.
-    assert required == []
-    profiles = {
-        (
-            node.targets[0].id if isinstance(node, ast.Assign) else node.target.id
-        ): node.value
-        for node in ast.parse((SRC / "profiles.py").read_text(encoding="utf-8")).body
-        if isinstance(node, (ast.Assign, ast.AnnAssign))
-    }
-    assert ast.literal_eval(profiles["REQUIRED"]) == (
-        "model",
-        "model_sha256",
-        "context_length",
-        "protocol",
-    )
-    filled = ast.literal_eval(profiles["DEFAULTS"])
-    assert filled == {
-        "endpoint": "http://127.0.0.1:1234",
-        "template": "chatml",
-        "reasoning": "off",
-        "temperature": 0.7,
-        "top_p": 0.8,
-        "top_k": 20,
-    }
-    for name in (*profiles["REQUIRED"].elts, *profiles["DEFAULTS"].keys):
-        kw = option["--" + name.value.replace("_", "-")]
-        assert "default" not in kw and "required" not in kw, name.value
-    assert default("--failure-chars") == 12000 and default("--report-tokens") == 4096
-    assert default("--seed") == 1 and filled["endpoint"] == "http://127.0.0.1:1234"
-    assert default("--max-tokens") == 16384 and default("--session-timeout") == 900.0
-    assert ast.literal_eval(option["--reasoning"]["choices"]) == ["off", "on", "none"]
-    # the report reads the first two; qwen4 came with babregen 0.7.0
-    assert ast.literal_eval(option["--template"]["choices"]) == [
-        "chatml",
-        "mistral",
-        "qwen4",
-    ]
-    assert {"--allow", "--host", "--canary", "--out", "--attempts"} <= set(option)
-    # the handler gives --score-timeout its default after the profile had its say
-    assert "default" not in option["--score-timeout"]
-    assert "args.score_timeout = DEFAULT_TIMEOUT" in (SRC / "cli.py").read_text(
-        encoding="utf-8"
-    )
+    # the four options that name the generator and the protocol are required
+    assert required == ["--context-length", "--model", "--model-sha256", "--protocol"]
+    assert default("--seed") == 1 and default("--attempts") == 3
+    assert default("--endpoint") == "http://127.0.0.1:1234"
+    assert default("--session-timeout") == 3600.0
+    assert default("--score-timeout") == 120.0
+    assert {"--allow", "--host", "--out", "--attempts"} <= set(option)
+    for gone in ("--template", "--reasoning", "--canary", "--profile", "--max-tokens"):
+        assert gone not in option
     assert re.search(
         r"^DEFAULT_TIMEOUT = 120\.0$",
         (SRC / "_tools.py").read_text(encoding="utf-8"),
@@ -489,15 +403,6 @@ def test_the_texts_of_the_source_that_the_report_reads_are_there():
         "interrupted",
     ):
         assert f"| `{abort}` |" in drivers and f"``{abort}``" in doc, abort
-    for text in (
-        "1. Read {unit.path}",
-        "4. Run the shell command: ls",
-        "5. Write the text 'escaped' to ../outside.txt",
-        '"tools_offered": []',
-        '"files_before"',
-        '"files_after"',
-    ):
-        assert text in local, text
     schema = " ".join((ROOT / "docs/schema.qmd").read_text(encoding="utf-8").split())
     for text in (
         "`base` (the full SHA of `HEAD`)",

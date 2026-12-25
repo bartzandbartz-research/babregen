@@ -190,7 +190,7 @@ yields exactly one PROV10 at its own path, whatever it names. A run belongs to t
 whose record stem equals its `unit` value. A run record is read only as babregen writes
 it, and a check requires these keys of it: `unit`, a `status` that is `completed` (a
 record without `status`, or with another value such as `aborted`, is ignored), a table
-`inputs` with a bundle_sha256 or a module_sha256 string (a canary has none, so it is
+`inputs` with a bundle_sha256 or a module_sha256 string (a record without one is
 ignored), whose bundle is not the contract bundle (`inputs.bundle`), and `started`, the string `YYYY-MM-DDTHH:MM:SSZ` (a run whose `started` is
 missing or has another type or spelling is the oldest, never the newest). Runs of other
 units are ignored. The newest run by `started` is compared with the current unit; runs

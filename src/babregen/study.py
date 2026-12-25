@@ -6,10 +6,10 @@
 A study is a directory below ``regen/runs/`` in which the steps of a protocol leave their
 files. `read_study` reads them by their place:
 
-- ``DIR/<run>/run.toml``: a run of ``babregen run``; one with the protocol ``canary`` is
-  a canary. Next to it, ``evaluations-<n>.txt`` names the evaluations that the candidate
-  of attempt n fails, ``<module>-<n>.py`` is that candidate, ``sessions.jsonl`` holds the
-  replies of the generator, and ``report.md`` is its gap report;
+- ``DIR/<run>/run.toml``: a run of ``babregen run``. Next to it,
+  ``evaluations-<n>.txt`` names the evaluations that the candidate of attempt n fails,
+  ``<module>-<n>.py`` is that candidate and ``sessions.jsonl`` holds the replies of the
+  generator;
 - ``DIR/controls/<name>/run.toml``: a control scored with ``babregen score``. A name that
   ends in ``-positive`` is expected to be accepted, one that ends in ``-negative`` to be
   rejected; another name carries no expectation. The plan of ``regen/ui.toml`` states the
@@ -295,11 +295,6 @@ class _ControlRow(TypedDict):
     evaluations: str
 
 
-class _CanaryRow(TypedDict):
-    name: str
-    status: object
-
-
 class _MutantRow(TypedDict):
     id: str
     line: object
@@ -433,12 +428,6 @@ class _RepairRow(TypedDict):
     added: tuple[str, ...]
 
 
-class _GapReportRow(TypedDict):
-    run: str
-    unit: str
-    items: tuple[str, ...]
-
-
 class _IntentRow(TypedDict):
     unit: str
     id: str
@@ -468,11 +457,11 @@ class Recommendation:
         check (str): How the maintainer sees that the action worked; empty if the tool
             has no such test.
         rule (str): The name of the rule that gave the recommendation, such as
-            ``verdict``, ``first-failure`` or ``gap-reports``.
+            ``verdict`` or ``first-failure``.
         unit (str): The unit that the finding is about; empty for none or several.
         subject (tuple[str, ...]): What the finding is about: the mutant ids of the
             rules ``verdict``, ``second-rating`` and ``equivalent``, the evaluation of
-            ``first-failure``, the intent ids of ``gap-reports``, else the controls or
+            ``first-failure``, else the controls or
             runs.
         short (str): The finding in a few words, for the table of the decisions.
         todo (str): What to do in a few words, for the same table.
@@ -526,7 +515,6 @@ class Study:
             module, or None), ``timed_out`` (the mutants that the time limit killed, or
             None if the report holds no ``detail``) and ``details`` (one mapping for each
             survivor: ``id``, ``line``, ``operator``, ``original``, ``mutated``).
-        canaries (tuple[Mapping[str, object], ...]): ``name``, ``status``.
         runs (tuple[Mapping[str, object], ...]): ``name``, ``unit``, ``seed``,
             ``status``, ``accepted`` (None without a verdict), ``attempts``,
             ``reproduction`` (``reproduced``, ``differs``, ``not done`` or ``-``),
@@ -577,9 +565,6 @@ class Study:
             scored candidate fails and a later one passes: ``run``, ``unit``, ``files``
             (the two candidates, relative to the project root), ``removed`` and
             ``added`` (the lines of code that differ, without comments).
-        gap_reports (tuple[Mapping[str, object], ...]): One row for each ``report.md``
-            of a run: ``run``, ``unit`` and ``items`` (the ids of the intent items of
-            the unit that the text names).
         intent (tuple[Mapping[str, object], ...]): The intent items of the units of the
             study: ``unit``, ``id``, ``invariant``, ``evaluations`` and ``at`` (``base
             commit`` if git gave the unit record of the base commit, else ``working
@@ -606,7 +591,7 @@ class Study:
         differences (tuple[str, ...]): One line for each difference of `integrity`, with
             the file. Each of them is also in `deviations`.
         order (tuple[Mapping[str, object], ...]): The stages in the order of the
-            protocol, controls, canary, runs, reproduction and rating of the gate:
+            protocol, controls, runs, reproduction and rating of the gate:
             ``stage``, ``records`` (for the gate, its ratings),
             ``started`` (the earliest time) and ``finished`` (the latest), ``-`` for a
             time that no record holds.
@@ -670,7 +655,6 @@ class Study:
     protocol: _ProtocolRow
     controls: tuple[_ControlRow, ...]
     mutation: tuple[_MutationRow, ...]
-    canaries: tuple[_CanaryRow, ...]
     runs: tuple[_RunRow, ...]
     gate: str
     verdicts: tuple[_VerdictRow, ...]
@@ -680,7 +664,6 @@ class Study:
     recommendations: tuple[Recommendation, ...]
     attempts: tuple[_AttemptRow, ...] = ()
     repairs: tuple[_RepairRow, ...] = ()
-    gap_reports: tuple[_GapReportRow, ...] = ()
     intent: tuple[_IntentRow, ...] = ()
     confirmed: tuple[str, ...] = ()
     drafts: tuple[DraftComparison, ...] = ()
@@ -861,8 +844,7 @@ def _replies(directory: Path) -> dict[object, str]:
     for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             entry = json.loads(line)
-            choice = entry["reply"]["choices"][0]
-            text = choice.get("text") or choice.get("message", {}).get("content")
+            text = entry["reply"]["choices"][0]["message"]["content"]
             if isinstance(text, str):
                 found[entry["session"]["n"]] = text
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
@@ -1389,7 +1371,6 @@ _TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 _STAGES = (
     "controls",
-    "canary",
     "runs",
     "reproduction",
     "rating of the gate",
@@ -1398,13 +1379,11 @@ _STAGES = (
 )
 _BEFORE = (
     ("controls", "runs"),
-    ("canary", "runs"),
     ("runs", "reproduction"),
     ("reproduction", "rating of the gate"),
 )
 _THE = {
     "controls": "the controls",
-    "canary": "the canary",
     "runs": "the runs",
     "reproduction": "the reproduction",
     "rating of the gate": "the rating of the gate",
@@ -1473,7 +1452,7 @@ def _order(
                 f"at {last[before]}"
             )
     words = (
-        "that the report expects: the controls and the canary before the first run, "
+        "that the report expects: the controls before the first run, "
         "the runs before the reproduction, and the reproduction before the first "
         "rating of the gate"
     )
@@ -1590,8 +1569,7 @@ def _recorded(path: Path) -> tuple[list[_RecordedRow], str]:
 def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     """Read a study directory (see the module text for the places of the files).
 
-    The function reads TOML files, the lists of failing evaluations and the gap reports
-    of the runs. It asks git for the tags of the base commit and for
+    The function reads TOML files and the lists of failing evaluations of the runs. It asks git for the tags of the base commit and for
     ``regen/architecture.toml`` and the unit records at that commit. Without git, or
     outside a repository, the tags and the citation are left out, and the intent items
     are those of the working tree. It also drafts the unit records of the study anew at
@@ -1663,19 +1641,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     plan = ui.plan if inside and ui.study_dir == rel else None
     again = dict(_records(path / "rescore"))
     runs: list[_RunRow] = []
-    canaries: list[_CanaryRow] = []
     raw: list[Row] = []
     attempts: list[_AttemptRow] = []
     repairs: list[_RepairRow] = []
-    reports: list[tuple[str, str, str]] = []
     generated: list[tuple[str, str, Row]] = []
-    canary_records: list[Row] = []
     for name, record in sorted(_records(path), key=lambda r: _run_key(spec, *r)):
-        if record.get("protocol") == "canary":
-            canaries.append({"name": name, "status": record.get("status", "")})
-            canary_records.append(record)
-            raw.append(record)
-            continue
         if record.get("protocol") == "score":
             continue  # a candidate scored by hand is no run of the generator
         raw.append(record)
@@ -1687,9 +1657,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         repair = _repair(path / name, rel, mine)
         if repair is not None:
             repairs.append(repair)
-        if (path / name / "report.md").is_file():
-            text = (path / name / "report.md").read_text("utf-8", errors="replace")
-            reports.append((name, unit, text))
         kept = _kept(path / name, final.get("attempt"))
         runs.append(
             {
@@ -1873,8 +1840,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 {
                     str(_table(r, "generator")["attempts"])
                     for r in raw
-                    if r.get("protocol") != "canary"
-                    and "attempts" in _table(r, "generator")
+                    if "attempts" in _table(r, "generator")
                 }
             )
         ),
@@ -1898,19 +1864,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     )
     units = sorted({str(r["unit"]) for r in runs} | {str(m["unit"]) for m in mutation})
     intent = _intent(spec, root, first_base, units)
-    gap_reports: list[_GapReportRow] = [
-        {
-            "run": name,
-            "unit": unit,
-            "items": tuple(
-                str(i["id"])
-                for i in intent
-                if i["unit"] == unit
-                and re.search(rf"(?<![\w-]){re.escape(str(i['id']))}(?![\w-])", text)
-            ),
-        }
-        for name, unit, text in reports
-    ]
     drafts, drafts_note = _drafts(
         root,
         protocol["base"],
@@ -1925,7 +1878,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         path,
         {
             "controls": [r for _, r in scored],
-            "canary": canary_records,
             "runs": [r for _, _, r in generated],
             "reproduction": list(again.values()),
             "changes": [_toml(f) for f in (path / CHANGES).glob("*/*/run.toml")],
@@ -1939,7 +1891,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         protocol=protocol,
         controls=tuple(controls),
         mutation=tuple(mutation),
-        canaries=tuple(canaries),
         runs=tuple(runs),
         gate=gate,
         verdicts=tuple(verdicts),
@@ -1949,7 +1900,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         recommendations=(),
         attempts=tuple(attempts),
         repairs=tuple(repairs),
-        gap_reports=tuple(gap_reports),
         intent=tuple(intent),
         drafts=drafts,
         drafts_note=drafts_note,
@@ -2069,8 +2019,7 @@ def _follows(
     earlier = [
         (_full_unit(spec, str(record.get("unit", ""))), record.get("accepted"))
         for _, record in _records(before)
-        if record.get("protocol") not in ("canary", "score")
-        and record.get("status") == "completed"
+        if record.get("protocol") != "score" and record.get("status") == "completed"
     ]
     reports = [_toml(file) for file in sorted((before / "mutation").glob("*.toml"))]
     scored: list[Row] = [
@@ -2091,8 +2040,7 @@ def _follows(
             str(_table(record, "generator").get("seed", "")),
         )
         for _, record in _records(before)
-        if record.get("protocol") not in ("canary", "score")
-        and record.get("status") == "completed"
+        if record.get("protocol") != "score" and record.get("status") == "completed"
     }
     # every run of this study has a run of the study before with its unit and seed
     out["same_seeds"] = (
@@ -2417,17 +2365,6 @@ def _deviations(
                     f"({', '.join(names)}). A protocol that repeats only aborted runs "
                     "must name this repetition"
                 )
-    if study.runs and not study.canaries:
-        found.append("the runs have no canary")
-    for canary in study.canaries:
-        if canary["status"] != "completed":
-            found.append(f"the canary {canary['name']} is {canary['status']}")
-    done = [str(c["name"]) for c in study.canaries if c["status"] == "completed"]
-    if len(done) > 1:
-        found.append(
-            f"the study has {len(done)} completed canaries ({', '.join(done)}); a "
-            "protocol names one"
-        )
     for control in study.controls:
         expected = control["expected"]
         if expected is not None and control["accepted"] is not expected:
@@ -2832,14 +2769,6 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 )
                 for word, times in sorted(categories.items())
             ]
-            reports = [g for g in study.gap_reports if g["unit"] == unit]
-            for item in items:
-                named = sum(1 for g in reports if item["id"] in g["items"])
-                if named:
-                    evidence.append(
-                        f"the gap reports of {named} of {len(reports)} runs of the unit "
-                        f"name {item['id']} (a statement of the generator, no finding)"
-                    )
             action = (
                 "The finding is a cost: each of these runs spends an attempt on the "
                 "repair, and a run is rejected when the repair gives no better "
@@ -3095,64 +3024,6 @@ def _unit_test_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
     return found
 
 
-def _gap_reports(spec: RegenSpec, study: Study) -> list[Recommendation]:
-    """The intent items that the gap reports of a unit name, as a place to read."""
-    found: list[Recommendation] = []
-    for unit in sorted({str(g["unit"]) for g in study.gap_reports}):
-        reports = [g for g in study.gap_reports if g["unit"] == unit]
-        named = Counter(str(i) for g in reports for i in g["items"])
-        often = [
-            (item, times)
-            for item, times in sorted(named.items(), key=lambda kv: (-kv[1], kv[0]))
-            if 2 * times >= len(reports)
-        ]
-        if len(reports) < 2 or not often:
-            continue
-        rejected = [
-            str(r["name"])
-            for r in _rejected(study)
-            if r["unit"] == unit and any(g["run"] == r["name"] for g in reports)
-        ]
-        known = spec.units.get(unit)
-        naming = [str(g["run"]) for g in reports if often[0][0] in g["items"]]
-        naming = [r for r in naming if r in rejected] + [
-            r for r in naming if r not in rejected
-        ]
-        picked = [naming[i] for i in sorted({0, len(naming) // 2, len(naming) - 1})]
-        found.append(
-            Recommendation(
-                "specification",
-                f"the gap reports of {len(reports)} runs of {unit} name the intent "
-                "items "
-                + ", ".join(f"{item} ({times} reports)" for item, times in often),
-                f"Read what {_n(len(picked), 'report says', 'reports say')} about "
-                f"{often[0][0]}: {', '.join(picked)}"
-                + (", the rejected runs first" if rejected else "")
-                + ". Decide for each entry whether the bundle is silent, ambiguous or "
-                "clear, and change a record only where your own reading agrees.",
-                ", ".join(f"{study.path}/{run}/report.md" for run in picked)
-                + (f", regen/units/{Path(known.source).name}" if known else ""),
-                "low",
-                (
-                    (
-                        "a gap report is what the generator wrote about its bundle after "
-                        "the run: the statement of a model, no finding of the judge"
-                    ),
-                    *(
-                        [f"reports of rejected runs ({', '.join(rejected)})"]
-                        if rejected
-                        else []
-                    ),
-                ),
-                "",
-                rule="gap-reports",
-                unit=unit,
-                subject=tuple(item for item, _ in often),
-            )
-        )
-    return found
-
-
 def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
     found: list[Recommendation] = []
     path = study.path
@@ -3401,7 +3272,6 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 subject=tuple(ids),
             )
         )
-    found += _gap_reports(spec, study)
     if study.deviations:
         found.append(
             Recommendation(
@@ -4611,12 +4481,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 "The seconds of each run, summed over its sessions. The grey bar marks "
                 "the median of a unit.",
             ),
-            "Canary: "
-            + (
-                ", ".join(f"`{c['name']}` {c['status']}" for c in study.canaries)
-                or "none"
-            )
-            + ". Reproduction of the runs with a verdict: "
+            "Reproduction of the runs with a verdict: "
             + f"{reproduced['reproduced']} reproduced, {reproduced['differs']} differ, "
             + f"{reproduced['not done']} not scored again.",
             *_repeat_blocks(study),

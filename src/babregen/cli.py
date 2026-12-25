@@ -16,7 +16,7 @@ Subcommands, in the order of ``--help``::
     babregen score UNIT FILE [...]       # judge a candidate module (accept/2)
     babregen unit MODULE [--pace P] [--dry-run]
                                           # draft a unit record and a first evaluation file
-    babregen run UNIT [--profile NAME] [...]
+    babregen run UNIT --model M --protocol ID [...]
                                           # a local model server in short sessions
     babregen help [ID | example KIND | schema KIND] [-o FILE]
                                           # a check ID, a commented record, a JSON Schema
@@ -59,6 +59,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import traceback
 from collections.abc import Sequence
@@ -68,15 +69,16 @@ from typing import TYPE_CHECKING
 
 from babregen._tools import (
     DEFAULT_TIMEOUT,
-    MAX_TOKENS,
+    ENDPOINT,
+    SESSION_TIMEOUT,
     SUMMARY_TOKENS,
     ConfigurationError,
     ExternalToolError,
+    require_timeout,
 )
 from babregen.commands import add_command, order, position, registrars
 from babregen.commands._output import write_file
 from babregen.jsonout import error_document
-from babregen.profiles import choose_profile, fill_options
 from babregen.spec import (
     RegenSpec,
     SpecError,
@@ -84,6 +86,7 @@ from babregen.spec import (
     load_spec,
     resolve_unit,
 )
+from babregen.studyplan import Generator
 
 if TYPE_CHECKING:
     from babregen.mutation import MutantResult
@@ -110,8 +113,7 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
     """Register ``babregen run`` and every option of the driver.
 
     The options are defined here, not by the driver, so that building the parser and
-    printing ``babregen run --help`` import no driver module. An option that a profile
-    may set has no default here: `profiles.fill_options` gives it one.
+    printing ``babregen run --help`` import no driver module.
     """
     local = add_command(
         sub,
@@ -128,36 +130,33 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         "bundle and the scoring are those of HEAD.",
     )
     local.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
-    local.add_argument(
-        "--profile",
-        metavar="NAME",
-        help="a profile of regen/models.toml: the model, its hash, the context length, "
-        "the protocol and the settings of the generator; an option given here takes "
-        "precedence (default: the profile of the file if it holds exactly one)",
-    )
-    local.add_argument("--model", help="model identifier in LM Studio")
+    local.add_argument("--model", required=True, help="model identifier in LM Studio")
     local.add_argument(
         "--model-sha256",
+        required=True,
         metavar="HEX",
         help="SHA-256 of the model file (of the manifest of a model folder, see "
         "docs/drivers.qmd), 64 hexadecimal digits; recorded in run.toml, not verified",
     )
     local.add_argument(
         "--context-length",
+        required=True,
         type=int,
         metavar="N",
         help="context length the server loaded the model with; recorded in run.toml",
     )
     local.add_argument(
         "--protocol",
+        required=True,
         metavar="ID",
         help="id of the active decision record in regen/decisions/ that fixes the "
         "protocol of the run",
     )
     local.add_argument(
         "--endpoint",
+        default=ENDPOINT,
         help="URL of the LM Studio server; only a local address is accepted "
-        "(default: http://127.0.0.1:1234)",
+        "(default: %(default)s)",
     )
     local.add_argument(
         "--allow",
@@ -170,80 +169,36 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         "--host",
         default="",
         metavar="LABEL",
-        help="free label of this machine, recorded in run.toml and added to the "
-        "default run directory name; it is not looked up",
+        help="label of this machine, added to the default run directory name and "
+        "recorded in run.toml (default in run.toml: the short host name)",
     )
     local.add_argument("--attempts", type=int, default=3, help="generate + repairs")
     local.add_argument(
         "--out",
         type=Path,
         help="run directory, which must not exist or be empty (default: "
-        "regen/runs/<date>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/, with --canary "
-        "regen/runs/<date>-canary-<model>[-<host>][-r<k>]/; r<k> is the first repeat "
-        "that is free)",
+        "regen/runs/<date>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/; r<k> is the "
+        "first repeat that is free)",
     )
     local.add_argument(
-        "--reasoning",
-        choices=["off", "on", "none"],
-        help="off: append an empty think block to the prompt; on: open the think block, "
-        "the answer is the reply after </think>; none: append nothing (the model has "
-        "no reasoning mode)",
+        "--session-timeout",
+        type=float,
+        default=SESSION_TIMEOUT,
+        help="seconds the answer of a session may take (default: %(default)s)",
     )
-    local.add_argument(
-        "--template",
-        # keep in sync with drivers.local.TEMPLATES (cli may not import the driver);
-        # tests/test_cli.py::test_local_template_choices_are_the_templates_of_the_driver
-        choices=["chatml", "mistral", "qwen4"],
-        help="prompt format: chatml (Qwen3.x), mistral (Devstral, needs --reasoning "
-        "none) or qwen4 (Qwen4, needs --reasoning off)",
-    )
-    local.add_argument(
-        "--max-tokens",
-        type=int,
-        default=MAX_TOKENS,
-        help="tokens of the reply of one code session (default: %(default)s)",
-    )
-    local.add_argument(
-        "--report-tokens",
-        type=int,
-        default=4096,
-        help="tokens of the reply to the gap report and to the canary (default: %(default)s)",
-    )
-    local.add_argument("--session-timeout", type=float, default=900.0, help="seconds")
     local.add_argument(
         "--score-timeout",
         type=float,
+        default=DEFAULT_TIMEOUT,
         help="seconds each scoring call (a pytest run, a dependent check) may take, "
         "positive and finite; a run that exceeds it is killed and counts as a failed "
         "evaluation run",
     )
     local.add_argument(
-        "--failure-chars",
-        type=int,
-        default=12000,
-        help="upper bound, in characters, of the failure summary a repair prompt shows",
-    )
-    local.add_argument(
-        "--temperature",
-        type=float,
-        help="sampling temperature (default: 0.7)",
-    )
-    local.add_argument(
-        "--top-p",
-        type=float,
-        help="nucleus sampling threshold (default: 0.8)",
-    )
-    local.add_argument(
-        "--top-k",
-        type=int,
-        help="number of most likely tokens sampled from (default: 20)",
-    )
-    local.add_argument(
         "--seed",
         type=int,
         default=1,
-        help="seed of the first session and of the report; the session of attempt n "
-        "uses --seed + n - 1",
+        help="seed of the first session; the session of attempt n uses --seed + n - 1",
     )
     local.add_argument(
         "--python",
@@ -251,7 +206,6 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         help="interpreter that scores candidates "
         "(default: <root>/.venv/bin/python if present, else this interpreter)",
     )
-    local.add_argument("--canary", action="store_true", help="run the canary and stop")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -319,21 +273,41 @@ def _register_mutate(sub: argparse._SubParsersAction) -> None:
 
 
 def _local(args: argparse.Namespace, spec: RegenSpec) -> int:
-    """Run ``babregen run``; the driver module is imported only here.
-
-    The options that were not given are filled from the profile and then from the
-    defaults, so the driver gets every option as before.
-    """
+    """Run ``babregen run``; the driver module is imported only here."""
     # Imported here: lazy for the user, static for `babregen check`
     # (regen/architecture.toml lets only cli import the drivers).
-    from babregen.drivers.local import run_local
+    from babregen.drivers.local import rebuild
 
-    profile = choose_profile(spec.root, args.profile)
-    for key, value in fill_options(vars(args), profile).items():
-        setattr(args, key, value)
-    if args.score_timeout is None:
-        args.score_timeout = DEFAULT_TIMEOUT
-    return run_local(spec, resolve_unit(spec, args.unit), args)
+    require_timeout(args.session_timeout, "--session-timeout")
+    require_timeout(args.score_timeout, "--score-timeout")
+    sha256 = args.model_sha256.lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise ConfigurationError(
+            "--model-sha256 must be the 64 hexadecimal digits of the SHA-256 of the "
+            "model file or, for a model folder, of its manifest"
+        )
+    if args.context_length < 1:
+        raise ConfigurationError("--context-length must be a positive integer")
+    generator = Generator(
+        model=args.model,
+        model_sha256=sha256,
+        context_length=args.context_length,
+        session_timeout=args.session_timeout,
+        score_timeout=args.score_timeout,
+    )
+    return rebuild(
+        spec,
+        resolve_unit(spec, args.unit),
+        generator,
+        seed=args.seed,
+        protocol=args.protocol,
+        attempts=args.attempts,
+        endpoint=args.endpoint,
+        allow=args.allow,
+        host=args.host,
+        out=args.out,
+        python=args.python,
+    )
 
 
 def _mutate(args: argparse.Namespace, spec: RegenSpec) -> int:
@@ -410,7 +384,7 @@ def _register_report(sub: argparse._SubParsersAction) -> None:
     )
     report.add_argument(
         "--endpoint",
-        default="http://127.0.0.1:1234",
+        default=ENDPOINT,
         help="URL of the local server for --summary-model; only a local address is "
         "accepted (default: %(default)s)",
     )

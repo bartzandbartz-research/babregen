@@ -294,8 +294,8 @@ id = "JDG-10"
 scope = "RUN_KEYS, run_keys, score, final_table, attempt_counts, control_table, tool_table"
 invariant = """
 RUN_KEYS is the one description of the keys of a run.toml: rows (table, key, protocols,
-when, meaning), where the table `run` is the top level, the protocols are regeneration,
-canary and score, and `when` says when the key is written (always, aborted, completed,
+when, meaning), where the table `run` is the top level, the protocols are regeneration
+and score, and `when` says when the key is written (always, aborted, completed,
 final, wrote, unwritten, mismatch). run_keys(protocol, *conditions) returns, table by table, the keys
 that a run of that protocol has when the given conditions hold. The run.toml that score
 writes has exactly the keys run_keys gives for protocol score, a completed run with a final
@@ -308,7 +308,7 @@ that score and local write it the same way. In the same way attempt_counts(evalu
 returns the keys evaluations_* of an attempt that wrote a module, control_table(evaluations,
 dependents) the table control and tool_table(python, pytest, packages_sha256, timeout) the
 table tool, each with exactly the keys of run_keys and in their order. `run` has the further keys host,
-abort_class, report_error and the table control, and no key `served`. The table control
+abort_class and the table control, and no key `served`. The table control
 holds evaluations_passed, evaluations_failed, evaluations_errors, evaluations_skipped,
 dependents_passed and dependents_failed: the counts of the evaluations and of the dependents on the original module
 at the base, which must pass before the first session. An attempt of `run` whose reply
@@ -331,9 +331,9 @@ id = "JDG-12"
 scope = "rescore"
 invariant = """
 rescore scores the final candidate of every archived run again, at the base commit and
-with the scoring time limit of its run.toml, for one run directory or for every run
+with the scoring time limit and the bundle of its run.toml, for one run directory or for every run
 directory directly below a directory. It prints one line for each run: `reproduced`,
-`DIFFERS` with what differs, or `skipped` with the reason (a canary, an aborted run, a run
+`DIFFERS` with what differs, or `skipped` with the reason (an aborted run, a run
 that wrote no module), and a last line with the counts. It exits 0 if no run differs and
 1 if one does. A run.toml that cannot be read, or that lacks what a judged run records
 (unit, base.commit, tool.scoring_timeout_s, the attempt that final.attempt names), is a
@@ -357,6 +357,7 @@ evaluations = [
     "test_a_git_that_refuses_is_an_error_of_the_input",
     "test_rescore_keeps_the_new_runs_below_out_and_never_overwrites",
     "test_rescore_refuses_a_directory_without_a_run",
+    "test_rescore_scores_a_run_with_the_bundle_that_it_names",
     "test_the_command_rescore_prints_the_lines_and_maps_errors_to_exit_2",
 ]
 decisions = ["one-acceptance-rule"]

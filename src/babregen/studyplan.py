@@ -18,21 +18,26 @@ from __future__ import annotations
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from babregen._tools import ConfigurationError, sampling_problem, write_atomic
+from babregen._tools import (
+    DEFAULT_TIMEOUT,
+    MAX_TOKENS,
+    SESSION_TIMEOUT,
+    ConfigurationError,
+    sampling_problem,
+    write_atomic,
+)
 from babregen.spec import toml_string
 
 __all__ = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
-    "REASONING",
     "RESERVED",
     "SETUP_FILES",
     "SOURCES",
-    "TEMPLATES",
     "VERDICTS",
     "Change",
     "Control",
@@ -151,12 +156,6 @@ class Control:
             )
 
 
-TEMPLATES = ("chatml", "mistral", "qwen4")
-"""The prompt formats of ``babregen run``; a test keeps them equal to those of the driver."""
-
-REASONING = ("off", "on", "none")
-"""The reasoning modes of ``babregen run``."""
-
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -170,10 +169,12 @@ class Generator:
 
     Attributes:
         model (str): The identifier of the model, as the model server names it.
+        model_variant (str): The build of the model, such as ``publisher/name@bf16``.
         model_sha256 (str): The SHA-256 of the model file, 64 hexadecimal digits.
         context_length (int | None): The context length the model is loaded with.
-        template (str): The prompt format, one of `TEMPLATES`.
-        reasoning (str): The reasoning mode, one of `REASONING`.
+        max_tokens (int | None): The output budget of a code session in tokens.
+        session_timeout (float | None): The seconds that the answer of a code session
+            may take, positive and finite.
         temperature (float | None): The sampling temperature, finite and not negative;
             ``None`` if the plan leaves it open.
         top_p (float | None): The nucleus sampling threshold, above 0 and at most 1.
@@ -184,31 +185,27 @@ class Generator:
     """
 
     model: str = ""
+    model_variant: str = ""
     model_sha256: str = ""
     context_length: int | None = None
-    template: str = ""
-    reasoning: str = ""
+    max_tokens: int | None = None
+    session_timeout: float | None = None
     temperature: float | None = None
     top_p: float | None = None
     top_k: int | None = None
     score_timeout: float | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.model, str) or "\n" in self.model:
-            raise ValueError("plan: generator: model must be one line of text")
+        for key in ("model", "model_variant"):
+            value = getattr(self, key)
+            if not isinstance(value, str) or "\n" in value:
+                raise ValueError(f"plan: generator: {key} must be one line of text")
         if self.model_sha256 and not _SHA256.fullmatch(self.model_sha256):
             raise ValueError(
                 "plan: generator: model_sha256 must be 64 hexadecimal digits in lower case"
             )
         _count("generator: context_length", self.context_length)
-        if self.template and self.template not in TEMPLATES:
-            raise ValueError(
-                "plan: generator: template must be one of: " + ", ".join(TEMPLATES)
-            )
-        if self.reasoning and self.reasoning not in REASONING:
-            raise ValueError(
-                "plan: generator: reasoning must be one of: " + ", ".join(REASONING)
-            )
+        _count("generator: max_tokens", self.max_tokens)
         for key in _SAMPLING:
             value = getattr(self, key)
             if value is None:
@@ -222,37 +219,48 @@ class Generator:
             if (problem := sampling_problem(key, value)) is not None:
                 raise ValueError(f"plan: generator: {key} {problem}, got {value}")
 
-    def options(self) -> list[str]:
-        """The generator as the arguments of ``babregen run``.
+    def filled(self) -> Generator:
+        """The generator with every open setting at its default, as a run uses it.
 
-        The options come in the order of the help of ``run``: the model, its hash, the
-        context length, the template, the reasoning mode, the time limit of a scoring
-        call and the sampling. A value that is open is left out.
+        The model, its build, its hash and the context length have no default and stay as
+        they are.
 
         Returns:
-            list[str]: The option names, each followed by its value.
+            Generator: The budgets, the time limits and the sampling values filled in.
 
         Examples:
             ```{python}
             from babregen.studyplan import Generator
 
-            print(Generator(model="m", template="qwen4", top_k=20).options())
+            made = Generator(model="m", top_k=40).filled()
+            print(made.max_tokens, made.session_timeout, made.temperature, made.top_k)
             ```
         """
-        options: list[str] = []
-        for key in _OPTION_ORDER:
-            if (value := getattr(self, key)) not in ("", None):
-                options += ["--" + key.replace("_", "-"), str(value)]
-        return options
+        return replace(
+            self,
+            **{
+                key: value
+                for key, value in _DEFAULTS.items()
+                if getattr(self, key) is None
+            },
+        )
 
 
-_SAMPLING = ("score_timeout", "temperature", "top_p", "top_k")
-_OPTION_ORDER = (
+_DEFAULTS: dict[str, float | int] = {
+    "max_tokens": MAX_TOKENS,
+    "session_timeout": SESSION_TIMEOUT,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "score_timeout": DEFAULT_TIMEOUT,
+}
+_SAMPLING = ("score_timeout", "session_timeout", "temperature", "top_p", "top_k")
+_KEY_ORDER = (
     "model",
+    "model_variant",
     "model_sha256",
     "context_length",
-    "template",
-    "reasoning",
+    "max_tokens",
     *_SAMPLING,
 )
 
@@ -584,8 +592,8 @@ def plan_words(plan: StudyPlan) -> list[str]:
         lines.append(
             f"generator: model {made.model or 'open'}, SHA-256 of the model file "
             f"{made.model_sha256 or 'open'}, context length "
-            f"{made.context_length or 'open'}, template {made.template or 'open'}, "
-            f"reasoning {made.reasoning or 'open'}"
+            f"{made.context_length or 'open'}"
+            + (f", build {made.model_variant}" if made.model_variant else "")
             + "".join(
                 f", {label} {getattr(made, key)}{unit}"
                 for key, label, unit in _SAMPLING_WORDS
@@ -619,6 +627,8 @@ _SAMPLING_WORDS = (
     ("top_p", "top-p", ""),
     ("top_k", "top-k", ""),
     ("score_timeout", "time limit of a scoring call", " seconds"),
+    ("max_tokens", "output budget of a session", " tokens"),
+    ("session_timeout", "time limit of a session", " seconds"),
 )
 
 _PLAN_KEYS: dict[str, type] = {
@@ -638,10 +648,11 @@ _FOLLOWS_KEYS: dict[str, type] = {"study": str, "improve": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
 _GENERATOR_KEYS: dict[str, type] = {
     "model": str,
+    "model_variant": str,
     "model_sha256": str,
     "context_length": int,
-    "template": str,
-    "reasoning": str,
+    "max_tokens": int,
+    "session_timeout": float,
     "temperature": float,
     "top_p": float,
     "top_k": int,
@@ -723,22 +734,12 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
 def _generator(path: Path, table: Mapping[str, Any]) -> Generator:
     """The table ``[plan.generator]``; a key that is there holds a value."""
     strict_keys(path, table, _GENERATOR_KEYS, "plan.generator.")
-    for key in ("model", "model_sha256", "template", "reasoning"):
+    for key in ("model", "model_variant", "model_sha256"):
         if key in table and not table[key]:
             raise ConfigurationError(
                 f"{path}: plan: generator: {key} must not be empty"
             )
-    return Generator(
-        table.get("model", ""),
-        table.get("model_sha256", ""),
-        table.get("context_length"),
-        table.get("template", ""),
-        table.get("reasoning", ""),
-        table.get("temperature"),
-        table.get("top_p"),
-        table.get("top_k"),
-        table.get("score_timeout"),
-    )
+    return Generator(**table)
 
 
 def dump_ui(config: UiConfig) -> str:
@@ -783,7 +784,7 @@ def _dump_plan(plan: StudyPlan) -> str:
         while at < len(lines) and lines[at]:
             at += 1
         table = ["", "[plan.generator]"]
-        for key in _OPTION_ORDER:
+        for key in _KEY_ORDER:
             value = getattr(made, key)
             if value not in ("", None):
                 shown = toml_string(value) if isinstance(value, str) else repr(value)

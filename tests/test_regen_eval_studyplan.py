@@ -310,60 +310,54 @@ def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
 
 GENERATOR = """
 [plan.generator]
-model = "qwen4-35b-a3b"
+model = "org/model"
+model_variant = "org/model@bf16"
 model_sha256 = "%s"
-context_length = 32768
-template = "qwen4"
-reasoning = "off"
+context_length = 65536
+max_tokens = 4096
+session_timeout = 60
 """ % ("ab" * 32)
 
 
 def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
-    """The template and the reasoning mode of the runs stood only in the prose of the
-    protocol record, so no page could fill them in or compare them, and a run with the
-    default template was recorded as a run of the study (study of 2026-12-11)."""
+    """The generator stood only in the prose of the protocol record, so no page could
+    fill it in or compare it."""
     _ui(tmp_path, HEAD + PLAN + GENERATOR)
     ui = config.load_ui(tmp_path)
     assert ui.plan.generator == config.Generator(
-        "qwen4-35b-a3b", "ab" * 32, 32768, "qwen4", "off"
+        "org/model", "org/model@bf16", "ab" * 32, 65536, 4096, 60
     )
     config.write_ui(tmp_path, ui)
     assert config.load_ui(tmp_path) == ui
     assert config.load_plan(PLAN + GENERATOR, "p").generator == ui.plan.generator
     assert config.plan_words(ui.plan)[-1] == (
-        "generator: model qwen4-35b-a3b, SHA-256 of the model file "
+        "generator: model org/model, SHA-256 of the model file "
         + "ab" * 32
-        + ", context length 32768, template qwen4, reasoning off"
+        + ", context length 65536, build org/model@bf16, output budget of a session "
+        "4096 tokens, time limit of a session 60 seconds"
     )
     # a plan without the table leaves the generator open, and so does a table with one key
     assert config.load_plan(PLAN, "p").generator is None
-    part = config.load_plan(PLAN + '[plan.generator]\ntemplate = "qwen4"\n', "p")
-    assert part.generator == config.Generator(template="qwen4")
+    part = config.load_plan(PLAN + '[plan.generator]\nmodel = "m"\n', "p")
+    assert part.generator == config.Generator(model="m")
     assert config.plan_words(part)[-1] == (
-        "generator: model open, SHA-256 of the model file open, context length open, "
-        "template qwen4, reasoning open"
+        "generator: model m, SHA-256 of the model file open, context length open"
     )
-    _ui(tmp_path, HEAD + PLAN + '[plan.generator]\ntemplate = "qwen4"\n')
-    config.write_ui(tmp_path, config.load_ui(tmp_path))
-    assert config.load_ui(tmp_path).plan == part
 
 
 @pytest.mark.parametrize(
     ("line", "said"),
     [
         (
-            'template = "llama"',
-            "generator: template must be one of: chatml, mistral, qwen4",
-        ),
-        ('reasoning = "yes"', "generator: reasoning must be one of: off, on, none"),
-        (
             'model_sha256 = "abc"',
             "generator: model_sha256 must be 64 hexadecimal digits",
         ),
         ("context_length = 0", "generator: context_length must be a whole number"),
+        ("max_tokens = 0", "generator: max_tokens must be a whole number"),
         ('model = ""', "generator: model must not be empty"),
         ("model = 3", "plan.generator.model must be a string"),
         ("seed = 1", "unknown key plan.generator.'seed'"),
+        ('template = "qwen4"', "unknown key plan.generator.'template'"),
     ],
 )
 def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
@@ -372,17 +366,9 @@ def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
     assert said in str(caught.value)
 
 
-def test_the_choices_of_the_generator_are_those_of_the_driver():
-    from babregen.drivers.local import TEMPLATES
-
-    assert sorted(config.TEMPLATES) == sorted(TEMPLATES)
-
-
 SAMPLING = """
 [plan.generator]
-model = "qwen4-35b-a3b"
-template = "qwen4"
-reasoning = "off"
+model = "org/model"
 temperature = 0.7
 top_p = 0.8
 top_k = 20
@@ -413,14 +399,9 @@ def test_the_generator_may_name_the_sampling_and_the_scoring_time_limit(tmp_path
     assert "score_timeout = 120\n" in again
 
 
-def test_a_generator_without_the_sampling_is_read_as_before_and_written_back_alike(
-    tmp_path,
-):
+def test_a_generator_without_the_sampling_is_written_back_alike(tmp_path):
     text = config.dump_ui(
-        config.UiConfig(
-            study="study",
-            plan=config.load_plan(PLAN + GENERATOR, "p"),
-        )
+        config.UiConfig(study="study", plan=config.load_plan(PLAN + GENERATOR, "p"))
     )
     for key in ("temperature", "top_p", "top_k", "score_timeout"):
         assert key not in text
@@ -481,52 +462,20 @@ def test_the_boundaries_of_the_sampling_are_accepted():
 def test_the_words_of_a_plan_say_the_sampling_that_is_set():
     plan = config.load_plan(PLAN + SAMPLING, "p")
     assert config.plan_words(plan)[-1] == (
-        "generator: model qwen4-35b-a3b, SHA-256 of the model file open, context length "
-        "open, template qwen4, reasoning off, temperature 0.7, top-p 0.8, top-k 20, "
-        "time limit of a scoring call 120 seconds"
+        "generator: model org/model, SHA-256 of the model file open, context length "
+        "open, temperature 0.7, top-p 0.8, top-k 20, time limit of a scoring call 120 "
+        "seconds"
     )
     part = config.load_plan(PLAN + "[plan.generator]\ntop_k = 0\n", "p")
-    assert config.plan_words(part)[-1].endswith("reasoning open, top-k 0")
+    assert config.plan_words(part)[-1].endswith("context length open, top-k 0")
 
 
-def _local_parser():
-    import argparse
-
-    from babregen.cli import build_parser
-
-    parser = build_parser()
-    (sub,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
-    return sub.choices["run"]
-
-
-@pytest.mark.parametrize("sampling", [True, False])
-def test_the_options_of_a_generator_are_accepted_by_local(sampling):
-    extra = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "score_timeout": 120}
-    made = config.Generator(
-        "qwen4-35b-a3b", "ab" * 32, 32768, "qwen4", "off", **(extra if sampling else {})
-    )
-    options = made.options()
-    assert options[:10] == [
-        "--model",
-        "qwen4-35b-a3b",
-        "--model-sha256",
-        "ab" * 32,
-        "--context-length",
-        "32768",
-        "--template",
-        "qwen4",
-        "--reasoning",
-        "off",
-    ]
-    assert (len(options) == 18) is sampling
-    args = _local_parser().parse_args(["unit", "--protocol", "p", *options])
-    assert args.model == "qwen4-35b-a3b"
-    assert (args.model_sha256, args.context_length) == ("ab" * 32, 32768)
-    assert (args.template, args.reasoning) == ("qwen4", "off")
-    if sampling:
-        assert (args.temperature, args.top_p, args.top_k) == (0.7, 0.8, 20)
-        assert args.score_timeout == 120
-    assert config.Generator().options() == []
+def test_a_filled_generator_has_the_defaults_of_a_run():
+    made = config.Generator(model="m", top_k=40).filled()
+    assert (made.max_tokens, made.session_timeout) == (32768, 3600)
+    assert (made.temperature, made.top_p, made.top_k) == (0.7, 0.8, 40)
+    assert made.score_timeout == 120
+    assert (made.model, made.model_sha256, made.context_length) == ("m", "", None)
 
 
 CHANGES = """

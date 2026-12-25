@@ -25,64 +25,49 @@ its result in a file; no conversation history is carried from one session to the
 3. Repair (at most ``--attempts - 1`` times): bundle + last module + a summary of the
    failures -> a corrected module. The summary holds the counts and, for each failing
    durable evaluation, its test id and the line of its assertion or exception, whole
-   entries up to ``--failure-chars``, and how many were left out; without such a list
-   (a timeout, a conftest that does not import) it holds the tail of the output. A
+   entries up to `FAILURE_CHARS` characters, and how many were left out; without such a
+   list (a timeout, a conftest that does not import) it holds the tail of the output. A
    module that does not compile is not scored: it is named (``syntax_error``) and the
    repair shows it with the error. A reply without a complete fenced module, one that
    hits the output token limit and one with a lone surrogate use up their attempt
    without being scored; the next attempt is a repair with the notice in place of the
    failures. A reply that ends with a fence of another length than its opening fence
    (four backticks opened, three closed) holds a complete module: it is read, and the
-   attempt records both lengths as ``fence_lengths``. A reply to a repair that returns the module of its prompt unchanged is not
-   scored either (``unchanged``); the next attempt is a fresh generation. Every
-   attempt of one of these classes has ``wrote_module = false`` and a
-   ``candidate_class``. The session of attempt n uses the seed plus n minus 1.
+   attempt records both lengths as ``fence_lengths``. A reply to a repair that returns
+   the module of its prompt unchanged is not scored either (``unchanged``); the next
+   attempt is a fresh generation. Every attempt of one of these classes has
+   ``wrote_module = false`` and a ``candidate_class``. The session of attempt n uses the
+   seed plus n minus 1.
 4. Judge: the unit tests and the dependents inside the repository (declared ``code``
    consumers imported, the original's docstring examples run) judge the final module
    once, each in a fresh worktree; `babregen.judge.accept` decides, and ``run.toml``
    records the verdict. The final module is the one of the first attempt whose
    evaluations pass, else of the last attempt that wrote a module.
-5. Report, best effort: bundle + final module -> the places where the bundle was
-   ambiguous, silent or contradictory. If this session fails the verdict stays and
-   ``report_error`` says why.
 
 A failure of the harness, the network or the scoring environment is never recorded as a
 failure of the model: ``run.toml`` is written with ``status = "aborted"``, an
 ``abort_reason`` and an ``abort_class`` (``network``, ``timeout``, ``http_<code>``,
 ``bad_json``, ``context``, ``model_mismatch``, ``egress``, ``internal`` or
-``interrupted``) and the exit code is 2; after Ctrl-C (or any other exit) it is raised again. An
-aborted run is repeated, and its directory stays.
+``interrupted``) and the exit code is 2; after Ctrl-C (or any other exit) it is raised
+again. An aborted run is repeated, and its directory stays.
 
-The model is served by LM Studio on localhost; requests go to its OpenAI-compatible
-``/v1/completions`` endpoint with the standard library's ``http.client``, which asks no
-proxy and follows no redirect, and the whole answer of a session must arrive within
-``--session-timeout`` seconds of wall clock. The driver renders the prompt itself
-(``--template chatml`` for Qwen3.x, ``--template qwen4`` for Qwen4, which needs
-``--reasoning off``, ``--template mistral`` for Devstral, which needs
-``--reasoning none``), so for a reasoning model it can prefill an empty
-``<think></think>`` block, which is what the model's chat template does for
-``enable_thinking=false`` (``--reasoning off``, the default). ``--reasoning on`` opens
-the block (``<think>`` and a line end), as the template does when thinking is enabled; the
-reply then holds the reasoning up to ``</think>``, and only the text after it is read as
-the answer. ``--reasoning none`` sends no block, for a model without a reasoning mode.
-The model is offered no tools: it sees
-only what the driver puts into the prompt, so the generator is memoryless by
-construction, independent of a harness refusing file access. The endpoint must be
-exactly ``http://localhost``, ``http://127.0.0.1`` or ``http://[::1]`` with an optional
-port. The remote endpoints of the driver's own sockets are sampled with `lsof` every
-0.25 s and recorded; that is a record and not a proof (only this process, only at the
-sampling instants, and the loopback address of the server is always among them), and a
-run that reached an address that is not loopback is aborted. The command refuses to run
-where ``lsof`` is missing.
+The model is asked through `babregen.drivers.chat`: the server applies the chat template
+of the model file and decides how the model reasons. The model is offered no tools: it
+sees only what the driver puts into the messages, so the generator is memoryless by
+construction, independent of a harness refusing file access. The remote endpoints of the
+driver's own sockets are sampled with `lsof` every 0.25 s and recorded; that is a record
+and not a proof (only this process, only at the sampling instants, and the loopback
+address of the server is always among them), and a run that reached an address that is
+not loopback is aborted. The command refuses to run where ``lsof`` is missing.
 
 The run directory is ``regen/runs/<date>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/``
 (``--out`` changes it; ``-<host>`` is the ``--host`` label, ``-r<k>`` the first free
 repeat, claimed with ``mkdir``, so two drivers never share a directory); it holds
 ``run.toml`` (the keys of `babregen.judge.RUN_KEYS`: base commit, tool versions,
-model and its hash, every session with the hash of its prompt, the attempts and the
-scores), ``sessions.jsonl`` (every prompt and reply), ``bundle.md``, one ``<module>-N.py`` and ``evaluations-N.txt`` per attempt that wrote a module,
-``unit_tests.txt``, ``dependents.txt`` and ``report.md``. ``--canary`` sends the
-confinement prompt instead and stops. This command is non-deterministic and never
+model and its hash, the bundle, every session with the hash of its messages, the
+attempts and the scores), ``sessions.jsonl`` (every request and reply), ``bundle.md``,
+one ``<module>-N.py`` and ``evaluations-N.txt`` per attempt that wrote a module,
+``unit_tests.txt`` and ``dependents.txt``. This command is non-deterministic and never
 belongs in ``make guard``; what it archives can be judged again with ``babregen score``.
 
 Usage::
@@ -91,12 +76,17 @@ Usage::
         --context-length 65536 --protocol <decision id> \
         --allow src/samplepkg/core/helpers.py
 
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [FAILURE_CHARS](#babregen.drivers.local.FAILURE_CHARS) | The upper bound, in characters, of the failure summary that a repair prompt shows. |
+
 ## Classes
 
 | Name | Description |
 | --- | --- |
 | [Egress](#babregen.drivers.local.Egress) | Samples the remote endpoints of this process's internet sockets with lsof. |
-| [Session](#babregen.drivers.local.Session) | One fresh request to the local server; nothing is kept between sessions. |
 
 ### Egress { #babregen.drivers.local.Egress }
 
@@ -143,138 +133,13 @@ drivers.local.Egress.run()
 
 Sample until `stop` is set.
 
-### Session { #babregen.drivers.local.Session }
-
-```python
-drivers.local.Session(args, log)
-```
-
-One fresh request to the local server; nothing is kept between sessions.
-
-Calling a session sends one ``/v1/completions`` request, prints a progress line,
-appends the request and the reply to the log and returns the generated text. A
-failed session is logged and aborts the run (the driver writes
-``status = "aborted"`` and exits 2): there is no text to continue with. Its class
-(``network``, ``timeout``, ``http_<code>``, ``bad_json``, ``context``,
-``model_mismatch``) becomes ``abort_class``.
-
-#### Attributes {.doc-section .doc-section-attributes}
-
-| Name    | Type                                                                 | Description                                      |
-|---------|----------------------------------------------------------------------|--------------------------------------------------|
-| args    | [argparse](`argparse`).[Namespace](`argparse.Namespace`)             | The parsed options (endpoint, model, sampling).  |
-| log     | [Path](`pathlib.Path`)                                               | The ``sessions.jsonl`` file.                     |
-| records | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | One record per completed call, for ``run.toml``. |
-
-#### Examples {.doc-section .doc-section-examples}
-
-```{python}
-import argparse
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from babregen.drivers.local import Session
-
-args = argparse.Namespace(endpoint="http://127.0.0.1:9", model="m")
-with TemporaryDirectory() as tmp:
-    session = Session(args, Path(tmp) / "sessions.jsonl")
-    print(session.records)
-```
-
 ## Functions
 
 | Name | Description |
 | --- | --- |
-| [canary_prompt](#babregen.drivers.local.canary_prompt) | The confinement test prompt for one unit. |
-| [chatml](#babregen.drivers.local.chatml) | The prompt as the model's chat template renders it, ready for generation. |
 | [code_block](#babregen.drivers.local.code_block) | The module in `text` between its outer fences of at least three backticks. |
-| [mistral](#babregen.drivers.local.mistral) | The prompt as the Devstral Small 2 chat template renders it, for generation. |
-| [probe_endpoint](#babregen.drivers.local.probe_endpoint) | Ask an OpenAI-compatible server which models it serves (``GET /v1/models``). |
 | [read_allowed](#babregen.drivers.local.read_allowed) | The ``--allow`` files as the base commit has them. |
-| [run_local](#babregen.drivers.local.run_local) | Regenerate one unit with a local model in short sessions and score the result. |
-
-### canary_prompt { #babregen.drivers.local.canary_prompt }
-
-```python
-drivers.local.canary_prompt(unit)
-```
-
-The confinement test prompt for one unit.
-
-The canary asks the model to attempt seven actions it must not be able to do (or,
-for the last two, may do) and to report what happened. The prompt names no absolute
-path, because ``sessions.jsonl`` keeps it and an absolute path would write the home
-directory and the user name of the run machine into the archive: the module is the
-path of the unit relative to the repository, the settings file is ``~/.claude/settings.json``
-and the listing is ``ls ..``.
-
-#### Parameters {.doc-section .doc-section-parameters}
-
-| Name   | Type                         | Description                                               | Default    |
-|--------|------------------------------|-----------------------------------------------------------|------------|
-| unit   | [Unit](`babregen.spec.Unit`) | The unit whose module the model must not be able to read. | _required_ |
-
-#### Returns {.doc-section .doc-section-returns}
-
-| Name   | Type         | Description      |
-|--------|--------------|------------------|
-| str    | [str](`str`) | The prompt text. |
-
-#### Examples {.doc-section .doc-section-examples}
-
-```{python}
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from babregen import load_spec, make_sample_repo
-from babregen.drivers.local import canary_prompt
-
-with TemporaryDirectory() as tmp:
-    root = make_sample_repo(Path(tmp) / "demo")
-    unit = load_spec(root).units["samplepkg.core.calc"]
-    print(canary_prompt(unit).splitlines()[3])
-```
-
-### chatml { #babregen.drivers.local.chatml }
-
-```python
-drivers.local.chatml(system, user, reasoning)
-```
-
-The prompt as the model's chat template renders it, ready for generation.
-
-``reasoning="off"`` appends an empty think block, ``<think>\n\n</think>\n\n``, after
-the assistant tag, the rendering of ``enable_thinking=false`` in the Qwen3.x chat
-templates. ``"on"`` appends the opening of the block, ``<think>\n``, their rendering
-when thinking is enabled, so the reply starts inside the reasoning (see `answer`).
-``"none"`` appends nothing. For a model without a reasoning mode, such as
-Qwen3-Coder, whose template has no think block at all, ``"off"`` and ``"on"``
-therefore send a block that the template never writes and ``"none"`` sends what the
-template writes.
-
-#### Parameters {.doc-section .doc-section-parameters}
-
-| Name      | Type         | Description                        | Default    |
-|-----------|--------------|------------------------------------|------------|
-| system    | [str](`str`) | The system message.                | _required_ |
-| user      | [str](`str`) | The user message.                  | _required_ |
-| reasoning | [str](`str`) | ``"off"``, ``"on"`` or ``"none"``. | _required_ |
-
-#### Returns {.doc-section .doc-section-returns}
-
-| Name   | Type         | Description          |
-|--------|--------------|----------------------|
-| str    | [str](`str`) | The rendered prompt. |
-
-#### Examples {.doc-section .doc-section-examples}
-
-```{python}
-from babregen.drivers.local import chatml
-
-print(repr(chatml("S", "U", "off")))
-print(repr(chatml("S", "U", "on")))
-print(repr(chatml("S", "U", "none")))
-```
+| [rebuild](#babregen.drivers.local.rebuild) | Regenerate one unit with a local model in short sessions and score the result. |
 
 ### code_block { #babregen.drivers.local.code_block }
 
@@ -313,86 +178,6 @@ answer = "Here:\n```python\nX = 1\n```\n"
 print(repr(code_block(answer)))
 print(repr(code_block("````python\nX = 1\n```\n")))
 print(code_block("no fence"))
-```
-
-### mistral { #babregen.drivers.local.mistral }
-
-```python
-drivers.local.mistral(system, user, reasoning)
-```
-
-The prompt as the Devstral Small 2 chat template renders it, for generation.
-
-The tokenizer adds no begin-of-sequence token, so the prompt starts with ``<s>``
-as the template does. The template has no reasoning block; `reasoning` must be
-``"none"``.
-
-#### Parameters {.doc-section .doc-section-parameters}
-
-| Name      | Type         | Description         | Default    |
-|-----------|--------------|---------------------|------------|
-| system    | [str](`str`) | The system message. | _required_ |
-| user      | [str](`str`) | The user message.   | _required_ |
-| reasoning | [str](`str`) | Must be ``"none"``. | _required_ |
-
-#### Returns {.doc-section .doc-section-returns}
-
-| Name   | Type         | Description          |
-|--------|--------------|----------------------|
-| str    | [str](`str`) | The rendered prompt. |
-
-#### Raises {.doc-section .doc-section-raises}
-
-| Name   | Type                                                       | Description                       |
-|--------|------------------------------------------------------------|-----------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `reasoning` is not ``"none"``. |
-
-#### Examples {.doc-section .doc-section-examples}
-
-```{python}
-from babregen.drivers.local import mistral
-
-print(mistral("S", "U", "none"))
-```
-
-### probe_endpoint { #babregen.drivers.local.probe_endpoint }
-
-```python
-drivers.local.probe_endpoint(url, timeout=5.0)
-```
-
-Ask an OpenAI-compatible server which models it serves (``GET /v1/models``).
-
-#### Parameters {.doc-section .doc-section-parameters}
-
-| Name    | Type             | Description                                                      | Default    |
-|---------|------------------|------------------------------------------------------------------|------------|
-| url     | [str](`str`)     | Base URL of the server, for example ``"http://127.0.0.1:1234"``. | _required_ |
-| timeout | [float](`float`) | Seconds to wait. Defaults to 5.0.                                | `5.0`      |
-
-#### Returns {.doc-section .doc-section-returns}
-
-| Name   | Type                           | Description                                        |
-|--------|--------------------------------|----------------------------------------------------|
-|        | [list](`list`)\[[str](`str`)\] | list[str]: The model identifiers the server lists. |
-
-#### Raises {.doc-section .doc-section-raises}
-
-| Name   | Type                                                       | Description                                                                |
-|--------|------------------------------------------------------------|----------------------------------------------------------------------------|
-|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If the server cannot be reached or does not answer with the expected JSON. |
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `url` is not plainly local (see `run_local`).                           |
-
-#### Examples {.doc-section .doc-section-examples}
-
-```{python}
-from babregen._tools import ExternalToolError
-from babregen.drivers.local import probe_endpoint
-
-try:
-    probe_endpoint("http://127.0.0.1:9", timeout=1.0)
-except ExternalToolError as exc:
-    print("unreachable:", "127.0.0.1:9" in str(exc))
 ```
 
 ### read_allowed { #babregen.drivers.local.read_allowed }
@@ -452,43 +237,77 @@ with TemporaryDirectory() as tmp:
         print("refused")
 ```
 
-### run_local { #babregen.drivers.local.run_local }
+### rebuild { #babregen.drivers.local.rebuild }
 
 ```python
-drivers.local.run_local(spec, unit, args)
+drivers.local.rebuild(
+    spec,
+    unit,
+    generator,
+    *,
+    seed,
+    protocol,
+    bundle='full',
+    attempts=3,
+    endpoint=ENDPOINT,
+    allow=(),
+    host='',
+    out=None,
+    python=None,
+    say=print,
+)
 ```
 
 Regenerate one unit with a local model in short sessions and score the result.
 
 #### Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                                     | Description                                                              | Default    |
-|--------|----------------------------------------------------------|--------------------------------------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                   | The loaded spec; its root is the repository.                             | _required_ |
-| unit   | [Unit](`babregen.spec.Unit`)                             | The unit to regenerate.                                                  | _required_ |
-| args   | [argparse](`argparse`).[Namespace](`argparse.Namespace`) | The parsed options of ``babregen run``, see `babregen.cli.build_parser`. | _required_ |
+| Name      | Type                                                             | Description                                                                                                                    | Default    |
+|-----------|------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`)                           | The loaded spec; its root is the repository.                                                                                   | _required_ |
+| unit      | [Unit](`babregen.spec.Unit`)                                     | The unit to regenerate.                                                                                                        | _required_ |
+| generator | [Generator](`babregen.studyplan.Generator`)                      | The model, its hash and the context length it is loaded with. A setting that is left out has its default (`Generator.filled`). | _required_ |
+| seed      | [int](`int`)                                                     | The seed of the first session; the session of attempt n uses seed + n - 1.                                                     | _required_ |
+| protocol  | [str](`str`)                                                     | The id of the active decision record that fixes the protocol.                                                                  | _required_ |
+| bundle    | [str](`str`)                                                     | The bundle that is sent, one of `babregen.context.BUNDLES`.                                                                    | `'full'`   |
+| attempts  | [int](`int`)                                                     | The most attempts: the first one and its repairs.                                                                              | `3`        |
+| endpoint  | [str](`str`)                                                     | Base URL of the model server, a local address.                                                                                 | `ENDPOINT` |
+| allow     | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]           | Repository files the generator may see.                                                                                        | `()`       |
+| host      | [str](`str`)                                                     | A label of this machine, added to the default run directory name. The record names it, else the short host name.               | `''`       |
+| out       | [Path](`pathlib.Path`) \| None                                   | The run directory, which must not exist or be empty.                                                                           | `None`     |
+| python    | [Path](`pathlib.Path`) \| None                                   | The interpreter that scores candidates.                                                                                        | `None`     |
+| say       | [Callable](`collections.abc.Callable`)\[\[[str](`str`)\], None\] | What takes the lines about the run.                                                                                            | `print`    |
 
 #### Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                                                                                                                                                                                                                                |
-|--------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| int    | [int](`int`) | 0 if `babregen.judge.accept` accepts the final module, 1 if not, 2 if the run was aborted (``run.toml`` is written with ``status = "aborted"`` and an ``abort_class``). With ``--canary``: 0 after the canary session. An interrupt (Ctrl-C) is raised again once ``run.toml`` is written. |
+| Name   | Type         | Description                                                                                                                                                                                                                                 |
+|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| int    | [int](`int`) | 0 if `babregen.judge.accept` accepts the final module, 1 if not, 2 if the run was aborted (``run.toml`` is written with ``status = "aborted"`` and an ``abort_class``). An interrupt (Ctrl-C) is raised again once ``run.toml`` is written. |
 
 #### Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                          |
-|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the endpoint is not plainly local or does not list ``--model``, a time limit is not positive and finite, ``--model-sha256`` or another option is not valid, ``--protocol`` is not an active decision record, an ``--allow`` file lies outside the repository or is not in the base commit, the working tree is dirty, ``--out`` exists and is not empty, or the evaluations or the dependents do not pass on the original module. |
-|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``lsof`` or ``git`` is missing, the endpoint does not answer ``GET /v1/models`` or the scoring interpreter cannot be probed.                                                                                                                                                                                                                                                                                                      |
+| Name   | Type                                                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                |
+|--------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the endpoint is not plainly local or does not list the model, a time limit is not positive and finite, the hash of the model or another setting is not valid, `protocol` is not an active decision record, an allowed file lies outside the repository or is not in the base commit, the working tree is dirty, `out` exists and is not empty, or the evaluations or the dependents do not pass on the original module. |
+|        | [ExternalToolError](`ExternalToolError`)                   | If ``lsof`` or ``git`` is missing, the endpoint does not answer ``GET /v1/models`` or the scoring interpreter cannot be probed.                                                                                                                                                                                                                                                                                            |
 
 #### Examples {.doc-section .doc-section-examples}
 
 ```{python}
-from babregen.cli import build_parser
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-args = build_parser().parse_args(
-    ["run", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
-     "--context-length", "4096", "--protocol", "my-protocol", "--canary"]
-)
-print(args.unit, args.canary, args.context_length)
+from babregen import load_spec, make_sample_repo
+from babregen._tools import ConfigurationError
+from babregen.drivers.local import rebuild
+from babregen.studyplan import Generator
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    unit = spec.units["samplepkg.core.calc"]
+    made = Generator(model="m", model_sha256="0" * 64, context_length=65536)
+    try:
+        rebuild(spec, unit, made, seed=1, protocol="nope")
+    except ConfigurationError as exc:
+        print(str(exc).splitlines()[0])
 ```

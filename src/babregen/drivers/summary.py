@@ -17,7 +17,7 @@ import json
 import re
 
 from babregen._tools import SUMMARY_TOKENS, ConfigurationError, ExternalToolError
-from babregen.drivers.local import _FAULTS, _exchange
+from babregen.drivers.chat import FAULTS, exchange
 
 __all__ = ["INSTRUCTION", "summarise"]
 
@@ -102,11 +102,11 @@ def summarise(
         }
     ).encode("utf-8")
     try:
-        reply = json.loads(_exchange(endpoint, "/v1/chat/completions", timeout, body))
+        reply = json.loads(exchange(endpoint, "/v1/chat/completions", timeout, body))
         text = reply["choices"][0]["message"]["content"] or ""
     except ConfigurationError:
         raise
-    except _FAULTS as exc:
+    except FAULTS as exc:
         raise ExternalToolError(
             f"no summary from the model {model} at {endpoint.rstrip('/')}: {exc}. "
             "Load the model in LM Studio and start its local server, or leave out "

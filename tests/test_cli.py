@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import re
 import subprocess
 import sys
@@ -25,7 +24,7 @@ from conftest import (
     write,
 )
 
-from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolError
+from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.cli import USER_ERRORS, build_parser, main
 from babregen.spec import PACES, SpecError
 
@@ -549,39 +548,21 @@ PARSED = [
             "model_sha256": "ab" * 32,
             "context_length": 32768,
             "protocol": "p",
-            "profile": None,
-            # None: the handler fills these from the profile or the default, see
-            # test_the_handler_of_run_gives_the_driver_the_defaults_the_parser_leaves_open
-            "endpoint": None,
+            "endpoint": "http://127.0.0.1:1234",
             "allow": [],
             "attempts": 3,
             "out": None,
-            "reasoning": None,
-            "template": None,
-            "max_tokens": 16384,
-            "report_tokens": 4096,
-            "session_timeout": 900.0,
-            "score_timeout": None,
-            "failure_chars": 12000,
-            "temperature": None,
-            "top_p": None,
-            "top_k": None,
+            "host": "",
+            "session_timeout": 3600.0,
+            "score_timeout": 120.0,
             "seed": 1,
             "python": None,
-            "canary": False,
         },
     ),
     (
-        ["run", "u", "--model", "m", "--allow", "a", "--allow", "b", "--canary"]
-        + ["--model-sha256", "x", "--context-length", "1", "--protocol", "p"]
-        + ["--template", "mistral", "--reasoning", "none", "--top-k", "5"],
-        {
-            "allow": ["a", "b"],
-            "canary": True,
-            "template": "mistral",
-            "reasoning": "none",
-            "top_k": 5,
-        },
+        ["run", "u", "--model", "m", "--allow", "a", "--allow", "b"]
+        + ["--model-sha256", "x", "--context-length", "1", "--protocol", "p"],
+        {"allow": ["a", "b"]},
     ),
 ]
 
@@ -598,19 +579,6 @@ LOCAL = [
     "--protocol",
     "p",
 ]
-
-
-# The options of ``run`` that a profile may set: the parser leaves them open, and the
-# handler gives the driver the value of the profile or this default.
-FILLED = {
-    "endpoint": "http://127.0.0.1:1234",
-    "template": "chatml",
-    "reasoning": "off",
-    "temperature": 0.7,
-    "top_p": 0.8,
-    "top_k": 20,
-    "score_timeout": DEFAULT_TIMEOUT,
-}
 
 
 def subparsers(parser):
@@ -653,7 +621,8 @@ def test_every_subcommand_parses_the_options_the_command_line_reads():
         ["context", "u"],  # merged into why
         ["new-unit", "m", "--pace", "slow"],  # renamed to unit
         ["local", *LOCAL[1:]],  # renamed to run
-        [*LOCAL, "--template", "gpt"],
+        [*LOCAL, "--template", "chatml"],  # the server renders the template
+        [*LOCAL, "--canary"],
         [*LOCAL, "--nope"],
         [
             *LOCAL,
@@ -670,82 +639,41 @@ def test_bad_arguments_exit_with_code_2(argv, capsys):
 
 
 @pytest.mark.parametrize(
-    ("argv", "missing"),
-    [
-        (["run", "core.calc"], "--model, --model-sha256, --context-length, --protocol"),
-        (
-            ["run", "core.calc", "--model", "m", "--model-sha256", "x"]
-            + ["--protocol", "p"],
-            "--context-length",
-        ),
-        (
-            ["run", "core.calc", "--model", "m", "--model-sha256", "x"]
-            + ["--context-length", "1"],
-            "--protocol",
-        ),
-        (
-            ["run", "core.calc", "--model", "m", "--context-length", "1"]
-            + ["--protocol", "p"],
-            "--model-sha256",
-        ),
-        (
-            ["run", "core.calc", "--model-sha256", "x", "--context-length", "1"]
-            + ["--protocol", "p"],
-            "--model",
-        ),
-    ],
+    "option", ["--model", "--model-sha256", "--context-length", "--protocol"]
 )
-def test_a_run_without_an_option_that_no_profile_gives_exits_2(
-    repo, capsys, monkeypatch, argv, missing
-):
-    """Not an argument error any more: a profile may give the option."""
-
-    def started(*args):
-        raise AssertionError("the driver was called")
-
-    monkeypatch.setattr("babregen.drivers.local.run_local", started)
-    build_parser().parse_args(argv)  # the parser accepts the line
-    assert run(repo, *argv) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err.startswith(f"babregen: a run needs {missing}: ")
-    assert "there is no profile in regen/models.toml" in captured.err
+def test_a_run_without_a_required_option_is_an_argument_error(capsys, option):
+    at = LOCAL.index(option)
+    with pytest.raises(SystemExit) as exc:
+        build_parser().parse_args(LOCAL[:at] + LOCAL[at + 2 :])
+    assert exc.value.code == 2
+    assert f"required: {option}" in capsys.readouterr().err
 
 
-def test_the_handler_of_run_gives_the_driver_the_defaults_the_parser_leaves_open(
-    repo, monkeypatch
-):
+def test_the_handler_of_run_gives_the_driver_the_options(repo, monkeypatch):
     seen = []
 
-    def started(spec, unit, args):
-        seen.append((unit.name, args))
+    def started(spec, unit, generator, **settings):
+        seen.append((unit.name, generator, settings))
         return 0
 
-    monkeypatch.setattr("babregen.drivers.local.run_local", started)
-    argv = ["run", "core.calc", *LOCAL[2:]]
-    parsed = build_parser().parse_args(argv)
-    assert [getattr(parsed, key) for key in FILLED] == [None] * 7
-    assert run(repo, *argv) == 0
-    ((name, args),) = seen
+    monkeypatch.setattr("babregen.drivers.local.rebuild", started)
+    argv = ["run", "core.calc", "--model", "m", "--model-sha256", "AB" * 32]
+    argv += ["--context-length", "65536", "--protocol", "p", "--seed", "4"]
+    assert run(repo, *argv, "--session-timeout", "9", "--score-timeout", "5") == 0
+    ((name, generator, settings),) = seen
     assert name == "samplepkg.core.calc"
-    assert FILLED["score_timeout"] == 120.0
-    assert vars(args) == vars(parsed) | FILLED | {"root": repo}
-    for key, value in FILLED.items():
-        assert type(getattr(args, key)) is type(value), key
-    # an option that is given is not replaced
-    given = ["--endpoint", "http://localhost:9", "--template", "mistral"]
-    given += ["--reasoning", "none", "--temperature", "0", "--top-p", "1"]
-    given += ["--top-k", "0", "--score-timeout", "5"]
-    assert run(repo, *argv, *given) == 0
-    args = seen[-1][1]
-    assert {key: getattr(args, key) for key in FILLED} == {
-        "endpoint": "http://localhost:9",
-        "template": "mistral",
-        "reasoning": "none",
-        "temperature": 0.0,
-        "top_p": 1.0,
-        "top_k": 0,
-        "score_timeout": 5.0,
+    assert (generator.model, generator.model_sha256) == ("m", "ab" * 32)
+    assert generator.context_length == 65536
+    assert (generator.session_timeout, generator.score_timeout) == (9, 5)
+    assert settings == {
+        "seed": 4,
+        "protocol": "p",
+        "attempts": 3,
+        "endpoint": "http://127.0.0.1:1234",
+        "allow": [],
+        "host": "",
+        "out": None,
+        "python": None,
     }
 
 
@@ -815,47 +743,27 @@ def test_local_help_prints_without_importing_the_driver():
     assert done.stdout.rstrip().endswith("exit 0\nFalse")
 
 
-def driver_options():
-    """The attributes the driver reads from the parsed arguments, from its own source."""
-    path = Path(__file__).parent.parent / "src/babregen/drivers/local.py"
-    used = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Attribute) and (
-            (isinstance(node.value, ast.Name) and node.value.id == "args")
-            or (isinstance(node.value, ast.Attribute) and node.value.attr == "args")
-        ):
-            used.add(node.attr)
-    return used
-
-
-def test_local_help_lists_every_option_the_driver_reads_and_no_other(capsys):
-    local = subparsers(build_parser())["run"]
-    defined = {a.dest: a for a in local._actions if a.dest != "help"}
-    used = driver_options()
-    assert used, "the scan found no use of the parsed arguments"
-    # `unit` and `profile` are consumed by cli (resolve_unit, choose_profile), not by
-    # the driver.
-    assert used <= set(
-        defined
-    ), f"the driver reads undefined options: {used - set(defined)}"
-    of_cli = {"unit", "profile"}
-    assert not of_cli & used
-    assert (
-        set(defined) - of_cli <= used
-    ), f"options nothing reads: {set(defined) - of_cli - used}"
+def test_local_help_lists_the_options_of_a_run(capsys):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["run", "--help"])
-    text = capsys.readouterr().out
-    for dest in used | {"profile"}:
-        assert defined[dest].option_strings[-1] in text, dest
-
-
-def test_local_template_choices_are_the_templates_of_the_driver():
-    from babregen.drivers.local import TEMPLATES
-
-    local = subparsers(build_parser())["run"]
-    (template,) = [a for a in local._actions if a.dest == "template"]
-    assert sorted(template.choices) == sorted(TEMPLATES)
+    listed = set(
+        re.findall(r"^  (--[a-z0-9-]+)", capsys.readouterr().out, re.MULTILINE)
+    )
+    assert listed == {
+        "--model",
+        "--model-sha256",
+        "--context-length",
+        "--protocol",
+        "--endpoint",
+        "--allow",
+        "--host",
+        "--attempts",
+        "--out",
+        "--session-timeout",
+        "--score-timeout",
+        "--seed",
+        "--python",
+    }
 
 
 def test_a_missing_evaluation_file_is_a_one_line_user_error(repo, capsys):
@@ -870,13 +778,12 @@ def test_a_missing_evaluation_file_is_a_one_line_user_error(repo, capsys):
 
 def test_the_sizes_for_a_new_study_come_from_the_named_constants():
     from babregen import _tools
-    from babregen.commands.help import _PROFILE
     from babregen.drivers.summary import summarise
 
-    run = build_parser().parse_args(["run", "u"])
-    assert (run.max_tokens, run.report_tokens) == (_tools.MAX_TOKENS, 4096)
+    run = build_parser().parse_args(LOCAL)
+    assert run.session_timeout == _tools.SESSION_TIMEOUT
+    assert run.endpoint == _tools.ENDPOINT
     report = build_parser().parse_args(["report", "d", "--summary-tokens", "7"])
     assert report.summary_tokens == 7
     assert build_parser().parse_args(["report", "d"]).summary_tokens == 32768
     assert summarise.__kwdefaults__["max_tokens"] == _tools.SUMMARY_TOKENS == 32768
-    assert f"context_length = {_tools.CONTEXT_LENGTH} " in _PROFILE

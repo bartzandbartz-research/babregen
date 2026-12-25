@@ -2,20 +2,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """The commands of the path of a new project, through ``main``: init, unit, next, help,
-add, the sections of check, the bundle of why and the profile of run."""
+add, the sections of check and the bundle of why."""
 
 from __future__ import annotations
 
 import json
-import tomllib
 from pathlib import Path
 
 import pytest
 
 from babregen import load_spec, make_sample_repo
 from babregen.cli import build_parser, main
-
-SHA = "ab" * 32
 
 
 @pytest.fixture
@@ -86,26 +83,12 @@ def test_help_explains_a_check_and_prints_examples_and_schemas(tmp_path, capsys)
     listed = capsys.readouterr().out
     assert (
         "babregen help ID" in listed
-        and "architecture, decision, evidence, profile, suggestion, unit" in listed
+        and "architecture, decision, evidence, suggestion, unit" in listed
     )
     assert main(["help", "eval03"]) == 0
     assert capsys.readouterr().out.startswith("EVAL03")
     assert main(["help", "example", "unit"]) == 0
     assert "[[intent]]" in capsys.readouterr().out
-    # the example of a profile is a profile: the file loads, and the hint of run names it
-    assert (
-        main(["help", "example", "profile", "-o", str(tmp_path / "regen/models.toml")])
-        == 0
-    )
-    capsys.readouterr()
-    assert (
-        tomllib.loads((tmp_path / "regen/models.toml").read_text())["small"]["top_k"]
-        == 20
-    )
-    assert (
-        main(["--root", str(make_sample_repo(tmp_path / "p")), "run", "core.calc"]) == 2
-    )
-    assert "babregen help example profile" in capsys.readouterr().err
     out = tmp_path / "unit.schema.json"
     assert main(["help", "schema", "unit", "-o", str(out)]) == 0
     assert json.loads(out.read_text())["type"] == "object"
@@ -158,28 +141,6 @@ def test_why_prints_the_bundle_on_request(root, tmp_path, capsys):
     assert out.read_text(encoding="utf-8") == bundle
     assert run(root, "why", "core.calc", "-o", str(out)) == 2
     assert "needs --bundle" in capsys.readouterr().err
-
-
-def test_run_takes_its_options_from_the_profile(root, capsys):
-    # no profile and no option: the missing options are named, nothing is started
-    assert run(root, "run", "core.calc") == 2
-    assert (
-        "--model, --model-sha256, --context-length, --protocol"
-        in capsys.readouterr().err
-    )
-    (root / "regen/models.toml").write_text(
-        f'[small]\nmodel = "m"\nmodel_sha256 = "{SHA}"\ncontext_length = 8192\n'
-        'protocol = "no-such-record"\nendpoint = "http://example.com:1"\n'
-    )
-    # the endpoint of the profile is used: it is refused as not local
-    assert run(root, "run", "core.calc") == 2
-    assert "example.com" in capsys.readouterr().err
-    # an option of the command line wins: a local endpoint gets as far as the protocol
-    assert run(root, "run", "core.calc", "--endpoint", "http://127.0.0.1:9") == 2
-    err = capsys.readouterr().err
-    assert "example.com" not in err
-    assert run(root, "run", "core.calc", "--profile", "tiny") == 2
-    assert "no profile 'tiny'" in capsys.readouterr().err
 
 
 def test_the_removed_command_names_are_gone():

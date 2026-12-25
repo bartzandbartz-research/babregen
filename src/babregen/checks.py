@@ -543,7 +543,7 @@ def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
     A run belongs to the unit whose record stem equals its ``unit`` value (``core.calc``).
     A run is read only as babregen writes it: ``status`` is ``completed`` (an aborted run,
     or a record without a ``status``, is ignored), ``inputs`` is a table with a
-    ``bundle_sha256`` or a ``module_sha256`` string (a canary has none), its bundle is
+    ``bundle_sha256`` or a ``module_sha256`` string, its bundle is
     the full one (a run with the contract bundle says nothing about the records) and
     ``started`` is
     ``YYYY-MM-DDTHH:MM:SSZ`` (a run without a readable ``started`` is the oldest).

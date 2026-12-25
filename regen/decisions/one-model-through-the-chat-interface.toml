@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-25 from the plan of babregen 4.0 that the owner approved on that
+# day. The owner was asked for this record by its subject and approved it with his name; he has
+# not read this text.
+
+title = "One model, asked through the chat interface of the model server"
+date = 2026-12-25
+status = "active"
+driver = """
+The driver rendered the prompt itself, with one of three hand-written templates and a reasoning
+mode, and sent it to the text completion of the server. A new model needed a new template, and
+the user had to choose a template, a reasoning mode, a budget and sampling values before the
+first run. A model that reasons was not told apart from its answer by the server."""
+decision = """
+(1) A session is one request to /v1/chat/completions with a system and a user message. The
+server renders the prompt with the chat template of the model file and decides how the model
+reasons. (2) There is no template, no reasoning mode and no profile of models. (3) The tool
+works with one model. (4) The answer is the content of the message; the reasoning is kept in the
+log and counted. (5) The canary request and the report of the model about its own run are
+removed, and no seed is run a second time."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-25"
+evidence = [
+    "file:src/babregen/drivers/chat.py",
+    "file:tests/test_regen_eval_drivers_chat.py",
+]
+assumes = [
+    "the model server renders the chat template of the model file correctly",
+    "the server separates the reasoning from the answer, or puts it in a think block in front",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "keep the text completion and add a template for each new model"
+rejected_because = "a template that is copied by hand can differ from the one of the model, and each one has to be tested"
+
+[[alternatives]]
+option = "offer several models through profiles"
+rejected_because = "the user has to choose before he knows the difference, and each model needs its own checks"

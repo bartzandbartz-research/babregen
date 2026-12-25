@@ -139,3 +139,8 @@ note = "reads the events of a regeneration"
 ref = "CHANGELOG.md"
 kind = "doc"
 note = "the section of 0.25.0 names the module and its functions"
+
+[[consumers]]
+ref = "src/babregen/drivers/chat.py"
+kind = "code"
+note = "records each session with event"

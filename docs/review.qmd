@@ -84,7 +84,7 @@ Both steps have the same flow. Coding, with the files that each step writes:
 : The flow of `babregen coding`. {#tbl-coding-flow}
 
 A run is coded if it was judged and rejected, or aborted. `coding prepare` refuses a run that
-was accepted and a canary. A project that wants to code a run first archives it with
+was accepted. A project that wants to code a run first archives it with
 `babregen score FILE --out DIR`.
 
 Gate, with the files that each step writes:
@@ -377,7 +377,7 @@ same limits hold. Four more belong to the coding. Items are formed by the honest
 two items with the same failures tell the person that the agent saw two categories there. The
 draw keeps their categories different, so an item of such a pattern is planted less often. One
 pattern can hold several causes, and the item gets one answer. The person gives no answer
-without a suggestion, no confidence and no judgement of the gap report. Missing and ambiguous
+without a suggestion and no confidence. Missing and ambiguous
 knowledge are one category.
 
 ## The planted proposals and the seal {#sec-planted}

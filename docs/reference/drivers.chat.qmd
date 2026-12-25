@@ -1,0 +1,198 @@
+# drivers.chat { #babregen.drivers.chat }
+
+`drivers.chat`
+
+The chat interface of the model server: the HTTP exchange and one chat request.
+
+Requests go to the server of LM Studio on this machine with the standard library's
+``http.client``, which asks no proxy and follows no redirect, and the whole answer of a
+request must arrive within its time limit of wall clock. The endpoint must be exactly
+``http://localhost``, ``http://127.0.0.1`` or ``http://[::1]`` with an optional port.
+
+A request to ``/v1/chat/completions`` holds the model, a system and a user message, the
+output budget, the sampling values and the seed. The server renders the prompt with the
+chat template of the model file and decides how the model reasons; the tool sets neither.
+The answer of a session is the content of the message of the reply. The reasoning text of
+the model is no part of it: it stays in ``sessions.jsonl``, which holds every request and
+reply, and the record of the session counts its tokens.
+
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [FAULTS](#babregen.drivers.chat.FAULTS) | What a failed exchange or an unexpected reply raises: `SessionAborted` at the |
+| [LOCAL_HOSTS](#babregen.drivers.chat.LOCAL_HOSTS) | The host names that a model server may have: this machine alone. |
+
+## Classes
+
+| Name | Description |
+| --- | --- |
+| [Session](#babregen.drivers.chat.Session) | One fresh request to the local server; nothing is kept between sessions. |
+| [SessionAborted](#babregen.drivers.chat.SessionAborted) | A session failed in a way that ends the run: the network, a timeout or a bad reply. |
+
+### Session { #babregen.drivers.chat.Session }
+
+```python
+drivers.chat.Session(generator, log, *, system, endpoint=ENDPOINT, say=print)
+```
+
+One fresh request to the local server; nothing is kept between sessions.
+
+Calling a session sends one ``/v1/chat/completions`` request, says a progress line,
+appends the request and the reply to the log and returns the answer. A failed session
+is logged and aborts the run (the driver writes ``status = "aborted"`` and exits 2):
+there is no text to continue with. Its class (``network``, ``timeout``,
+``http_<code>``, ``bad_json``, ``context``, ``model_mismatch``) becomes
+``abort_class``.
+
+#### Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type                                                                 | Description                                        |
+|-----------|----------------------------------------------------------------------|----------------------------------------------------|
+| generator | [Generator](`babregen.studyplan.Generator`)                          | The model and its settings, every value filled in. |
+| log       | [Path](`pathlib.Path`)                                               | The ``sessions.jsonl`` file.                       |
+| records   | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | One record per completed call, for ``run.toml``.   |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.drivers.chat import Session
+from babregen.studyplan import Generator
+
+with TemporaryDirectory() as tmp:
+    session = Session(
+        Generator(model="m", context_length=65536).filled(),
+        Path(tmp) / "sessions.jsonl",
+        system="You write Python.",
+    )
+    print(session.records)
+```
+
+### SessionAborted { #babregen.drivers.chat.SessionAborted }
+
+```python
+drivers.chat.SessionAborted(reason, kind)
+```
+
+A session failed in a way that ends the run: the network, a timeout or a bad reply.
+
+#### Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                 |
+|--------|--------------|-----------------------------------------------------------------------------|
+| kind   | [str](`str`) | The machine-readable class of the failure, ``abort_class`` in ``run.toml``. |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.chat import SessionAborted
+
+print(SessionAborted("no answer", "timeout").kind)
+```
+
+## Functions
+
+| Name | Description |
+| --- | --- |
+| [exchange](#babregen.drivers.chat.exchange) | One request to the server: GET, or POST of `body`; the body of a 200 answer. |
+| [local_address](#babregen.drivers.chat.local_address) | The host and the port of `endpoint`, the one place that reads them. |
+| [probe_endpoint](#babregen.drivers.chat.probe_endpoint) | Ask an OpenAI-compatible server which models it serves (``GET /v1/models``). |
+
+### exchange { #babregen.drivers.chat.exchange }
+
+```python
+drivers.chat.exchange(endpoint, path, timeout, body=None)
+```
+
+One request to the server: GET, or POST of `body`; the body of a 200 answer.
+
+`timeout` bounds the whole exchange, as wall clock: a server that sends one byte
+now and then does not extend it. The standard library connects to exactly the
+address of `endpoint`: no proxy of the environment is asked and no redirect is
+followed (a 3xx answer is an error).
+
+#### Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                     | Description                                                                                                                                                                         |
+|--------|----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SessionAborted](`babregen.drivers.chat.SessionAborted`) | Of kind ``timeout`` if the answer is not complete within `timeout` seconds, ``network`` on a network error or an answer that is not HTTP, ``http_<code>`` if the status is not 200. |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.chat import SessionAborted, exchange
+
+try:
+    exchange("http://127.0.0.1:9", "/v1/models", 1.0)
+except SessionAborted as exc:
+    print(exc.kind)
+```
+
+### local_address { #babregen.drivers.chat.local_address }
+
+```python
+drivers.chat.local_address(endpoint)
+```
+
+The host and the port of `endpoint`, the one place that reads them.
+
+The whole text must be ``http://<host>[:<port>][/]`` with ``localhost``,
+``127.0.0.1`` or ``[::1]`` as the host: no user information, no path, no query, and
+nothing that another parser could read as another host (``evil.com\@127.0.0.1``).
+
+#### Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                     |
+|--------|------------------------------------------------------------|---------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `endpoint` is anything else. |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.chat import local_address
+
+print(local_address("http://localhost:1234"))
+```
+
+### probe_endpoint { #babregen.drivers.chat.probe_endpoint }
+
+```python
+drivers.chat.probe_endpoint(url, timeout=5.0)
+```
+
+Ask an OpenAI-compatible server which models it serves (``GET /v1/models``).
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type             | Description                                                      | Default    |
+|---------|------------------|------------------------------------------------------------------|------------|
+| url     | [str](`str`)     | Base URL of the server, for example ``"http://127.0.0.1:1234"``. | _required_ |
+| timeout | [float](`float`) | Seconds to wait. Defaults to 5.0.                                | `5.0`      |
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                        |
+|--------|--------------------------------|----------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: The model identifiers the server lists. |
+
+#### Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                |
+|--------|------------------------------------------------------------|----------------------------------------------------------------------------|
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If the server cannot be reached or does not answer with the expected JSON. |
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `url` is not plainly local.                                             |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen._tools import ExternalToolError
+from babregen.drivers.chat import probe_endpoint
+
+try:
+    probe_endpoint("http://127.0.0.1:9", timeout=1.0)
+except ExternalToolError as exc:
+    print("unreachable:", "127.0.0.1:9" in str(exc))
+```

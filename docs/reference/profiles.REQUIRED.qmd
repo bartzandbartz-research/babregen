@@ -1,5 +1,0 @@
-# profiles.REQUIRED { #babregen.profiles.REQUIRED }
-
-`profiles.REQUIRED`
-
-The options of a run that have no default: a profile or the command line gives them.

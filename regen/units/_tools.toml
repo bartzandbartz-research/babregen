@@ -12,7 +12,9 @@ pace = "slow"
 public = [
     "CONTEXT_LENGTH",
     "DEFAULT_TIMEOUT",
+    "ENDPOINT",
     "MAX_TOKENS",
+    "SESSION_TIMEOUT",
     "SUMMARY_TOKENS",
     "ConfigurationError",
     "ExternalToolError",
@@ -102,11 +104,12 @@ decisions = ["tools-provenance"]
 
 [[intent]]
 id = "TLS-9"
-scope = "CONTEXT_LENGTH, MAX_TOKENS, SUMMARY_TOKENS"
+scope = "CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT, SUMMARY_TOKENS"
 invariant = """
-CONTEXT_LENGTH is 65536, the context length that the example profile of `babregen help` names.
-MAX_TOKENS is 16384, the default of `run --max-tokens`. SUMMARY_TOKENS is 32768, the default
-of `report --summary-tokens` and of `summarise`."""
+CONTEXT_LENGTH is 65536, the context length that a model is loaded with. MAX_TOKENS is 32768,
+the output budget of a code session, and SESSION_TIMEOUT 3600, the seconds that its answer may
+take. ENDPOINT is http://127.0.0.1:1234, the model server of this machine. SUMMARY_TOKENS is
+32768, the default of `report --summary-tokens` and of `summarise`."""
 reason = """
 The owner raised the sizes for new studies on 2026-12-23: a reasoning model spends most of a
 reply on reasoning, and a short reply held no answer. One name for each value makes the next
@@ -136,7 +139,7 @@ note = "maps ConfigurationError and ExternalToolError to exit code 2; the defaul
 [[consumers]]
 ref = "src/babregen/drivers/local.py"
 kind = "code"
-note = "checks its options with require_timeout and its executables with require_executable"
+note = "checks its executables with require_executable"
 
 [[consumers]]
 ref = "src/babregen/judge.py"
@@ -388,16 +391,8 @@ ref = "src/babregen/commands/unit.py"
 kind = "code"
 
 [[consumers]]
-ref = "src/babregen/profiles.py"
-kind = "code"
-
-[[consumers]]
 ref = "src/babregen/start.py"
 kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_profiles.py"
-kind = "test"
 
 [[consumers]]
 ref = "tests/test_regen_eval_start.py"
@@ -434,3 +429,12 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/drivers/chat.py"
+kind = "code"
+note = "takes ENDPOINT and raises both exceptions"
+
+[[consumers]]
+ref = "tests/test_regen_eval_drivers_chat.py"
+kind = "test"

@@ -251,8 +251,6 @@ def failure_pattern(run: Run) -> tuple[str, ...]:
 
 def _refusal(run: Run) -> str:
     """Why `run` cannot be coded, or the empty string."""
-    if run.protocol == "canary":
-        return "is a canary"
     if run.protocol not in vocab.PROTOCOLS:
         return f"has the protocol {run.protocol!r}, which cannot be coded"
     if run.status == "aborted":
@@ -363,7 +361,7 @@ def _start(spec: RegenSpec, directory: Path | str, runs: Sequence[Path | str]) -
     ``.gitignore`` (``sealed/``) and ``sealed/``.
 
     Raises:
-        ConfigurationError: If a run is a canary, accepted or without a verdict, lies
+        ConfigurationError: If a run is accepted or without a verdict, lies
             outside ``regen/runs/`` or is named twice, if no run is given, if every run
             is a tool failure, or if the directory is not empty.
     """

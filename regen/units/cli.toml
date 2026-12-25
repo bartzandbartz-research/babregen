@@ -16,9 +16,9 @@ depends_on = [
     "babregen.figures",
     "babregen.jsonout",
     "babregen.mutation",
-    "babregen.profiles",
     "babregen.spec",
     "babregen.study",
+    "babregen.studyplan",
 ]
 evaluations = ["tests/test_regen_eval_cli.py"]
 unit_tests = ["tests/test_cli.py"]
@@ -167,11 +167,6 @@ note = "asserts on `main`"
 ref = "tests/test_mutation.py"
 kind = "test"
 note = "asserts on `main`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_studyplan.py"
-kind = "test"
-note = "asserts that the options of a plan generator are accepted by the parser of `run`, from `build_parser`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_checks.py"

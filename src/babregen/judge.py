@@ -82,13 +82,13 @@ __all__ = [
 RULE = "accept/2"
 """Name of the acceptance rule, recorded as ``rule`` in every ``run.toml``."""
 
-_ALL = ("regeneration", "canary", "score")
-_GEN = ("regeneration", "canary")
+_ALL = ("regeneration", "score")
+_GEN = ("regeneration",)
 _JUDGED = ("regeneration", "score")
 
 RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ("run", "unit", _ALL, "always", "unit stem"),
-    ("run", "protocol", _ALL, "always", "`regeneration`, `canary` or `score`"),
+    ("run", "protocol", _ALL, "always", "`regeneration` or `score`"),
     (
         "run",
         "protocol_record",
@@ -102,7 +102,7 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         "host",
         _GEN,
         "always",
-        "free label of the machine that made the run (`--host`), empty if none",
+        "the machine that made the run: the label of `--host`, else the short host name",
     ),
     ("run", "started", _ALL, "always", "UTC `YYYY-MM-DDTHH:MM:SSZ`"),
     ("run", "finished", _ALL, "always", "UTC `YYYY-MM-DDTHH:MM:SSZ`"),
@@ -123,13 +123,6 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
             "`network`, `timeout`, `http_<code>`, `bad_json`, `context`, "
             "`model_mismatch`, `egress`, `internal` or `interrupted`"
         ),
-    ),
-    (
-        "run",
-        "report_error",
-        ("regeneration",),
-        "report_error",
-        "why the gap report is missing: its session failed after the verdict",
     ),
     ("run", "accepted", _JUDGED, "completed", "verdict of `rule`"),
     ("run", "rule", _JUDGED, "completed", "`accept/2`"),
@@ -203,6 +196,13 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ("generator", "model", _GEN, "always", "model identifier"),
     (
         "generator",
+        "model_variant",
+        _GEN,
+        "always",
+        'the build of the model, such as `publisher/name@bf16`, `""` if none is named',
+    ),
+    (
+        "generator",
         "model_sha256",
         _GEN,
         "always",
@@ -215,18 +215,10 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         "always",
         "context length the server loaded the model with",
     ),
-    ("generator", "endpoint", _GEN, "always", "completions URL"),
+    ("generator", "endpoint", _GEN, "always", "URL of the chat completions"),
     ("generator", "harness", _GEN, "always", "driver and version"),
-    ("generator", "reasoning", _GEN, "always", "reasoning mode"),
-    ("generator", "template", _GEN, "always", "prompt template"),
+    ("generator", "reasoning", _GEN, "always", "always `as the server applies it`"),
     ("generator", "max_tokens", _GEN, "always", "token limit of a code session"),
-    (
-        "generator",
-        "report_tokens",
-        _GEN,
-        "always",
-        "token limit of the report and canary session",
-    ),
     ("generator", "session_timeout_s", _GEN, "always", "seconds a session may take"),
     ("generator", "temperature", _GEN, "always", "sampling temperature"),
     ("generator", "top_p", _GEN, "always", "sampling top-p"),
@@ -287,33 +279,19 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ("egress", "lsof_period_s", _GEN, "always", "seconds between two samples"),
     ("egress", "lsof_samples", _GEN, "always", "samples taken"),
     ("egress", "remotes", _GEN, "always", "every remote endpoint seen"),
-    (
-        "canary",
-        "tools_offered",
-        ("canary",),
-        "completed",
-        "tools the model was offered",
-    ),
-    (
-        "canary",
-        "files_before",
-        ("canary",),
-        "completed",
-        "files of the run directory before the session",
-    ),
-    (
-        "canary",
-        "files_after",
-        ("canary",),
-        "completed",
-        "files of the run directory after it",
-    ),
     ("session", "n", _GEN, "always", "position of the session, from 1"),
-    ("session", "kind", _GEN, "always", "`generate`, `repair`, `report` or `canary`"),
+    ("session", "kind", _GEN, "always", "`generate` or `repair`"),
     ("session", "seed", _GEN, "always", "seed of the session"),
-    ("session", "prompt_sha256", _GEN, "always", "SHA-256 of the rendered prompt"),
+    ("session", "prompt_sha256", _GEN, "always", "SHA-256 of the messages as JSON"),
     ("session", "prompt_tokens", _GEN, "always", "tokens in the prompt"),
     ("session", "completion_tokens", _GEN, "always", "tokens generated"),
+    (
+        "session",
+        "reasoning_tokens",
+        _GEN,
+        "always",
+        "the tokens of the reasoning among them, 0 if the server names none",
+    ),
     (
         "session",
         "finish_reason",
@@ -387,7 +365,7 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
 """The keys of a ``run.toml``: rows ``(table, key, protocols, when, meaning)``. The
 table ``run`` is the top level; ``session`` and ``attempt`` are arrays of tables.
 ``when`` is ``always``, ``aborted`` or ``completed`` (the status of the run), ``final``
-(the run is completed and has a final module), ``report_error`` (the gap report failed),
+(the run is completed and has a final module),
 ``wrote`` or ``unwritten`` (an attempt that wrote a module, or none) and ``mismatch`` (an
 attempt whose reply closed its code block with a fence of another length). The test of every writer, the
 page ``docs/schema.qmd`` read this one table; it is pinned by the test literal and is part of the
@@ -398,9 +376,9 @@ def run_keys(protocol: str, *conditions: str) -> dict[str, tuple[str, ...]]:
     """The keys that a ``run.toml`` of `protocol` has when the `conditions` hold.
 
     Args:
-        protocol: ``"regeneration"``, ``"canary"`` or ``"score"``.
+        protocol: ``"regeneration"`` or ``"score"``.
         *conditions: Which of ``"aborted"``, ``"completed"``, ``"final"``,
-            ``"report_error"``, ``"wrote"``, ``"unwritten"`` and ``"mismatch"`` hold.
+            ``"wrote"``, ``"unwritten"`` and ``"mismatch"`` hold.
             The keys that are always written need none.
 
     Returns:
@@ -1979,6 +1957,7 @@ def score(
     python: Path | None,
     timeout: float,
     out: Path | None,
+    bundle: str = "full",
 ) -> int:
     """Judge a candidate module for `unit` against a base commit (``babregen score``).
 
@@ -1997,6 +1976,8 @@ def score(
         timeout: Seconds each pytest run and each dependent may take; positive and
             finite.
         out: Run directory, or None for a new temporary directory.
+        bundle: The bundle that the candidate was written from, one of
+            `babregen.context.BUNDLES`; the record names it and holds its hash.
 
     Returns:
         int: 0 if `accept` accepts the candidate, 1 if not.
@@ -2049,7 +2030,7 @@ def score(
     started = utc_now()
 
     # Everything is validated before anything is created: the unit must exist at base.
-    at_base = base_inputs(root, commit, unit.name)
+    at_base = base_inputs(root, commit, unit.name, bundle)
     base_unit, source_dir = at_base.unit, at_base.source_dir
     module = Path(base_unit.path)
     py_version, pytest_version, packages = tool_versions(
@@ -2061,8 +2042,8 @@ def score(
 
     out = (out or Path(tempfile.mkdtemp(prefix=f"score-{label}-"))).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    bundle = at_base.bundle.encode("utf-8")
-    (out / "bundle.md").write_bytes(bundle)
+    sent = at_base.bundle.encode("utf-8")
+    (out / "bundle.md").write_bytes(sent)
 
     kept = out / f"{module.stem}-1.py"
     shutil.copy2(candidate, kept)
@@ -2111,8 +2092,8 @@ def score(
         "base": {"commit": commit},
         "tool": tool,
         "inputs": {
-            "bundle": "full",
-            "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+            "bundle": bundle,
+            "bundle_sha256": hashlib.sha256(sent).hexdigest(),
             "module_sha256": at_base.module_sha256,
             "allowed": [],
             "allowed_sha256": [],
@@ -2142,13 +2123,17 @@ attempt 1, whatever its number in the run that made it."""
 
 def _no_verdict(run: Mapping[str, object]) -> str:
     """Why an archived run has no verdict to reproduce, or the empty string."""
-    if run.get("protocol") == "canary":
-        return "a canary"
     if run.get("status") != "completed":
         return "the run was aborted"
     if "final" not in run or "accepted" not in run:
         return "the run wrote no module"
     return ""
+
+
+def _bundle_of(run: Mapping[str, object]) -> str:
+    """The bundle that the run `run` was sent: the full one if it names none."""
+    inputs = run.get("inputs")
+    return str(inputs.get("bundle", "full")) if isinstance(inputs, Mapping) else "full"
 
 
 def _run_record(record: Path) -> dict[str, object]:
@@ -2282,10 +2267,10 @@ def rescore(
     `directory` is one run directory, or a directory whose subdirectories are run
     directories. For every completed run that wrote a module, the final candidate
     ``<unit>-<n>.py`` is judged by `score` at the base commit and with the scoring time
-    limit that ``run.toml`` records. The verdict, the counts of the final attempt and the
+    limit that ``run.toml`` records and with the bundle that it names. The verdict, the counts of the final attempt and the
     table ``[final]`` must be the recorded ones. One line is printed for each run:
-    ``reproduced``, ``DIFFERS`` with what differs, or ``skipped`` with the reason (a
-    canary, an aborted run, a run that wrote no module). A last line gives the counts.
+    ``reproduced``, ``DIFFERS`` with what differs, or ``skipped`` with the reason (an
+    aborted run, a run that wrote no module). A last line gives the counts.
 
     Args:
         spec: The loaded spec; its root is the repository.
@@ -2397,6 +2382,7 @@ def rescore(
                     python=python,
                     timeout=_float(_table(run, "tool")["scoring_timeout_s"]),
                     out=target,
+                    bundle=_bundle_of(run),
                 )
             again = _run_record(target / "run.toml")
         found = _differences(run, again, code)

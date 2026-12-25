@@ -13,7 +13,6 @@ review.runs.Run(
     accepted,
     final_attempt,
     attempts,
-    has_report,
     files,
 )
 ```
@@ -28,14 +27,13 @@ A run directory, read.
 | name          | [str](`str`)                                                       | Its name.                                                   |
 | record        | [dict](`dict`)\[[str](`str`), [object](`object`)\]                 | The parsed ``run.toml``.                                    |
 | run_sha256    | [str](`str`)                                                       | SHA-256 of ``run.toml``.                                    |
-| protocol      | [str](`str`)                                                       | ``score``, ``regeneration`` or ``canary``.                  |
+| protocol      | [str](`str`)                                                       | ``score`` or ``regeneration``.                              |
 | unit          | [str](`str`)                                                       | The unit stem.                                              |
 | base          | [str](`str`)                                                       | The commit the run judged against.                          |
 | status        | [str](`str`)                                                       | ``completed`` or ``aborted``.                               |
 | accepted      | [bool](`bool`) \| None                                             | The verdict, ``None`` if the run has none.                  |
 | final_attempt | [int](`int`) \| None                                               | The attempt of the final module, ``None`` if there is none. |
 | attempts      | [tuple](`tuple`)\[[Attempt](`babregen.review.runs.Attempt`), ...\] | The attempts in order.                                      |
-| has_report    | [bool](`bool`)                                                     | Whether ``report.md`` exists.                               |
 | files         | [tuple](`tuple`)\[[str](`str`), ...\]                              | The names of the files in the directory, sorted.            |
 
 ## Examples {.doc-section .doc-section-examples}

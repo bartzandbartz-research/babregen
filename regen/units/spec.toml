@@ -319,11 +319,6 @@ kind = "test"
 note = "asserts on `Unit`, `load_spec`, `toml_string`"
 
 [[consumers]]
-ref = "tests/test_local.py"
-kind = "test"
-note = "asserts on `load_spec`"
-
-[[consumers]]
 ref = "tests/test_measures.py"
 kind = "test"
 note = "asserts on `load_spec`"

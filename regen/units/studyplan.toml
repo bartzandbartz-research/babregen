@@ -10,8 +10,6 @@ pace = "slow"
 public = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
-    "REASONING",
-    "TEMPLATES",
     "Generator",
     "RESERVED",
     "SETUP_FILES",
@@ -179,36 +177,31 @@ kind = "code"
 
 [[intent]]
 id = "PLAN-5"
-scope = "Generator, StudyPlan.generator, TEMPLATES, REASONING"
+scope = "Generator, StudyPlan.generator"
 invariant = """
-The table [plan.generator] names the generator of the runs of a study: the model, the SHA-256 of
-the model file, the context length, the template and the reasoning mode. Every key is optional,
-and a table that is left out leaves the generator open. A key that is there holds a value: an
-empty string, a template or a reasoning mode that babregen run does not know, a hash that is
-not 64 hexadecimal digits, a context length below 1 and an unknown key are refused with the name
-of the key. The table survives a write, a plan file gives the same generator, and plan_words
-says it in one line, with open for a value that is left out. TEMPLATES holds the templates of
-the driver. It may also name the sampling: temperature, top_p, top_k and score_timeout, each
-optional and refused outside the range that babregen run accepts for its option
-(sampling_problem states the ranges for both), and a bool is no number. A table without them is
-read as before and written back unchanged. Generator.options gives the generator as the
-arguments of babregen run."""
+The table [plan.generator] names the generator of the runs of a study: the model, its build, the
+SHA-256 of the model file, the context length, the output budget and the time limit of a session,
+and the sampling: temperature, top_p, top_k and score_timeout. Every key is optional, and a table
+that is left out leaves the generator open. A key that is there holds a value: a hash that is not
+64 hexadecimal digits, a context length or an output budget below 1, a value outside the range of
+sampling_problem, a bool in the place of a number and an unknown key are refused with the name of
+the key. The table survives a write, a plan file gives the same generator, and plan_words says it
+in one line, with open for a value that is left out. Generator.filled gives the generator as a
+run uses it: every value that has a default is filled in."""
 reason = """
 The sampling of clause (6) of a protocol record could not be named, so a tool that starts runs
-from the plan relied on the defaults of local matching the protocol by luck. The template and the reasoning mode of the runs stood only in the prose of the protocol record.
-No tool could fill them in or compare them, and a run with the default template of local would
-have been recorded as a run of the study (walk of the study of 2026-12-11)."""
+from the plan relied on the defaults matching the protocol by luck. One place holds the defaults
+of a run."""
 evaluations = [
     "test_the_plan_may_name_the_generator_of_the_runs",
     "test_a_generator_with_an_odd_value_is_refused_with_its_key",
-    "test_the_choices_of_the_generator_are_those_of_the_driver",
     "test_the_generator_may_name_the_sampling_and_the_scoring_time_limit",
-    "test_a_generator_without_the_sampling_is_read_as_before_and_written_back_alike",
+    "test_a_generator_without_the_sampling_is_written_back_alike",
     "test_a_sampling_value_out_of_range_or_of_a_wrong_type_is_refused_with_its_key",
     "test_the_boundaries_of_the_sampling_are_accepted",
-    "test_the_options_of_a_generator_are_accepted_by_local",
+    "test_a_filled_generator_has_the_defaults_of_a_run",
 ]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+decisions = ["browser-interface", "one-model-through-the-chat-interface"]
 
 [[intent]]
 id = "PLAN-6"
@@ -241,14 +234,6 @@ kind = "test"
 note = "writes the plan that the report reads"
 
 [[consumers]]
-ref = "src/babregen/profiles.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_profiles.py"
-kind = "test"
-
-[[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
 
@@ -266,3 +251,26 @@ The loop of decision report-to-records ends in a next study. Only a plan that na
 before lets the report set the counts of the two side by side without a guess from names."""
 evaluations = ["test_the_plan_may_name_the_study_that_it_follows"]
 decisions = ["report-to-records"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "builds the Generator of a run from the options"
+
+[[consumers]]
+ref = "src/babregen/drivers/chat.py"
+kind = "code"
+note = "takes the model and the settings of a session from Generator"
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "takes the settings of a run from Generator.filled"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_drivers_chat.py"
+kind = "test"

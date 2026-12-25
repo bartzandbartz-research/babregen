@@ -4,7 +4,7 @@
 """The facts of a study: what its directory below ``regen/runs/`` holds, counted against the plan.
 
 `find_results` finds the results by name, and `study_facts` counts them against the plan of
-``regen/ui.toml``: the controls, the mutation analyses, the canary, the runs and their
+``regen/ui.toml``: the controls, the mutation analyses, the runs and their
 reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_count` are the
 rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
 the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate prepare`` and ``babregen coding
@@ -75,8 +75,8 @@ _REPEATED = re.compile(r"^(?P<stem>.+)-r(?P<k>[0-9]+)(?P<suffix>\.[^.]+)?$")
 def in_order(name: str) -> tuple[str, int]:
     """The key that sorts ``primes.toml`` before ``primes-r2.toml`` and that before
     ``primes-r10.toml``: a repeated result has the name of the first one with ``-r2``,
-    ``-r3`` and so on, which the order of the characters puts first. A directory such as
-    ``canary-r2`` is ordered in the same way."""
+    ``-r3`` and so on, which the order of the characters puts first. A repeated directory
+    is ordered in the same way."""
     found = _REPEATED.match(name)
     if found is None:
         return name, 1
@@ -144,7 +144,7 @@ NOT_MACHINE = ("gate", "coding", "practice", "figures")
 coding commit by themselves, a practice coding is no result, and the figures belong to
 the report."""
 
-_RUN_NAME = re.compile(r"-try[0-9]+$|^canary(-r[0-9]+)?$")
+_RUN_NAME = re.compile(r"-try[0-9]+$")
 
 
 def expected_verdict(name: str, plan: StudyPlan | None = None) -> str:
@@ -171,7 +171,6 @@ class StudyFacts:
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
         reports (dict[str, str]): That report of each unit, as a path below the root.
         protocols (tuple[str, ...]): The protocol records that the runs name, sorted.
-        canary (bool): Whether a canary is completed.
         tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
             record, by unit and seed, each list in the order of its tries.
         done (set[tuple[str, str]]): The unit and seed of every completed run that is no
@@ -193,7 +192,6 @@ class StudyFacts:
     mutated: dict[str, int]
     reports: dict[str, str]
     protocols: tuple[str, ...]
-    canary: bool
     tries: dict[tuple[str, str], list[tuple[str, dict]]]
     done: set[tuple[str, str]]
     repeated: set[tuple[str, str]]
@@ -349,11 +347,8 @@ def study_facts(
             reports[str(data.get("unit", ""))] = rel
         bases.append(str(data.get("base", "")))
     tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
-    canary = False
     for name, data in sorted(here["run"].items()):
-        if data.get("protocol") == "canary":
-            canary = canary or data.get("status") == "completed"
-        elif data.get("protocol") != "score":
+        if data.get("protocol") != "score":
             generator = data.get("generator")
             seed = generator.get("seed", "") if isinstance(generator, dict) else ""
             tries.setdefault((str(data.get("unit", "")), str(seed)), []).append(
@@ -388,7 +383,6 @@ def study_facts(
                 }
             )
         ),
-        canary=canary,
         tries=tries,
         done=_completed(tries, False),
         repeated=_completed(tries, True),

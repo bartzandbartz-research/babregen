@@ -301,8 +301,6 @@ note "The first candidate passed every evaluation:"
 run "tail -n 2 '$fib/evaluations-1.txt'"
 note "The run of primes went the same way:"
 run "grep -E '^(accepted|unit_tests_errors) =' '$pri/run.toml'"
-note "The gap report of the model, its first item:"
-run "sed -n '1,8p' '$pri/report.md'"
 note "The run of primes under the superseded record, with another generator, was rejected:"
 run "grep -E '^(accepted|babregen_version) =' '$old/run.toml' && grep '^model =' '$old/run.toml'"
 note "The commit in [base] of run.toml is a commit of babregen-examples, so an archived" \

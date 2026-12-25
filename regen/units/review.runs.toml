@@ -121,14 +121,14 @@ id = "RUN-2"
 scope = "read_run, candidate_file, Run"
 invariant = """
 A run directory is read as it was written: the record, the attempts, the final attempt, the list
-of its files and the report where one exists. An attempt that wrote no module has no candidate
+of its files. An attempt that wrote no module has no candidate
 file. A directory without run.toml is refused. Nothing is judged and nothing is written."""
 reason = """
 Coding and the gate rest on what the run holds. If the reader judged or repaired a run, the
 person would rate something other than what the archive shows."""
 evaluations = [
     "test_a_run_directory_is_read_as_written",
-    "test_an_unwritten_attempt_and_a_report_are_read",
+    "test_an_unwritten_attempt_is_read",
     "test_a_directory_without_a_run_record_is_refused",
 ]
 decisions = ["review-pages"]

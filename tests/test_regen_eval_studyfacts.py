@@ -59,10 +59,10 @@ def test_the_machine_part_leaves_out_what_commits_by_itself_and_what_is_no_resul
     assert studyfacts.study_changes(sub, STUDY) == []
     (study / "setup").mkdir()
     (study / "setup" / "pytest.log").write_text("1 passed\n")
-    (study / "canary" / "run.toml").write_text("changed = true\n")
+    (study / "core.calc-seed2-try1" / "run.toml").write_text("changed = true\n")
     (study / "rescore" / "core.calc-seed1-try1" / "candidate.py").unlink()
     assert studyfacts.study_changes(sub, STUDY) == [
-        f"{STUDY}/canary/run.toml",
+        f"{STUDY}/core.calc-seed2-try1/run.toml",
         f"{STUDY}/rescore/core.calc-seed1-try1/candidate.py",
         f"{STUDY}/setup/pytest.log",
     ]
@@ -75,7 +75,7 @@ def test_the_facts_count_the_controls_the_runs_and_their_copies(sub):
     assert facts.controls == {"calc-positive": "accepted", "calc-negative": "rejected"}
     assert facts.reports == {"samplepkg.core.calc": report}
     assert facts.mutated == {"samplepkg.core.calc": 2}
-    assert facts.canary and facts.begun and facts.closed
+    assert facts.begun and facts.closed
     assert facts.rejected == (rejected.rsplit("/", 1)[1],)
     assert set(facts.verdicts) == set(facts.kept) and len(facts.verdicts) == 2
     assert not facts.wrong and not facts.differ and not facts.empty

@@ -87,7 +87,7 @@ def test_a_run_directory_is_read_as_written():
         "fibonacci",
         "completed",
     )
-    assert run.accepted is False and not run.has_report
+    assert run.accepted is False
     assert run.base == "044b1390883b0d58c385dacd9295c4eaad594b20"
     assert len(run.run_sha256) == 64
     assert "evaluations-1.txt" in run.files and "bundle.md" in run.files
@@ -120,7 +120,7 @@ def test_the_dependents_that_failed_are_listed(tmp_path: Path):
     assert dependents_failures(read_run(run_dir)) == ("docs example y #1",)
 
 
-def test_an_unwritten_attempt_and_a_report_are_read(tmp_path: Path):
+def test_an_unwritten_attempt_is_read(tmp_path: Path):
     (tmp_path / "run.toml").write_text(
         textwrap.dedent(f"""\
             unit = "calc"
@@ -138,9 +138,8 @@ def test_an_unwritten_attempt_and_a_report_are_read(tmp_path: Path):
             """),
         encoding="utf-8",
     )
-    (tmp_path / "report.md").write_text("gap\n", encoding="utf-8")
     run = read_run(tmp_path)
-    assert run.has_report and run.final.candidate_class == "truncated"
+    assert run.final.candidate_class == "truncated"
     assert not run.final.wrote_module and evaluation_failures(run) == ()
 
 
@@ -260,7 +259,7 @@ def test_the_runs_document_lists_the_runs_of_a_directory(tmp_path: Path):
     shutil.copytree(RUN, tmp_path / "study" / "a-run")
     (tmp_path / "study" / "notes").mkdir()  # no run.toml: no run
     (tmp_path / "study" / "a-run" / "sessions.jsonl").write_text(
-        '{"reply": {"choices": [{"text": "first"}]}}\n'
+        '{"reply": {"choices": [{"message": {"content": "first"}}]}}\n'
         "not json\n"
         '{"reply": {"choices": [{"message": {"content": "second"}}]}}\n',
         encoding="utf-8",

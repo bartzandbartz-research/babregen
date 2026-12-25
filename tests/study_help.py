@@ -109,17 +109,13 @@ def name_the_study(sub: Path) -> None:
 
 
 def closed_machine_part(sub, commit: bool) -> tuple[str, str]:
-    """A study with two controls, a mutation report with survivors, a canary, an accepted
+    """A study with two controls, a mutation report with survivors, an accepted
     and a rejected run and their rescored copies; named in regen/ui.toml. Returns the
     mutation report and the rejected run."""
     base = {"commit": git(sub, "rev-parse", "HEAD")}
     run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
     run_toml(sub / STUDY / "controls" / "calc-negative", accepted=False, base=base)
     fixture_report(sub, f"{STUDY}/mutation/core.calc.toml")
-    (sub / STUDY / "canary").mkdir(parents=True)
-    (sub / STUDY / "canary" / "run.toml").write_text(
-        'unit = "calc"\nprotocol = "canary"\nstatus = "completed"\n'
-    )
     run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
     run(sub, "core.calc-seed2-try1", 2, accepted=False, base=base)
     run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)

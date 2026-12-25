@@ -20,7 +20,7 @@ import shlex
 import tomllib
 from pathlib import Path
 
-from _mathregen_demo import EXAMPLES_REF, EXAMPLES_URL, RUNS, Clone, protocol_id, run_dir, run_record
+from _mathregen_demo import EXAMPLES_REF, EXAMPLES_URL, Clone, protocol_id, run_record
 
 PAGE = Path("step-by-step-exercises.qmd").read_text(encoding="utf-8")
 
@@ -901,26 +901,18 @@ id is a required option. It is the active record. The two records beside it,
 driver and its options.
 
 Replace the three values in angle brackets. The hash is the SHA-256 that identifies the
-files of your model; the command records it and cannot verify it. Leave out
-`--template` and `--reasoning` unless your model needs them (`uv run babregen run
---help`).
+files of your model; the command records it and cannot verify it.
 
 ```bash
-uv run babregen run fibonacci --model <model> --model-sha256 <sha256> \
-    --context-length <length> --protocol regen-protocol-qwen4-0-11 --canary
-
 uv run babregen run fibonacci --model <model> --model-sha256 <sha256> \
     --context-length <length> --protocol regen-protocol-qwen4-0-11 \
     --attempts 3 --seed 1
 ```
 
-(a) Did the canary pass? What did it test?
-(b) Was the candidate accepted, and on which attempt? Read `run.toml` in the run
+(a) Was the candidate accepted, and on which attempt? Read `run.toml` in the run
 directory under `regen/runs/`.
-(c) If an attempt failed: which evaluation, and which intent item stands behind it?
-(d) Read `report.md`, the gap report of the model. Does any item point at a real
-ambiguity of the record?
-(e) Change the wording of one intent item and run `uv run babregen check`. What does
+(b) If an attempt failed: which evaluation, and which intent item stands behind it?
+(c) Change the wording of one intent item and run `uv run babregen check`. What does
 the check say about the archived run, and why?
 
 :::
@@ -929,18 +921,11 @@ the check say about the archived run, and why?
 
 ## A model as the author
 
-The answers depend on your model. For comparison, the archive of the example holds
-three sets of runs. The runs of the active record, made with babregen 0.11.0 and the
-generator `qwen4-35b-a3b`, were both accepted at the first attempt. So were the runs of
-the superseded record `regen-protocol-qwen4`, made with babregen 0.7.0 and the same
-generator. The runs of the superseded record `regen-protocol`, made with babregen 0.5.0
-and `qwen/qwen3-coder-30b` on 2026-12-02, ended in two ways. The candidate of `fibonacci` was accepted on the third
-attempt, and the run of `primes` was rejected after three attempts. In both, the second
-attempt failed `test_a_bool_index_raises_type_error`, the evaluation behind the intent
-item about `bool`. You removed the archive in the setup. It is in `regen/runs/` of the
-tag.
+The answers depend on your model. The repository of the examples keeps runs that were
+made with an earlier babregen. You removed this archive in the setup. It is in
+`regen/runs/` of the tag.
 
-(e) The check reports the warning `PROV08`: the bundle that the newest run judged is no
+(c) The check reports the warning `PROV08`: the bundle that the newest run judged is no
 longer the bundle that a generator would receive. The verdict of the run is evidence of
 its day only. `uv run babregen help PROV08` says what to do.
 
@@ -953,40 +938,11 @@ archive" of [babregen step by step](step-by-step.qmd#sec-study) lists its stages
 ```{python}
 #| echo: false
 assert protocol_id() == "regen-protocol-qwen4-0-11"
-for unit in ("fibonacci", "primes"):
-    r = run_record(unit)
-    assert tuple(int(n) for n in r["babregen_version"].split(".")) >= (0, 11, 0)
-    assert r["generator"]["model"] == "qwen4-35b-a3b"
-    assert r["accepted"] is True and r["final"]["attempt"] == 1 and len(r["attempt"]) == 1
-# The runs of the two superseded records, which are never changed.
-earlier, same_generator = {}, {}
-for path in sorted(RUNS.glob("*/run.toml")):
-    r = tomllib.loads(path.read_text())
-    if r.get("protocol_record") == "regen-protocol" and r.get("protocol") == "regeneration":
-        earlier[r["unit"]] = (path.parent, r)
-    if r.get("protocol_record") == "regen-protocol-qwen4" and r.get("protocol") == "regeneration":
-        same_generator[r["unit"]] = r
-assert sorted(same_generator) == ["fibonacci", "primes"]
-for r in same_generator.values():
-    assert r["babregen_version"] == "0.7.0" and r["generator"]["model"] == "qwen4-35b-a3b"
-    assert r["accepted"] is True and r["final"]["attempt"] == 1 and len(r["attempt"]) == 1
-assert sorted(earlier) == ["fibonacci", "primes"]
-for unit, (directory, r) in earlier.items():
-    assert r["babregen_version"] == "0.5.0" and r["started"].startswith("2026-12-02")
-    assert r["generator"]["model"] == "qwen/qwen3-coder-30b"
-    assert len(r["attempt"]) == 3 and r["attempt"][1]["evaluations_failed"] == 1
-    second = (directory / "evaluations-2.txt").read_text()
-    assert f"FAILED tests/test_regen_eval_{unit}.py::test_a_bool_index_raises_type_error" in second
-assert earlier["fibonacci"][1]["accepted"] is True and earlier["fibonacci"][1]["final"]["attempt"] == 3
-assert earlier["primes"][1]["accepted"] is False
 options = sb.run("babregen", "run", "--help")[1]
 local = PAGE.split("::: {#exr-local}")[1].split("\n:::\n")[0]
 for option in sorted(set(re.findall(r"--[a-z0-9-]+", local)) - {"--help"}):
     assert f"  {option}" in options or f"[{option}" in options, option
-assert sb.read("regen/decisions/regen-protocol-qwen4-0-11.toml").count('status = "active"') == 1
-for superseded in ("regen-protocol-qwen4", "regen-protocol"):
-    assert sb.read(f"regen/decisions/{superseded}.toml").count('status = "superseded"') == 1
-# (e), with the archive of the tag in place
+# (c), with the archive of the tag in place
 archive = Clone()
 archive.edit("regen/units/fibonacci.toml", "hides a mistake", "conceals a mistake")
 code, out = archive.run("babregen", "check")

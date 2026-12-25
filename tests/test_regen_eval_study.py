@@ -59,10 +59,10 @@ def run_toml(
         f'finished = "2026-01-01T{hour:02d}:01:00Z"',
         f'status = "{status}"',
     ]
-    if accepted is not None and protocol != "canary":
+    if accepted is not None:
         lines.append(f"accepted = {str(accepted).lower()}")
     lines += ["[base]", f'commit = "{base}"']
-    if protocol in ("regeneration", "canary"):
+    if protocol == "regeneration":
         lines += [
             "[generator]",
             'model = "local/model"',
@@ -70,7 +70,7 @@ def run_toml(
             "context_length = 4096",
             f"seed = {seed}",
         ]
-    if accepted is not None and protocol != "canary":
+    if accepted is not None:
         lines += ["[final]", f"attempt = {attempts}", f'sha256 = "{sha}"']
     for n in range(1, attempts + 1):
         lines += ["[[attempt]]", f"n = {n}"]
@@ -92,7 +92,7 @@ def put_record(root: Path, rel: str, text: str) -> None:
 
 
 def make_study(root: Path, base: str = "c0ffee") -> Path:
-    """A finished study of the sample unit: 2 controls, 3 mutants, a canary, 4 runs."""
+    """A finished study of the sample unit: 2 controls, 3 mutants, 4 runs."""
     put = lambda rel, text: put_record(root, rel, text)
     put("controls/calc-positive/run.toml", run_toml(base, protocol="score", hour=8))
     put(
@@ -113,7 +113,6 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         '[[mutant]]\nid = "M003"\nkilled = false\nline = 9\n'
         'original = "return 1"\nmutated = "return 2"\n',
     )
-    put("canary/run.toml", run_toml(base, protocol="canary", hour=9))
     put("calc-seed1-try1/run.toml", run_toml(base, seed=1, attempts=1, sha="a1"))
     put("calc-seed2-try1/run.toml", run_toml(base, seed=2, attempts=2, sha="a2"))
     put(
@@ -168,7 +167,12 @@ def set_attempts(root: Path, run: str, *kinds: str) -> None:
     for n, kind in enumerate(kinds, start=1):
         lines += ["[[attempt]]", f"n = {n}", f"session = {n}"]
         reply = FOUR_AND_THREE if kind == "no_module" else "```python\nX = 1\n```\n"
-        sessions.append({"session": {"n": n}, "reply": {"choices": [{"text": reply}]}})
+        sessions.append(
+            {
+                "session": {"n": n},
+                "reply": {"choices": [{"message": {"content": reply}}]},
+            }
+        )
         if kind in ("no_module", "unchanged"):
             lines += ["wrote_module = false", f'candidate_class = "{kind}"']
             continue
@@ -234,7 +238,6 @@ def test_the_numbers_of_a_finished_study_are_those_of_its_files(repo):
     (mutation,) = study.mutation
     assert (mutation["unit"], mutation["planted"], mutation["killed"]) == (UNIT, 3, 1)
     assert mutation["survivors"] == ("M002", "M003")
-    assert [c["name"] for c in study.canaries] == ["canary"]
     rows = [
         (
             r["name"],
@@ -525,22 +528,10 @@ def test_an_attempt_read_with_fences_of_two_lengths_is_counted(repo):
     assert study.recommendations[places.index("generator") + 1] is fences
 
 
-def test_the_gap_reports_are_a_place_to_read_and_the_results_confirm_the_rest(repo):
+def test_the_results_confirm_what_needs_no_change(repo):
     make_study(repo)
     make_attempts(repo)
-    for name, text in (("seed1", "Intent C-1 is silent."), ("seed2", "C-10 and C-1x")):
-        write(repo, f"{STUDY}/calc-{name}-try1/report.md", text)
     study = read(repo)
-    assert [(g["run"], g["items"]) for g in study.gap_reports] == [
-        ("calc-seed1-try1", ("C-1",)),
-        ("calc-seed2-try1", ()),
-    ]
-    (read_them,) = [r for r in study.recommendations if "gap reports" in r.finding]
-    assert (read_them.place, read_them.priority) == ("specification", "low")
-    assert read_them.finding == (
-        f"the gap reports of 2 runs of {UNIT} name the intent items C-1 (1 reports)"
-    )
-    assert "the statement of a model" in read_them.evidence[0]
     assert study.confirmed == (
         (
             "The 2 controls with an expectation behave as expected: 1 accepted, 1 rejected. "
@@ -587,7 +578,6 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
     edit(repo, f"{STUDY}/calc-seed2-try1/run.toml", '"0.6.0"', '"0.7.0"')
     edit(repo, f"{STUDY}/calc-seed2-try1/run.toml", '"f00d"', '"beef"')
     edit(repo, f"{STUDY}/mutation/calc.toml", "dirty = false", "dirty = true")
-    edit(repo, f"{STUDY}/canary/run.toml", '"completed"', '"aborted"')
     (repo / STUDY / "gate" / "verdicts.toml").write_text(
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "output"\n'
     )
@@ -599,7 +589,6 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
         "the files name 2 versions of babregen: 0.6.0, 0.7.0",
         "the files name 2 generators (model and hash)",
         f"{UNIT}, seed 1: 2 completed runs (calc-seed1-try1, calc-seed1-try2)",
-        "the canary canary is aborted",
         f"survivors of the mutation files have no verdict: {UNIT} M003",
         "rejected runs have no category: calc-seed3-try1",
         "the mutation analysis of calc.toml ran on a working tree with changes",
@@ -607,8 +596,6 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
         assert wanted in found
     # a seed that an aborted run used once more is no deviation
     assert "seed 4" not in found
-    (repo / STUDY / "canary" / "run.toml").unlink()
-    assert "the runs have no canary" in read(repo).deviations
 
 
 def test_the_protocol_record_must_exist_be_approved_and_be_cited_at_the_base(git_repo):
@@ -797,7 +784,7 @@ def test_the_charts_count_what_the_tables_count(repo):
         "survived: no verdict": (0,),
     }
     timeline = charts["timeline"]
-    assert timeline.rows == ("controls", "canary", "runs", "reproduction")
+    assert timeline.rows == ("controls", "runs", "reproduction")
     assert timeline.spans[0] == (0.0, 1.0) and timeline.notes[0] == "60 s"
     assert charts["categories"].categories[0] == "records"
     assert values("categories") == {"calc": (1, 0, 0, 0, 0)}
@@ -908,7 +895,6 @@ def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviation
         "mutation/calc-r2.toml",
         mutation.replace("planted = 3", "timeout_s = 120.0\nplanted = 3"),
     )
-    put("canary-r2/run.toml", run_toml("c0ffee", protocol="canary"))
     put(
         "calc-seed5-try1/run.toml", run_toml("c0ffee", seed=5, sha="a5")
     )  # not rescored
@@ -930,7 +916,6 @@ def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviation
         "the control calc-positive-r2 is rejected, expected was accepted",
         "the control calc-positive-r2 repeats the control calc-positive",
         f"the unit {UNIT} has 2 mutation reports (calc-r2.toml, calc.toml)",
-        "the study has 2 completed canaries (canary, canary-r2)",
         "1 of 4 runs with a verdict are not scored again: calc-seed5-try1",
         "the files name 2 limits of the attempts of a run: 3, 5",
         "the files name 2 time limits of the mutation analysis: 10 s, 120 s",
@@ -1790,7 +1775,10 @@ def add_session(root: Path, name: str, prompt: str, reply: str | None) -> None:
         path.read_text() + f'[[session]]\nn = 1\nprompt_sha256 = "{prompt}"\n'
     )
     if reply is not None:
-        entry = {"session": {"n": 1}, "reply": {"choices": [{"text": reply}]}}
+        entry = {
+            "session": {"n": 1},
+            "reply": {"choices": [{"message": {"content": reply}}]},
+        }
         (path.parent / "sessions.jsonl").write_text(json.dumps(entry) + "\n")
 
 
@@ -1859,7 +1847,7 @@ def sound_run(root: Path, name: str, seed: int) -> None:
 
 
 def sound_study(root: Path) -> None:
-    """Two runs, a control, a canary, two rescored copies and a mutation report."""
+    """Two runs, a control, two rescored copies and a mutation report."""
     for seed in (1, 2):
         sound_run(root, f"calc-seed{seed}-try1", seed)
         write(
@@ -1876,9 +1864,6 @@ def sound_study(root: Path) -> None:
         'unit = "calc"\nprotocol = "score"\nstatus = "completed"\naccepted = true\n'
         + stamp(8)
         + tool_text(),
-    )
-    write(
-        root, f"{STUDY}/canary/run.toml", run_toml("c0ffee", protocol="canary", hour=9)
     )
     write(
         root,
@@ -2086,7 +2071,6 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
     study = read(repo)
     rows = order_rows(report_markdown(study))
     assert rows["controls"] == ["3", "2026-01-01T08:00:00Z", "2026-01-01T08:01:00Z"]
-    assert rows["canary"][1:] == ["2026-01-01T09:00:00Z", "2026-01-01T09:01:00Z"]
     assert rows["runs"][1:] == ["2026-01-01T10:00:00Z", "2026-01-01T10:01:00Z"]
     assert rows["reproduction"][1:] == ["2026-01-01T11:00:00Z", "2026-01-01T11:01:00Z"]
     assert rows["rating of the gate"] == [

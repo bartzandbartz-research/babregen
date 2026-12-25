@@ -22,7 +22,9 @@ from typing import Any
 __all__ = [
     "CONTEXT_LENGTH",
     "DEFAULT_TIMEOUT",
+    "ENDPOINT",
     "MAX_TOKENS",
+    "SESSION_TIMEOUT",
     "SUMMARY_TOKENS",
     "ConfigurationError",
     "ExternalToolError",
@@ -40,12 +42,16 @@ functions that run pytest have no default."""
 
 
 CONTEXT_LENGTH = 65536
-"""The context length, in tokens, that the example profile of ``babregen help`` names for a
-new study. ``run --context-length`` has no default: the value is the one that the server
-loaded the model with."""
+"""The context length, in tokens, that the model is loaded with."""
 
-MAX_TOKENS = 16384
-"""The default of ``run --max-tokens``: the tokens of the reply of one code session."""
+MAX_TOKENS = 32768
+"""The output budget of one code session, in tokens, the reasoning of the model included."""
+
+SESSION_TIMEOUT = 3600.0
+"""Seconds that the whole answer of one code session may take."""
+
+ENDPOINT = "http://127.0.0.1:1234"
+"""The address of the server of LM Studio on this machine."""
 
 SUMMARY_TOKENS = 32768
 """The default of ``report --summary-tokens`` and of `babregen.drivers.summary.summarise`:
@@ -143,7 +149,8 @@ def sampling_problem(key: str, value: float) -> str | None:
     cannot drift.
 
     Args:
-        key: One of ``temperature``, ``top_p``, ``top_k`` and ``score_timeout``.
+        key: One of ``temperature``, ``top_p``, ``top_k``, ``session_timeout`` and
+            ``score_timeout``.
         value: The number to check.
 
     Returns:
@@ -163,7 +170,7 @@ def sampling_problem(key: str, value: float) -> str | None:
         return None if 0 < value <= 1 else "must be in (0, 1]"
     if key == "top_k":
         return None if value >= 0 else "must not be negative"
-    if key == "score_timeout":
+    if key in ("score_timeout", "session_timeout"):
         ok = math.isfinite(value) and value > 0
         return None if ok else "must be positive and finite"
     raise KeyError(key)

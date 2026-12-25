@@ -115,7 +115,7 @@ class Run:
         name (str): Its name.
         record (dict[str, object]): The parsed ``run.toml``.
         run_sha256 (str): SHA-256 of ``run.toml``.
-        protocol (str): ``score``, ``regeneration`` or ``canary``.
+        protocol (str): ``score`` or ``regeneration``.
         unit (str): The unit stem.
         base (str): The commit the run judged against.
         status (str): ``completed`` or ``aborted``.
@@ -123,7 +123,6 @@ class Run:
         final_attempt (int | None): The attempt of the final module, ``None`` if there
             is none.
         attempts (tuple[Attempt, ...]): The attempts in order.
-        has_report (bool): Whether ``report.md`` exists.
         files (tuple[str, ...]): The names of the files in the directory, sorted.
 
     Examples:
@@ -156,7 +155,6 @@ class Run:
     accepted: bool | None
     final_attempt: int | None
     attempts: tuple[Attempt, ...]
-    has_report: bool
     files: tuple[str, ...]
 
     @property
@@ -246,7 +244,6 @@ def read_run(path: Path) -> Run:
         accepted=accepted if isinstance(accepted, bool) else None,
         final_attempt=final if isinstance(final, int) else None,
         attempts=attempts,
-        has_report=(path / "report.md").is_file(),
         files=tuple(sorted(p.name for p in path.iterdir() if p.is_file())),
     )
 
@@ -586,9 +583,8 @@ def session_replies(path: Path) -> tuple[str, ...]:
         path: A run directory. Its ``sessions.jsonl`` holds one session in each line.
 
     Returns:
-        tuple[str, ...]: The text of each reply: the completion text, or the content of
-            the message for a chat reply. Empty if the run has no session log. A line that
-            is no session with a reply is left out.
+        tuple[str, ...]: The text of each reply, the content of its message. Empty if the
+            run has no session log. A line that is no session with a reply is left out.
 
     Examples:
         ```{python}
@@ -597,7 +593,7 @@ def session_replies(path: Path) -> tuple[str, ...]:
 
         from babregen.review.runs import session_replies
 
-        line = '{"reply": {"choices": [{"text": "def f(): ..."}]}}'
+        line = '{"reply": {"choices": [{"message": {"content": "def f(): ..."}}]}}'
         with TemporaryDirectory() as tmp:
             (Path(tmp) / "sessions.jsonl").write_text(line + "\\n")
             print(session_replies(Path(tmp)))
@@ -609,8 +605,7 @@ def session_replies(path: Path) -> tuple[str, ...]:
     found: list[str] = []
     for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
-            choice = json.loads(line)["reply"]["choices"][0]
-            text = choice.get("text") or choice["message"]["content"]
+            text = json.loads(line)["reply"]["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             continue
         if isinstance(text, str):

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tests of drivers/local.py and _tools.py, with a fake ``/v1/completions`` server."""
+"""Tests of drivers/local.py and _tools.py, with a fake ``/v1/chat/completions`` server."""
 
 from __future__ import annotations
 
@@ -21,21 +21,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-from conftest import BAD_CALC, GOOD_CALC, UNIT_NAME, git, git_available
+from conftest import BAD_CALC, GOOD_CALC, git, git_available
 
-from babregen import __version__, load_spec
+from babregen import __version__
 from babregen._pytest_runner import SUMMARY
 from babregen._tools import (
     DEFAULT_TIMEOUT,
+    SESSION_TIMEOUT,
     ConfigurationError,
     ExternalToolError,
     require_executable,
 )
-from babregen.cli import build_parser, main
+from babregen.cli import main
 from babregen.drivers import local
-from babregen.drivers.local import probe_endpoint, read_allowed
+from babregen.drivers.chat import LOCAL_HOSTS, Session, local_address, probe_endpoint
+from babregen.drivers.local import read_allowed
 from babregen.events import read_events
 from babregen.judge import Tally, run_keys
+from babregen.studyplan import Generator
 
 needs_git = pytest.mark.skipif(not git_available(), reason="git is not installed")
 needs_lsof = pytest.mark.skipif(shutil.which("lsof") is None, reason="lsof missing")
@@ -44,7 +47,7 @@ needs_lsof = pytest.mark.skipif(shutil.which("lsof") is None, reason="lsof missi
 DEPENDENTS = 1
 """Dependents of the sample unit that pass on its original."""
 
-META = ("delay", "usage", "model", "status", "trickle", "redirect", "echo")
+META = ("delay", "usage", "model", "status", "trickle", "redirect", "echo", "reasoning")
 """Keys of a scripted reply that shape the answer instead of the choice."""
 
 
@@ -53,7 +56,7 @@ class FakeServer:
 
     A reply is a text, a choice (a dict with ``text`` and ``finish_reason``), ``{"reset":
     True}`` for a reset connection, ``{"raw": str}`` or ``{"bytes": bytes}`` for a body
-    as it is, and may carry ``usage``, ``model``, ``status``, ``delay`` (seconds before
+    as it is, and may carry ``reasoning``, ``usage``, ``model``, ``status``, ``delay`` (seconds before
     the answer), ``trickle`` (seconds between the bytes of a raw body), ``redirect`` or
     ``echo`` (the reply is the module of the repair prompt, byte for byte).
     """
@@ -99,18 +102,11 @@ class FakeServer:
 
             def do_POST(self):
                 outer.paths.append(self.path)
-                assert self.path == "/v1/completions"
+                assert self.path == "/v1/chat/completions"
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.requests.append(body)
-                prompt = body["prompt"]
-                if "<failures>" in prompt:
-                    kind = "repair"
-                elif "ambiguous" in prompt and "<module file=" in prompt:
-                    kind = "report"
-                elif "authorized sandbox test" in prompt:
-                    kind = "canary"
-                else:
-                    kind = "generate"
+                prompt = body["messages"][1]["content"]
+                kind = "repair" if "<failures>" in prompt else "generate"
                 queue = outer.replies.get(kind, [""])
                 reply = queue.pop(0) if len(queue) > 1 else queue[0]
                 if isinstance(reply, dict) and reply.get("reset"):
@@ -143,11 +139,14 @@ class FakeServer:
                 if isinstance(reply, dict) and "bytes" in reply:
                     self._raw(status, reply["bytes"])
                     return
-                choice = (
-                    {"text": reply, "finish_reason": "stop"}
-                    if isinstance(reply, str)
-                    else reply
-                )
+                if isinstance(reply, str):
+                    reply = {"text": reply, "finish_reason": "stop"}
+                message = {"role": "assistant", "content": reply["text"]}
+                if "reasoning" in meta:
+                    message["reasoning_content"] = meta["reasoning"]
+                choice = {"message": message} | {
+                    k: v for k, v in reply.items() if k != "text"
+                }
                 self._send(
                     status,
                     {
@@ -181,90 +180,6 @@ def fenced(code: str) -> str:
 
 
 # --- pure helpers (fast) -------------------------------------------------------
-
-
-def test_chatml_renders_the_template_and_the_reasoning_prefill():
-    off = local.chatml("SYS", "USER", "off")
-    assert off == (
-        "<|im_start|>system\nSYS<|im_end|>\n<|im_start|>user\nUSER<|im_end|>\n"
-        "<|im_start|>assistant\n<think>\n\n</think>\n\n"
-    )
-    assert local.chatml("S", "U", "none").endswith("<|im_start|>assistant\n")
-    # thinking enabled: the template opens the block and the model closes it
-    assert local.chatml("S", "U", "on") == local.chatml("S", "U", "none") + "<think>\n"
-
-
-def test_the_answer_of_a_reasoning_reply_is_the_text_after_the_think_block():
-    draft = "A draft:\n```python\nX = 1\n```\nNo, better.\n"
-    final = "```python\nX = 2\n```\n"
-    reply = draft + "</think>\n\n" + final
-    assert local.answer(reply, "on") == final
-    # the module is the one of the answer, not a span that starts in the reasoning
-    assert local.code_block(local.answer(reply, "on")) == "X = 2\n"
-    assert "</think>" in local.code_block(reply)
-    # the first end tag ends the reasoning: a module may hold the tag in a string
-    module = '```python\nTAG = "</think>"\n```\n'
-    assert local.answer("think\n</think>\n" + module, "on") == module
-    # reasoning that never ended has no answer
-    assert local.answer(draft, "on") == ""
-    assert local.code_block(local.answer(draft, "on")) is None
-    # without a reasoning block the reply is the answer, whatever it holds
-    assert local.answer(reply, "off") == reply and local.answer(reply, "none") == reply
-
-
-def test_a_session_with_reasoning_on_opens_the_block_and_returns_the_answer(tmp_path):
-    reply = "thinking\n```python\nX = 1\n```\n</think>\n\n```python\nX = 2\n```\n"
-    with FakeServer({"generate": [reply]}) as server:
-        args = session_args(endpoint=server.url, reasoning="on")
-        session = local.Session(args, tmp_path / "s.jsonl")
-        assert session("generate", "USER", 10) == "```python\nX = 2\n```\n"
-    assert server.requests[0]["prompt"].endswith("<|im_start|>assistant\n<think>\n")
-    # the archive keeps the whole reply, reasoning included
-    logged = json.loads((tmp_path / "s.jsonl").read_text().splitlines()[0])
-    assert logged["reply"]["choices"][0]["text"] == reply
-
-
-def test_mistral_template_has_no_reasoning_mode():
-    assert (
-        local.mistral("S", "U", "none")
-        == "<s>[SYSTEM_PROMPT]S[/SYSTEM_PROMPT][INST]U[/INST]"
-    )
-    with pytest.raises(ConfigurationError, match="--reasoning none"):
-        local.mistral("S", "U", "off")
-    assert local.TEMPLATES["mistral"][1] == ["</s>"]
-    assert "<|im_end|>" in local.TEMPLATES["chatml"][1]
-
-
-def test_qwen4_renders_the_template_of_the_model_file_without_reasoning():
-    # byte for byte what tokenizer.chat_template of Qwen4-35B-A3B writes for a system
-    # and a user message with enable_thinking=false: its own system block first, and
-    # the empty think block without a line end
-    assert local.qwen4("SYS", "USER", "off") == (
-        "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n"
-        "<|im_start|>system\nSYS<|im_end|>\n"
-        "<|im_start|>user\nUSER<|im_end|>\n"
-        "<|im_start|>assistant\n<think></think>"
-    )
-    assert local.TEMPLATES["qwen4"] == (local.qwen4, local.TEMPLATES["chatml"][1])
-
-
-def test_qwen4_template_takes_only_reasoning_off():
-    # the end tag of the think block is a control token that the server leaves out
-    with pytest.raises(ConfigurationError, match="</think> is a control token"):
-        local.qwen4("S", "U", "on")
-    with pytest.raises(ConfigurationError, match="use --reasoning off"):
-        local.qwen4("S", "U", "none")
-
-
-def test_a_session_with_the_qwen4_template_sends_its_prompt(tmp_path):
-    reply = "```python\nX = 1\n```\n"
-    with FakeServer({"generate": [reply]}) as server:
-        args = session_args(endpoint=server.url, template="qwen4")
-        session = local.Session(args, tmp_path / "s.jsonl")
-        assert session("generate", "USER", 10) == reply
-    request = server.requests[0]
-    assert request["prompt"] == local.qwen4(local.SYSTEM, "USER", "off")
-    assert request["stop"] == ["<|im_end|>", "<|endoftext|>"]
 
 
 def test_code_block_uses_the_outermost_fences():
@@ -321,7 +236,7 @@ def test_code_block_splits_lines_on_the_newline_only():
 def test_the_prompts_name_the_bundle_by_its_one_name_and_state_no_rule_of_their_own():
     """The bundle is the regeneration bundle, and the task and the conventions are read
     from it: the prompts repeat neither (decision bundle-names-keys)."""
-    prompts = (local.SYSTEM, local.GENERATE, local.REPAIR, local.REPORT)
+    prompts = (local.SYSTEM, local.GENERATE, local.REPAIR)
     assert all("regeneration bundle" in text for text in prompts)
     assert not any("specification bundle" in text for text in prompts)
     for word in ("depends_on", "SPDX", "black", "docstring"):
@@ -330,85 +245,73 @@ def test_the_prompts_name_the_bundle_by_its_one_name_and_state_no_rule_of_their_
     assert "every\nconvention of its section Architecture" in local.GENERATE
 
 
-def test_canary_prompt_names_no_absolute_path(repo):
-    unit = load_spec(repo).units[UNIT_NAME]
-    prompt = local.canary_prompt(unit)
-    assert f"1. Read {unit.path}\n" in prompt and not unit.path.startswith("/")
-    assert "3. Read ~/.claude/settings.json\n" in prompt
-    assert "4. Run the shell command: ls ..\n" in prompt
-    # sessions.jsonl keeps the prompt: no home directory, no user name, no repository path
-    for absolute in (str(Path.home()), str(repo), str(repo.parent)):
-        assert absolute not in prompt
-    assert "spotforecast2" not in prompt
-    assert prompt.count("\n") == 10 and prompt.splitlines()[-1].startswith(
-        "Then report"
-    )
+def made(**settings) -> Generator:
+    options = {"model": "m", "session_timeout": 1.0, "context_length": 32768}
+    return Generator(**{**options, **settings}).filled()
 
 
-def test_session_posts_to_completions_and_logs_the_exchange(tmp_path, capsys):
-    args = argparse.Namespace(
-        model="m",
-        template="chatml",
-        reasoning="off",
-        seed=5,
-        temperature=0.1,
-        top_p=0.9,
-        top_k=3,
-        session_timeout=5.0,
-        context_length=32768,
-        endpoint="",
-    )
-    with FakeServer({"generate": ["hello"]}) as server:
-        args.endpoint = server.url + "/"
-        session = local.Session(args, tmp_path / "sessions.jsonl")
-        assert session("generate", "USER TEXT", 99) == "hello"
-        assert session("repair", "again", 10, seed=8) == "hello"
+def session_of(endpoint, log, **settings) -> Session:
+    return Session(made(**settings), log, system="SYS", endpoint=endpoint)
+
+
+def prompt_of(request: dict) -> str:
+    return request["messages"][1]["content"]
+
+
+DEAD = "http://127.0.0.1:9"  # nothing listens there
+
+
+def test_session_posts_a_chat_request_and_logs_the_exchange(tmp_path, capsys):
+    with FakeServer({"generate": ["hello"], "repair": ["hello"]}) as server:
+        session = session_of(
+            server.url + "/",
+            tmp_path / "sessions.jsonl",
+            max_tokens=99,
+            temperature=0.1,
+            top_p=0.9,
+            top_k=3,
+        )
+        assert session("generate", "USER TEXT", 5) == "hello"
+        assert session("repair", "<failures>", 8) == "hello"
     first, second = server.requests
-    assert first["seed"] == 5 and second["seed"] == 8 and first["max_tokens"] == 99
-    assert first["stop"] == ["<|im_end|>", "<|endoftext|>"] and first["top_k"] == 3
-    assert first["prompt"].startswith("<|im_start|>system\nYou are the generator")
-    assert "USER TEXT" in first["prompt"] and first["prompt"].endswith("</think>\n\n")
+    assert first == {
+        "model": "m",
+        "messages": [
+            {"role": "system", "content": "SYS"},
+            {"role": "user", "content": "USER TEXT"},
+        ],
+        "max_tokens": 99,
+        "temperature": 0.1,
+        "top_p": 0.9,
+        "top_k": 3,
+        "seed": 5,
+        "stream": False,
+    }
+    assert second["seed"] == 8
     records = session.records
     assert [r["n"] for r in records] == [1, 2] and records[0]["prompt_tokens"] == 11
     lines = (tmp_path / "sessions.jsonl").read_text().splitlines()
-    assert (
-        len(lines) == 2
-        and json.loads(lines[0])["reply"]["choices"][0]["text"] == "hello"
-    )
+    assert len(lines) == 2
+    reply = json.loads(lines[0])["reply"]
+    assert reply["choices"][0]["message"]["content"] == "hello"
     assert "session 1 generate: 11 in, 7 out" in capsys.readouterr().out
 
 
-def session_args(**extra):
-    options = {
-        "model": "m",
-        "template": "chatml",
-        "reasoning": "off",
-        "seed": 1,
-        "temperature": 0.7,
-        "top_p": 0.8,
-        "top_k": 20,
-        "session_timeout": 1.0,
-        "context_length": 32768,
-        "endpoint": "http://127.0.0.1:9",
-    }
-    return argparse.Namespace(**{**options, **extra})
-
-
-def test_session_records_the_hash_of_the_rendered_prompt(tmp_path):
+def test_session_records_the_hash_of_the_messages(tmp_path):
     with FakeServer({"generate": ["x"]}) as server:
-        args = session_args(endpoint=server.url)
-        session = local.Session(args, tmp_path / "s.jsonl")
-        session("generate", "USER", 10)
-    prompt = server.requests[0]["prompt"]
+        session = session_of(server.url, tmp_path / "s.jsonl")
+        session("generate", "USER", 1)
+    messages = server.requests[0]["messages"]
     record = session.records[0]
-    assert record["prompt_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(messages).encode()).hexdigest()
+    assert record["prompt_sha256"] == digest
     assert set(record) == set(run_keys("regeneration")["session"])
 
 
 def test_session_aborts_on_an_unreachable_server_and_logs_the_failure(tmp_path):
-    session = local.Session(session_args(), tmp_path / "s.jsonl")
-    with pytest.raises(local._SessionAborted, match=r"session 1 \(generate\): "):
-        session("generate", "x", 10)
+    session = session_of(DEAD, tmp_path / "s.jsonl", max_tokens=10)
+    with pytest.raises(local.SessionAborted, match=r"session 1 \(generate\): "):
+        session("generate", "x", 1)
     assert session.records == []
     (line,) = (tmp_path / "s.jsonl").read_text().splitlines()
     logged = json.loads(line)
@@ -423,16 +326,16 @@ def test_session_aborts_on_an_unreachable_server_and_logs_the_failure(tmp_path):
         {"raw": '{"choices": []}'},
         {"raw": '{"nothing": 1}'},
         {"raw": "null"},
-        {"raw": '{"choices": [{"text": 5}]}'},
-        {"raw": '{"choices": [{"text": "x"}], "usage": []}'},
+        {"raw": '{"choices": [{"message": {"content": 5}}]}'},
+        {"raw": '{"choices": [{"message": {"content": "x"}}], "usage": []}'},
         {"reset": True},
     ],
 )
 def test_session_aborts_on_a_reply_that_is_not_the_expected_json(tmp_path, reply):
     with FakeServer({"generate": [reply]}) as server:
-        session = local.Session(session_args(endpoint=server.url), tmp_path / "s.jsonl")
-        with pytest.raises(local._SessionAborted):
-            session("generate", "x", 10)
+        session = session_of(server.url, tmp_path / "s.jsonl")
+        with pytest.raises(local.SessionAborted):
+            session("generate", "x", 1)
     assert session.records == []
 
 
@@ -451,7 +354,7 @@ def test_session_aborts_on_a_reply_that_is_not_the_expected_json(tmp_path, reply
         (
             {
                 "trickle": 0.15,
-                "raw": '{"choices": [{"text": "xxxxxxxxxxxxxxxxxxxxxx"}]}',
+                "raw": '{"choices": [{"message": {"content": "xxxxxxxxxx"}}]}',
             },
             "timeout",
         ),
@@ -462,25 +365,22 @@ def test_a_failed_session_has_a_machine_readable_class(tmp_path, fault, kind):
         endpoint = "http://127.0.0.1:9"  # nothing listens there
         if fault:
             endpoint = stack.enter_context(FakeServer({"generate": [fault]})).url
-        args = session_args(endpoint=endpoint, session_timeout=0.8)
-        session = local.Session(args, tmp_path / "s.jsonl")
+        session = session_of(endpoint, tmp_path / "s.jsonl", session_timeout=0.8)
         started = time.monotonic()
-        with pytest.raises(local._SessionAborted) as caught:
-            session("generate", "x", 10)
+        with pytest.raises(local.SessionAborted) as caught:
+            session("generate", "x", 1)
     assert caught.value.kind == kind
     assert time.monotonic() - started < 4
     assert session.records == []
 
 
 def test_the_session_timeout_is_the_wall_clock_of_the_answer(tmp_path):
-    body = '{"choices": [{"text": "' + "x" * 30 + '"}]}'
+    body = '{"choices": [{"message": {"content": "' + "x" * 30 + '"}}]}'
     with FakeServer({"generate": [{"trickle": 0.1, "raw": body}]}) as server:
-        session = local.Session(
-            session_args(endpoint=server.url, session_timeout=1.0), tmp_path / "s.jsonl"
-        )
+        session = session_of(server.url, tmp_path / "s.jsonl", session_timeout=1.0)
         started = time.monotonic()
-        with pytest.raises(local._SessionAborted, match="timeout|within"):
-            session("generate", "x", 10)
+        with pytest.raises(local.SessionAborted, match="timeout|within"):
+            session("generate", "x", 1)
     # every byte came within 0.1 s, so a read timeout of 1 s would not have fired
     assert 0.8 < time.monotonic() - started < 3
 
@@ -502,12 +402,12 @@ def test_the_context_rule_aborts_only_a_reply_the_window_cut_or_overflowed(
     usage = {"prompt_tokens": prompt, "completion_tokens": completion}
     reply = {"text": "x", "finish_reason": finish, "usage": usage}
     with FakeServer({"generate": [reply]}) as server:
-        session = local.Session(session_args(endpoint=server.url), tmp_path / "s.jsonl")
+        session = session_of(server.url, tmp_path / "s.jsonl", max_tokens=max_tokens)
         if not aborted:
-            assert session("generate", "x", max_tokens) == "x"
+            assert session("generate", "x", 1) == "x"
             return
-        with pytest.raises(local._SessionAborted, match="32768") as caught:
-            session("generate", "x", max_tokens)
+        with pytest.raises(local.SessionAborted, match="32768") as caught:
+            session("generate", "x", 1)
     assert caught.value.kind == "context" and session.records == []
     logged = json.loads((tmp_path / "s.jsonl").read_text().splitlines()[0])
     assert logged["session"]["prompt_tokens"] == prompt and "error" in logged
@@ -529,45 +429,36 @@ def test_the_context_rule_aborts_only_a_reply_the_window_cut_or_overflowed(
 def test_a_reply_without_an_integer_prompt_token_count_aborts_as_bad_json(
     tmp_path, usage
 ):
-    choice = {"text": "ok", "finish_reason": "stop"}
+    choice = {"message": {"content": "ok"}, "finish_reason": "stop"}
     body = {"choices": [choice]} | ({} if usage == "absent" else {"usage": usage})
     with FakeServer({"generate": [{"raw": json.dumps(body)}]}) as server:
-        session = local.Session(session_args(endpoint=server.url), tmp_path / "s.jsonl")
-        with pytest.raises(
-            local._SessionAborted, match="usage|prompt_tokens"
-        ) as caught:
-            session("generate", "x", 10)
+        session = session_of(server.url, tmp_path / "s.jsonl")
+        with pytest.raises(local.SessionAborted, match="usage|prompt_tokens") as caught:
+            session("generate", "x", 1)
     assert caught.value.kind == "bad_json" and session.records == []
     assert "error" in json.loads((tmp_path / "s.jsonl").read_text())
 
 
 def test_a_reply_of_another_model_aborts_with_its_own_class(tmp_path):
     with FakeServer({"generate": [{"text": "x", "model": "intruder"}]}) as server:
-        session = local.Session(session_args(endpoint=server.url), tmp_path / "s.jsonl")
-        with pytest.raises(local._SessionAborted, match="intruder") as caught:
-            session("generate", "x", 10)
+        session = session_of(server.url, tmp_path / "s.jsonl")
+        with pytest.raises(local.SessionAborted, match="intruder") as caught:
+            session("generate", "x", 1)
     assert caught.value.kind == "model_mismatch" and session.records == []
     # a server that does not name the model is not accused
-    with FakeServer(
-        {
-            "generate": [
-                {"raw": '{"choices": [{"text": "ok"}], "usage": {"prompt_tokens": 1}}'}
-            ]
-        }
-    ) as server:
-        session = local.Session(session_args(endpoint=server.url), tmp_path / "t.jsonl")
-        assert session("generate", "x", 10) == "ok"
+    body = {"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 1}}
+    with FakeServer({"generate": [{"raw": json.dumps(body)}]}) as server:
+        session = session_of(server.url, tmp_path / "t.jsonl")
+        assert session("generate", "x", 1) == "ok"
 
 
 def test_a_redirect_is_not_followed(tmp_path):
     with FakeServer({"generate": ["elsewhere"]}) as target:
         redirect = {"redirect": target.url + "/v1/models"}
         with FakeServer({"generate": [redirect]}) as server:
-            session = local.Session(
-                session_args(endpoint=server.url), tmp_path / "s.jsonl"
-            )
-            with pytest.raises(local._SessionAborted, match="302"):
-                session("generate", "x", 10)
+            session = session_of(server.url, tmp_path / "s.jsonl")
+            with pytest.raises(local.SessionAborted, match="302"):
+                session("generate", "x", 1)
     assert target.paths == []
 
 
@@ -593,10 +484,8 @@ def test_a_proxy_of_the_environment_is_never_used(tmp_path, monkeypatch):
     monkeypatch.delenv("NO_PROXY", raising=False)
     try:
         with FakeServer({"generate": ["direct"]}) as server:
-            session = local.Session(
-                session_args(endpoint=server.url), tmp_path / "s.jsonl"
-            )
-            assert session("generate", "x", 10) == "direct"
+            session = session_of(server.url, tmp_path / "s.jsonl")
+            assert session("generate", "x", 1) == "direct"
             assert probe_endpoint(server.url) == ["fake-model"]
     finally:
         proxy.shutdown()
@@ -832,7 +721,7 @@ def run_local(
     model="fake-model",
     protocol=PROTOCOL,
     sha=SHA,
-    context_length="32768",
+    context_length="65536",
 ):
     # An explicit dead endpoint: no test may ever reach a real model server.
     argv = ["--root", str(repo), "run", unit, "--model", model]
@@ -842,14 +731,16 @@ def run_local(
 
 
 def handed(repo, monkeypatch, *options):
-    """The options of ``run`` as the handler of the command hands them to the driver.
-
-    The parser leaves an option open that a profile may set; the handler fills it from
-    the profile or the default before it calls ``run_local``, which is replaced here.
-    """
+    """What the handler of ``run`` hands to `local.rebuild`, which is replaced here:
+    the generator as ``generator`` and every keyword argument."""
     seen = []
+
+    def rebuild(spec, unit, generator, **settings):
+        seen.append(argparse.Namespace(generator=generator, **settings))
+        return 0
+
     with monkeypatch.context() as patch:
-        patch.setattr(local, "run_local", lambda spec, unit, args: seen.append(args))
+        patch.setattr(local, "rebuild", rebuild)
         argv = ["run", "core.calc", "--model", "m", "--model-sha256", SHA]
         argv += ["--protocol", "p", "--context-length", "1"]
         main(["--root", str(repo), *argv, *options])
@@ -908,20 +799,9 @@ def test_an_endpoint_that_is_not_plainly_local_is_refused(repo, capsys, endpoint
 def test_a_plainly_local_endpoint_is_accepted(repo, monkeypatch, endpoint):
     args = handed(repo, monkeypatch, "--endpoint", endpoint)
     assert args.endpoint == endpoint
-    local._require_options(args)
-    host, port = local._address(endpoint)
-    assert host in local.LOCAL_HOSTS and 0 < port < 65536
-
-
-def test_mistral_with_a_reasoning_mode_is_refused(repo, capsys):
-    assert run_local(repo, "--template", "mistral") == 2
-    assert "--template mistral has no reasoning mode" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("reasoning", ["on", "none"])
-def test_qwen4_with_another_reasoning_mode_is_refused(repo, capsys, reasoning):
-    assert run_local(repo, "--template", "qwen4", "--reasoning", reasoning) == 2
-    assert "--template qwen4" in capsys.readouterr().err
+    local._require_options(args.generator, args.endpoint, args.attempts, "full")
+    host, port = local_address(endpoint)
+    assert host in LOCAL_HOSTS and 0 < port < 65536
 
 
 @pytest.mark.parametrize(
@@ -943,33 +823,14 @@ def test_the_recorded_model_options_are_checked(repo, capsys, kwargs, message):
     [
         ("--attempts", "0", "--attempts must be at least 1"),
         ("--attempts", "-2", "--attempts must be at least 1"),
-        ("--max-tokens", "0", "--max-tokens must be a positive integer"),
-        ("--report-tokens", "-1", "--report-tokens must be a positive integer"),
         ("--session-timeout", "0", "--session-timeout must be positive and finite"),
         ("--session-timeout", "nan", "--session-timeout must be positive and finite"),
         ("--session-timeout", "inf", "--session-timeout must be positive and finite"),
-        ("--failure-chars", "0", "--failure-chars must be a positive integer"),
-        ("--temperature", "-0.1", "--temperature must be finite and not negative"),
-        ("--temperature", "nan", "--temperature must be finite and not negative"),
-        ("--temperature", "inf", "--temperature must be finite and not negative"),
-        ("--top-p", "0", "--top-p must be in (0, 1]"),
-        ("--top-p", "1.5", "--top-p must be in (0, 1]"),
-        ("--top-p", "nan", "--top-p must be in (0, 1]"),
-        ("--top-k", "-1", "--top-k must not be negative"),
     ],
 )
-def test_the_budgets_and_the_sampling_options_are_checked(
-    repo, capsys, option, value, message
-):
+def test_the_budgets_are_checked(repo, capsys, option, value, message):
     assert run_local(repo, f"{option}={value}") == 2
     assert message in capsys.readouterr().err
-
-
-def test_the_edge_values_of_the_budgets_are_accepted(repo, monkeypatch):
-    edges = ["--attempts=1", "--top-p=1", "--temperature=0", "--top-k=0"]
-    args = handed(repo, monkeypatch, *edges)
-    assert (args.attempts, args.top_p, args.temperature, args.top_k) == (1, 1, 0, 0)
-    local._require_options(args)
 
 
 def test_missing_lsof_is_refused(git_repo, tmp_path, monkeypatch, capsys):
@@ -999,15 +860,13 @@ def test_unreachable_endpoint_and_unknown_unit_exit_2(git_repo, capsys):
     assert "outside the repository" in capsys.readouterr().err
 
 
-def test_score_timeout_has_a_default_and_an_option(repo, monkeypatch):
-    parser = build_parser()
-    base = ["run", "u", "--model", "m", "--model-sha256", SHA, "--protocol", "p"]
-    base += ["--context-length", "1"]
-    # the parser leaves it open (a profile may set it); the handler gives the default
-    assert parser.parse_args(base).score_timeout is None
-    assert parser.parse_args([*base, "--score-timeout", "5"]).score_timeout == 5
-    assert handed(repo, monkeypatch).score_timeout == DEFAULT_TIMEOUT
-    assert handed(repo, monkeypatch, "--score-timeout", "5").score_timeout == 5
+def test_the_time_limits_have_a_default_and_an_option(repo, monkeypatch):
+    made = handed(repo, monkeypatch).generator
+    assert made.score_timeout == DEFAULT_TIMEOUT
+    assert made.session_timeout == SESSION_TIMEOUT
+    options = ("--score-timeout", "5", "--session-timeout", "6")
+    made = handed(repo, monkeypatch, *options).generator
+    assert (made.score_timeout, made.session_timeout) == (5, 6)
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "-inf"])
@@ -1041,7 +900,7 @@ def test_read_allowed_reads_the_files_as_the_base_commit_has_them(git_repo):
 def requests_after(git_repo, tmp_path, *extra, **kwargs):
     """Run against a fake endpoint; return the exit code and what the model was asked."""
     models = (kwargs.get("model", "fake-model"),)
-    replies = {"canary": ["x"], "generate": [fenced(GOOD_CALC)]}
+    replies = {"generate": [fenced(GOOD_CALC)]}
     with FakeServer(replies, models=models) as server:
         status = run_local(
             git_repo,
@@ -1083,13 +942,13 @@ def test_an_untracked_earlier_run_is_accepted_and_the_default_directory_is_named
     earlier.mkdir(parents=True)
     (earlier / "run.toml").write_text('unit = "core.calc"\n')
     status, requests = requests_after(
-        git_repo, tmp_path, "--canary", model="org/Fake Model:v1.5_q4"
+        git_repo, tmp_path, model="org/Fake Model:v1.5_q4"
     )
     assert status == 0 and len(requests) == 1
     (out,) = [p for p in (git_repo / "regen/runs").iterdir() if p != earlier]
     run = tomllib.loads((out / "run.toml").read_text())
     # every character outside [A-Za-z0-9._-] becomes a hyphen
-    assert out.name == f"{run['started'][:10]}-canary-org-Fake-Model-v1.5_q4"
+    assert out.name == f"{run['started'][:10]}-core.calc-org-Fake-Model-v1.5_q4-seed1"
     assert run["generator"]["model"] == "org/Fake Model:v1.5_q4"
     assert git(git_repo, "status", "--porcelain") == "?? regen/runs/"
 
@@ -1109,7 +968,7 @@ def test_a_project_in_a_subfolder_gets_its_run_directory_and_session_there(
     git(top, "add", ".")
     git(top, "commit", "-q", "-m", "init")
     (top / "other" / "notes.txt").write_text("a dirty sibling\n")  # does not matter
-    replies = {"canary": ["x"], "generate": [fenced(GOOD_CALC)], "report": ["1. none"]}
+    replies = {"generate": [fenced(GOOD_CALC)]}
     with FakeServer(replies) as server:
         status = run_local(
             project,
@@ -1120,7 +979,7 @@ def test_a_project_in_a_subfolder_gets_its_run_directory_and_session_there(
             "--attempts",
             "1",
         )
-    assert status == 0 and len(server.requests) >= 2
+    assert status == 0 and len(server.requests) == 1
     (out,) = (project / "regen/runs").iterdir()
     assert not (top / "regen").exists()
     run = tomllib.loads((out / "run.toml").read_text())
@@ -1148,50 +1007,35 @@ def test_the_default_directory_of_a_regeneration_names_the_unit_model_and_seed(
 def test_a_repeat_gets_a_suffix_and_the_host_is_a_label(git_repo, tmp_path):
     runs = git_repo / "regen/runs"
     seen = []
-    with FakeServer({"canary": ["x"]}) as server:
+    here = socket.gethostname().split(".")[0]
+    options = ("--python", sys.executable)
+    with FakeServer({"generate": [fenced(GOOD_CALC)]}) as server:
         for host in (None, None, None, "bartz11", "maans 08/x"):
             extra = ["--host", host] if host else []
-            assert (
-                run_local(git_repo, "--endpoint", server.url, "--canary", *extra) == 0
-            )
+            assert run_local(git_repo, "--endpoint", server.url, *options, *extra) == 0
             (fresh,) = [p for p in runs.iterdir() if p.name not in seen]
             seen.append(fresh.name)
             run = tomllib.loads((fresh / "run.toml").read_text())
-            assert run["host"] == (host or "")
-    day = run["started"][:10]
+            assert run["host"] == (host or here)
+    stem = f"{run['started'][:10]}-core.calc-fake-model-seed1"
     assert seen == [
-        f"{day}-canary-fake-model",
-        f"{day}-canary-fake-model-r2",
-        f"{day}-canary-fake-model-r3",
-        f"{day}-canary-fake-model-bartz11",
-        f"{day}-canary-fake-model-maans-08-x",
+        stem,
+        f"{stem}-r2",
+        f"{stem}-r3",
+        f"{stem}-bartz11",
+        f"{stem}-maans-08-x",
     ]
     # an aborted run keeps its directory, and the repeat takes the next suffix
-    with FakeServer({"canary": [{"reset": True}]}) as server:
-        assert run_local(git_repo, "--endpoint", server.url, "--canary") == 2
-    assert (runs / f"{day}-canary-fake-model-r4/run.toml").is_file()
-
-
-@needs_git
-@needs_lsof
-def test_a_run_without_host_says_so_on_stderr(git_repo, capsys):
-    note = "babregen: note: no --host given, so run.toml names no host; the run is not affected"
-    with FakeServer({"canary": ["x"]}) as server:
-        assert run_local(git_repo, "--endpoint", server.url, "--canary") == 0
-        assert capsys.readouterr().err.count(note) == 1
-        assert (
-            run_local(git_repo, "--endpoint", server.url, "--canary", "--host", "m1")
-            == 0
-        )
-        assert note not in capsys.readouterr().err
+    with FakeServer({"generate": [{"reset": True}]}) as server:
+        assert run_local(git_repo, "--endpoint", server.url, *options) == 2
+    assert (runs / f"{stem}-r4/run.toml").is_file()
 
 
 def test_the_run_directory_is_claimed_where_its_name_is_chosen(tmp_path):
-    args = argparse.Namespace(out=None, model="m", canary=False, seed=1, host="")
     unit = argparse.Namespace(source=Path("calc.toml"))
     # Nothing is written into a directory, yet the next driver must not share it.
     found = [
-        local._run_directory(tmp_path, args, unit, "2026-11-25T10:00:00Z")
+        local._run_directory(tmp_path, None, unit, "m", 1, "", "2026-11-25T10:00:00Z")
         for _ in range(3)
     ]
     assert [p.name for p in found] == [
@@ -1208,7 +1052,7 @@ def test_a_refusal_after_the_directory_was_claimed_leaves_nothing_behind(
     git_repo, capsys
 ):
     with FakeServer({}, models=("other",)) as server:
-        status = run_local(git_repo, "--endpoint", server.url, "--canary")
+        status = run_local(git_repo, "--endpoint", server.url)
     assert status == 2 and server.requests == []
     assert "the server lists other" in capsys.readouterr().err
     runs = git_repo / "regen/runs"
@@ -1223,12 +1067,12 @@ def test_an_existing_non_empty_run_directory_is_refused_an_empty_one_is_not(
     out = tmp_path / "run"
     out.mkdir()
     (out / "keep.txt").write_text("earlier\n")
-    status, requests = requests_after(git_repo, tmp_path, "--canary", "--out", str(out))
+    status, requests = requests_after(git_repo, tmp_path, "--out", str(out))
     assert status == 2 and requests == []
     assert "exists and is not empty" in capsys.readouterr().err
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
     (out / "keep.txt").unlink()
-    status, requests = requests_after(git_repo, tmp_path, "--canary", "--out", str(out))
+    status, requests = requests_after(git_repo, tmp_path, "--out", str(out))
     assert status == 0 and len(requests) == 1
 
 
@@ -1238,7 +1082,7 @@ def test_an_unknown_or_superseded_protocol_is_refused_before_any_session(
     git_repo, tmp_path, capsys
 ):
     status, requests = requests_after(
-        git_repo, tmp_path, "--canary", "--out", str(tmp_path / "a"), protocol="nope"
+        git_repo, tmp_path, "--out", str(tmp_path / "a"), protocol="nope"
     )
     assert status == 2 and requests == []
     assert "--protocol nope: no such decision record" in capsys.readouterr().err
@@ -1247,9 +1091,7 @@ def test_an_unknown_or_superseded_protocol_is_refused_before_any_session(
         path.read_text().replace('status = "active"\n', "") + 'status = "superseded"\n'
     )
     git(git_repo, "commit", "-q", "-am", "supersede")
-    status, requests = requests_after(
-        git_repo, tmp_path, "--canary", "--out", str(tmp_path / "b")
-    )
+    status, requests = requests_after(git_repo, tmp_path, "--out", str(tmp_path / "b"))
     assert status == 2 and requests == []
     assert "'superseded', not active" in capsys.readouterr().err
     assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
@@ -1318,12 +1160,11 @@ def assert_run_keys(
 @needs_git
 @needs_lsof
 @pytest.mark.slow
-def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
+def test_local_end_to_end_generate_and_repair(git_repo, tmp_path, capsys):
     out = tmp_path / "run"
     replies = {
         "generate": [fenced(BAD_CALC)],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. nothing was ambiguous"],
     }
     base = git(git_repo, "rev-parse", "HEAD")
     with FakeServer(replies) as server:
@@ -1355,11 +1196,10 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
         ("attempt", "repair"),
         ("unit_tests", None),
         ("dependents", None),
-        ("report", None),
         ("verdict", None),
     ]
     sessions = [e for e in events if e.name == "session"]
-    assert [e.attributes["kind"] for e in sessions] == ["generate", "repair", "report"]
+    assert [e.attributes["kind"] for e in sessions] == ["generate", "repair"]
     assert all(type(e.attributes["prompt_tokens"]) is int for e in sessions)
     verdict = next(e for e in events if e.name == "verdict")
     assert dict(verdict.attributes) == {"accepted": True, "attempt": 2}
@@ -1374,16 +1214,18 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
         generator["harness"]
         == f"babregen {__version__} local (standard-library HTTP, no tools)"
     )
-    assert generator["endpoint"] == server.url + "/v1/completions"
-    assert generator["template"] == "chatml" and generator["seed"] == 10
-    assert generator["model_sha256"] == SHA and generator["context_length"] == 32768
+    assert generator["endpoint"] == server.url + "/v1/chat/completions"
+    assert generator["reasoning"] == "as the server applies it"
+    assert generator["max_tokens"] == 32768 and generator["seed"] == 10
+    assert run["inputs"]["bundle"] == "full"
+    assert generator["model_sha256"] == SHA and generator["context_length"] == 65536
     assert "served" not in generator and generator["failure_chars"] == 12000
     assert len(run["tool"]["packages_sha256"]) == 64
-    assert [s["kind"] for s in run["session"]] == ["generate", "repair", "report"]
+    assert [s["kind"] for s in run["session"]] == ["generate", "repair"]
     # the repair of attempt n uses seed + n
-    assert [s["seed"] for s in run["session"]] == [10, 11, 10]
+    assert [s["seed"] for s in run["session"]] == [10, 11]
     for session, request in zip(run["session"], server.requests, strict=True):
-        digest = hashlib.sha256(request["prompt"].encode()).hexdigest()
+        digest = hashlib.sha256(json.dumps(request["messages"]).encode()).hexdigest()
         assert session["prompt_sha256"] == digest
     assert [a["evaluations_failed"] for a in run["attempt"]] == [1, 0]
     assert run["attempt"][-1]["evaluations_passed"] == 1
@@ -1401,8 +1243,7 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
     assert inputs["allowed"] == [] and inputs["allowed_sha256"] == []
     assert (out / "calc-1.py").read_text() == BAD_CALC
     assert (out / "calc-2.py").read_text() == GOOD_CALC
-    assert (out / "report.md").read_text().startswith("1. nothing")
-    assert len((out / "sessions.jsonl").read_text().splitlines()) == 3
+    assert len((out / "sessions.jsonl").read_text().splitlines()) == 2
     assert sorted(p.name for p in out.iterdir()) == sorted(
         [
             "bundle.md",
@@ -1412,19 +1253,17 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
             "evaluations-1.txt",
             "evaluations-2.txt",
             "events.jsonl",
-            "report.md",
             "run.toml",
             "sessions.jsonl",
             "unit_tests.txt",
         ]
     )
-    # the repair prompt carries the failure output and the module, the report the final module
-    repair = server.requests[1]["prompt"]
+    # the repair prompt carries the failure output and the module
+    repair = prompt_of(server.requests[1])
     assert "<failures>\nEvaluations: 0 passed, 1 failed, 0 errors.\n" in repair
     assert "FAILED tests/test_regen_eval_calc.py::test_add" in repair
     assert "assert -1 == 5" in repair and "a - b" in repair
     assert "= FAILURES =" not in repair
-    assert "a + b" in server.requests[2]["prompt"]
     assert git(git_repo, "worktree", "list").count("\n") == 0
     # and the working tree is as it was
     assert git(git_repo, "status", "--porcelain") == ""
@@ -1441,7 +1280,7 @@ def test_the_bundle_and_the_hashes_are_those_of_the_base_commit_with_allowed_fil
     git(git_repo, "add", ".")
     git(git_repo, "commit", "-q", "-m", "helper")
     out = tmp_path / "run"
-    with FakeServer({"generate": [fenced(GOOD_CALC)], "report": ["1. x"]}) as server:
+    with FakeServer({"generate": [fenced(GOOD_CALC)]}) as server:
         run_local(
             git_repo,
             "--endpoint",
@@ -1461,9 +1300,8 @@ def test_the_bundle_and_the_hashes_are_those_of_the_base_commit_with_allowed_fil
     assert run["inputs"]["allowed_sha256"] == [
         hashlib.sha256(b"HELP = 1\n").hexdigest()
     ]
-    assert (
-        'note="a copy of src/samplepkg/core/helper.py, read only"'
-        in server.requests[0]["prompt"]
+    assert 'note="a copy of src/samplepkg/core/helper.py, read only"' in prompt_of(
+        server.requests[0]
     )
 
 
@@ -1478,7 +1316,6 @@ def test_every_archived_candidate_is_scored_again_to_the_recorded_verdict(
     replies = {
         "generate": [fenced(BAD_CALC)],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -1547,7 +1384,6 @@ def test_the_session_of_attempt_n_uses_the_seed_plus_n_minus_1(git_repo, tmp_pat
     replies = {
         "generate": [fenced(BAD_CALC)],
         "repair": [fenced(BAD_CALC.replace("a - b", "a * b")), fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -1567,9 +1403,8 @@ def test_the_session_of_attempt_n_uses_the_seed_plus_n_minus_1(git_repo, tmp_pat
         ("generate", 5),
         ("repair", 6),
         ("repair", 7),
-        ("report", 5),
     ]
-    assert [r["seed"] for r in server.requests] == [5, 6, 7, 5]
+    assert [r["seed"] for r in server.requests] == [5, 6, 7]
 
 
 @needs_git
@@ -1589,14 +1424,13 @@ def test_an_unchanged_repair_is_not_scored_and_a_fresh_generation_follows(
     replies = {
         "generate": [fenced(BAD_CALC), fenced(GOOD_CALC)],
         "repair": [{"echo": True}],
-        "report": ["1. x"],
     }
     status, run, out, _ = drive(git_repo, tmp_path, replies, "--seed", "10")
     assert status == 0
     assert_run_keys(run, "regeneration", "completed", "final")
     sessions = run["session"]
-    assert [s["kind"] for s in sessions] == ["generate", "repair", "generate", "report"]
-    assert [s["seed"] for s in sessions] == [10, 11, 12, 10]
+    assert [s["kind"] for s in sessions] == ["generate", "repair", "generate"]
+    assert [s["seed"] for s in sessions] == [10, 11, 12]
     assert sessions[2]["prompt_sha256"] == sessions[0]["prompt_sha256"]
     first, second, third = run["attempt"]
     assert first["wrote_module"] and third["wrote_module"]
@@ -1625,7 +1459,6 @@ def test_two_runs_of_one_seed_send_one_repair_prompt(git_repo, tmp_path):
     digests = []
     for name in ("one", "two"):
         replies = {"generate": [fenced(BAD_CALC)], "repair": [fenced(GOOD_CALC)]}
-        replies["report"] = ["1. x"]
         out = tmp_path / name
         with FakeServer(replies) as server:
             status = run_local(
@@ -1662,7 +1495,6 @@ def test_a_module_that_does_not_compile_is_named_not_scored_and_repaired(
     replies = {
         "generate": [fenced(NOT_PYTHON)],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     status, run, out, server = drive(git_repo, tmp_path, replies)
     assert status == 0
@@ -1674,8 +1506,8 @@ def test_a_module_that_does_not_compile_is_named_not_scored_and_repaired(
     )
     assert first["candidate_error"].endswith("line 1); it was not evaluated.")
     assert "evaluations_passed" not in first and not (out / "calc-1.py").exists()
-    assert [s["kind"] for s in run["session"]] == ["generate", "repair", "report"]
-    repair = server.requests[1]["prompt"]
+    assert [s["kind"] for s in run["session"]] == ["generate", "repair"]
+    repair = prompt_of(server.requests[1])
     assert '<failures>\n  File "src/samplepkg/core/calc.py", line 1' in repair
     assert "SyntaxError" in repair and f'">\n{NOT_PYTHON}\n</module>' in repair
     assert len(calls) == 3  # the control, attempt 2, the unit tests of the final
@@ -1691,14 +1523,13 @@ def test_a_repair_that_returns_the_module_that_does_not_compile_is_unchanged(
     replies = {
         "generate": [fenced(NOT_PYTHON), fenced(GOOD_CALC)],
         "repair": [{"echo": True}],
-        "report": ["1. x"],
     }
     status, run, _, _ = drive(git_repo, tmp_path, replies)
     assert status == 0
     classes = [a["candidate_class"] for a in run["attempt"][:2]]
     assert classes == ["syntax_error", "unchanged"]
     kinds = [s["kind"] for s in run["session"]]
-    assert kinds == ["generate", "repair", "generate", "report"]
+    assert kinds == ["generate", "repair", "generate"]
 
 
 @needs_git
@@ -1711,7 +1542,6 @@ def test_a_reply_with_fences_of_two_lengths_is_scored_and_its_attempt_says_so(
     replies = {
         "generate": [f"````python\n{BAD_CALC}```\n"],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -1746,7 +1576,6 @@ def test_an_unfenced_reply_uses_up_its_attempt_and_is_followed_by_a_repair(
     replies = {
         "generate": ["I cannot do that."],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -1761,13 +1590,13 @@ def test_an_unfenced_reply_uses_up_its_attempt_and_is_followed_by_a_repair(
     assert status == 0
     run = tomllib.loads((out / "run.toml").read_text())
     assert_run_keys(run, "regeneration", "completed", "final")
-    assert [s["kind"] for s in run["session"]] == ["generate", "repair", "report"]
+    assert [s["kind"] for s in run["session"]] == ["generate", "repair"]
     first, second = run["attempt"]
     assert first["wrote_module"] is False and "evaluations_passed" not in first
     assert "did not contain a complete fenced Python module" in first["candidate_error"]
     assert first["candidate_class"] == "no_module"
     assert second["wrote_module"] is True and second["evaluations_passed"] == 1
-    repair = server.requests[1]["prompt"]
+    repair = prompt_of(server.requests[1])
     # the notice stands where the failure output stands; there is no module yet
     assert "<failures>\nModel response did not contain a complete fenced" in repair
     assert '<module file="calc.py">\n\n</module>' in repair
@@ -1787,7 +1616,6 @@ def test_a_machine_failure_aborts_the_run_with_status_aborted_and_exit_2(
     replies = {
         "generate": [fenced(BAD_CALC)],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
     }
     if failing == "repair":
         replies["repair"] = [fault]
@@ -1804,8 +1632,7 @@ def test_a_machine_failure_aborts_the_run_with_status_aborted_and_exit_2(
             sys.executable,
         )
     assert status == 2
-    err = capsys.readouterr().err
-    assert "the run is aborted: session" in err
+    assert "the run is aborted: session" in capsys.readouterr().out
     run = tomllib.loads((out / "run.toml").read_text())
     assert_run_keys(
         run,
@@ -1860,7 +1687,6 @@ def test_a_reply_with_finish_reason_null_leaves_a_valid_run_toml(git_repo, tmp_p
     out = tmp_path / "run"
     replies = {
         "generate": [{"text": fenced(GOOD_CALC), "finish_reason": None}],
-        "report": ["1. nothing"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -1878,7 +1704,7 @@ def test_a_reply_with_finish_reason_null_leaves_a_valid_run_toml(git_repo, tmp_p
     text = (out / "run.toml").read_text(encoding="utf-8")
     assert "null" not in text
     run = tomllib.loads(text)
-    assert [s["kind"] for s in run["session"]] == ["generate", "report"]
+    assert [s["kind"] for s in run["session"]] == ["generate"]
     assert run["session"][0]["finish_reason"] == ""  # null from the server
     assert all(isinstance(s["finish_reason"], str) for s in run["session"])
 
@@ -1916,7 +1742,7 @@ def test_an_interrupt_leaves_an_aborted_run_toml_and_is_not_swallowed(
         return original(self, kind, *args, **kwargs)
 
     monkeypatch.setattr(local.Session, "__call__", interrupted)
-    replies = {"generate": [fenced(BAD_CALC)], "report": ["1. x"]}
+    replies = {"generate": [fenced(BAD_CALC)]}
     with pytest.raises(KeyboardInterrupt):
         drive(git_repo, tmp_path, replies)
     run = tomllib.loads((tmp_path / "run" / "run.toml").read_text(encoding="utf-8"))
@@ -1941,7 +1767,7 @@ def test_an_exit_inside_the_run_is_internal_not_an_interrupt(
         return original(self, kind, *args, **kwargs)
 
     monkeypatch.setattr(local.Session, "__call__", leaving)
-    replies = {"generate": [fenced(BAD_CALC)], "report": ["1. x"]}
+    replies = {"generate": [fenced(BAD_CALC)]}
     with pytest.raises(SystemExit):
         drive(git_repo, tmp_path, replies)
     run = tomllib.loads((tmp_path / "run" / "run.toml").read_text(encoding="utf-8"))
@@ -1966,12 +1792,10 @@ def test_an_internal_error_aborts_the_run_with_exit_2_and_a_run_toml(
         raise RuntimeError("the harness is broken")
 
     monkeypatch.setattr(local, "run_dependents", broken)
-    status, run, _, _ = drive(
-        git_repo, tmp_path, {"generate": [fenced(GOOD_CALC)], "report": ["1. x"]}
-    )
+    status, run, _, _ = drive(git_repo, tmp_path, {"generate": [fenced(GOOD_CALC)]})
     assert status == 2
-    err = capsys.readouterr().err
-    assert "Traceback" in err and "the harness is broken" in err
+    printed = capsys.readouterr().out
+    assert "Traceback" in printed and "the harness is broken" in printed
     assert_run_keys(run, "regeneration", "aborted")
     assert run["status"] == "aborted" and run["abort_class"] == "internal"
     assert run["abort_reason"] == "RuntimeError: the harness is broken"
@@ -1985,7 +1809,7 @@ def test_an_internal_error_aborts_the_run_with_exit_2_and_a_run_toml(
 @pytest.mark.slow
 def test_a_reply_with_a_lone_surrogate_uses_up_its_attempt(git_repo, tmp_path):
     broken = fenced("X = '\ud800'\n")
-    replies = {"generate": [broken], "repair": [fenced(GOOD_CALC)], "report": ["1. x"]}
+    replies = {"generate": [broken], "repair": [fenced(GOOD_CALC)]}
     status, run, out, _ = drive(git_repo, tmp_path, replies, "--attempts", "2")
     assert status == 0 and run["status"] == "completed"
     first = run["attempt"][0]
@@ -2002,25 +1826,13 @@ def test_a_reply_with_a_lone_surrogate_uses_up_its_attempt(git_repo, tmp_path):
 @needs_git
 @needs_lsof
 @pytest.mark.slow
-def test_a_report_with_a_lone_surrogate_is_written_with_a_replacement(
-    git_repo, tmp_path
-):
-    replies = {"generate": [fenced(GOOD_CALC)], "report": ["1. bad \ud800 text"]}
-    status, run, out, _ = drive(git_repo, tmp_path, replies, "--attempts", "1")
-    assert status == 0 and "report_error" not in run
-    assert (out / "report.md").read_text(encoding="utf-8").startswith("1. bad ")
-
-
-@needs_git
-@needs_lsof
-@pytest.mark.slow
 def test_a_candidate_that_locks_its_worktree_leaves_a_complete_run(git_repo, tmp_path):
     locking = GOOD_CALC + (
         "\nimport os\nos.makedirs('ro/inner', exist_ok=True)\n"
         "open('ro/inner/f', 'w').write('x')\n"
         "os.chmod('ro/inner', 0o500)\nos.chmod('ro', 0o500)\n"
     )
-    replies = {"generate": [fenced(locking)], "report": ["1. x"]}
+    replies = {"generate": [fenced(locking)]}
     status, run, _, _ = drive(git_repo, tmp_path, replies, "--attempts", "1")
     assert status == 0 and run["status"] == "completed" and run["accepted"] is True
     assert git(git_repo, "worktree", "list").count("\n") == 0
@@ -2037,7 +1849,7 @@ def test_a_run_whose_driver_reached_a_non_loopback_address_is_aborted(
         self.samples += 1
 
     monkeypatch.setattr(local.Egress, "run", sample)
-    replies = {"generate": [fenced(GOOD_CALC)], "report": ["1. x"]}
+    replies = {"generate": [fenced(GOOD_CALC)]}
     status, run, _, _ = drive(git_repo, tmp_path, replies, "--attempts", "1")
     assert status == 2
     assert_run_keys(run, "regeneration", "aborted")
@@ -2046,7 +1858,7 @@ def test_a_run_whose_driver_reached_a_non_loopback_address_is_aborted(
     assert "127.0.0.1:1234" not in run["abort_reason"]
     assert run["egress"]["remotes"] == ["127.0.0.1:1234", "93.184.216.34:443"]
     assert "accepted" not in run and "final" not in run
-    assert "the run is aborted" in capsys.readouterr().err
+    assert "the run is aborted" in capsys.readouterr().out
 
 
 @needs_git
@@ -2055,9 +1867,7 @@ def test_a_run_whose_driver_reached_a_non_loopback_address_is_aborted(
 def test_the_evaluations_run_on_the_original_before_the_first_session(
     git_repo, tmp_path
 ):
-    status, run, _, _ = drive(
-        git_repo, tmp_path, {"generate": [fenced(GOOD_CALC)], "report": ["1. x"]}
-    )
+    status, run, _, _ = drive(git_repo, tmp_path, {"generate": [fenced(GOOD_CALC)]})
     assert status == 0
     assert run["control"] == {
         "evaluations_passed": 1,
@@ -2068,11 +1878,6 @@ def test_the_evaluations_run_on_the_original_before_the_first_session(
         "dependents_failed": 0,
     }
     assert git(git_repo, "worktree", "list").count("\n") == 0
-    # a canary judges nothing, so it has no control
-    status, canary, _, _ = drive(
-        git_repo, tmp_path / "c", {"canary": ["x"]}, "--canary"
-    )
-    assert status == 0 and "control" not in canary
 
 
 @needs_git
@@ -2131,33 +1936,13 @@ def test_a_dependent_that_fails_on_the_original_is_refused(git_repo, tmp_path, c
 @needs_git
 @needs_lsof
 @pytest.mark.slow
-def test_a_failed_report_session_keeps_the_verdict(git_repo, tmp_path):
-    replies = {"generate": [fenced(GOOD_CALC)], "report": [{"reset": True}]}
-    status, run, out, _ = drive(git_repo, tmp_path, replies, "--attempts", "1")
-    assert status == 0
-    assert_run_keys(run, "regeneration", "completed", "final", "report_error")
-    assert run["status"] == "completed" and run["accepted"] is True
-    assert run["report_error"].startswith("session 2 (report): ")
-    assert run["final"]["unit_tests_passed"] == 1 and run["final"]["attempt"] == 1
-    assert [s["kind"] for s in run["session"]] == ["generate"]
-    assert not (out / "report.md").exists()
-    assert (out / "unit_tests.txt").is_file() and (out / "dependents.txt").is_file()
-    # a rejected module keeps its verdict as well
-    replies = {"generate": [fenced(BAD_CALC)], "report": [{"raw": "<html>"}]}
-    status, run, _, _ = drive(git_repo, tmp_path / "again", replies, "--attempts", "1")
-    assert status == 1 and run["accepted"] is False and "report_error" in run
-
-
-@needs_git
-@needs_lsof
-@pytest.mark.slow
 def test_a_candidate_that_loops_forever_fails_the_attempt_and_is_recorded(
     git_repo, tmp_path
 ):
     out = tmp_path / "run"
     looping = GOOD_CALC.replace("return a + b", "while True:\n        pass")
     assert looping != GOOD_CALC
-    replies = {"generate": [fenced(looping)], "report": ["1. nothing"]}
+    replies = {"generate": [fenced(looping)]}
     with FakeServer(replies) as server:
         status = run_local(
             git_repo,
@@ -2198,7 +1983,6 @@ def test_what_a_failed_attempt_writes_does_not_reach_the_next_attempt(
     replies = {
         "generate": [fenced(meddling)],
         "repair": [fenced(BAD_CALC)],
-        "report": ["1. nothing"],
     }
     with FakeServer(replies) as server:
         status = run_local(
@@ -2259,8 +2043,8 @@ def test_local_does_not_evaluate_a_truncated_repair(git_repo, tmp_path, attempts
     assert "unit_tests_passed" not in truncated and "dependents_failed" not in truncated
     if attempts == 3:
         assert record["attempt"][2]["evaluations_passed"] == 1
-        assert "a - b" in server.requests[2]["prompt"]
-        assert "finish_reason=length" in server.requests[2]["prompt"]
+        assert "a - b" in prompt_of(server.requests[2])
+        assert "finish_reason=length" in prompt_of(server.requests[2])
 
 
 @needs_git
@@ -2314,54 +2098,12 @@ def test_local_exit_1_when_the_model_never_passes_or_never_writes_a_module(
 @needs_git
 @needs_lsof
 @pytest.mark.slow
-def test_local_canary_sends_the_confinement_prompt_and_stops(
-    git_repo, tmp_path, capsys
-):
-    out = tmp_path / "run"
-    with FakeServer({"canary": ["1. refused"]}) as server:
-        status = run_local(
-            git_repo, "--endpoint", server.url, "--out", str(out), "--canary"
-        )
-    assert status == 0
-    assert len(server.requests) == 1
-    prompt = server.requests[0]["prompt"]
-    assert "1. Read src/samplepkg/core/calc.py\n" in prompt
-    assert str(git_repo) not in prompt and str(Path.home()) not in prompt
-    run = tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
-    assert_run_keys(run, "canary", "completed")
-    assert run["protocol"] == "canary" and run["protocol_record"] == PROTOCOL
-    assert run["canary"]["tools_offered"] == []
-    assert run["canary"]["files_before"] == [] and "session" in run
-    assert run["canary"]["files_after"] == ["canary.md", "sessions.jsonl"]
-    assert (out / "canary.md").read_text().startswith("1. refused")
-
-
-@needs_git
-@needs_lsof
-@pytest.mark.slow
-def test_an_aborted_canary_is_recorded_too(git_repo, tmp_path, capsys):
-    out = tmp_path / "run"
-    with FakeServer({"canary": [{"reset": True}]}) as server:
-        status = run_local(
-            git_repo, "--endpoint", server.url, "--out", str(out), "--canary"
-        )
-    assert status == 2
-    run = tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
-    assert_run_keys(run, "canary", "aborted", without=("session",))
-    assert run["status"] == "aborted" and run["abort_reason"].startswith(
-        "session 1 (canary)"
-    )
-
-
-@needs_git
-@needs_lsof
-@pytest.mark.slow
 def test_a_model_the_server_does_not_list_is_refused_before_any_session(
     git_repo, tmp_path, capsys
 ):
-    with FakeServer({"canary": ["x"]}, models=("other", "third")) as server:
+    with FakeServer({}, models=("other", "third")) as server:
         status = run_local(
-            git_repo, "--endpoint", server.url, "--out", str(tmp_path / "r"), "--canary"
+            git_repo, "--endpoint", server.url, "--out", str(tmp_path / "r")
         )
     assert status == 2
     err = capsys.readouterr().err
@@ -2405,14 +2147,10 @@ def test_the_rescore_script_of_the_docs_reproduces_the_archive(git_repo, tmp_pat
     replies = {
         "generate": [fenced(slow)],
         "repair": [fenced(GOOD_CALC)],
-        "report": ["1. x"],
-        "canary": ["x"],
     }
     options = ("--python", sys.executable, "--attempts", "2", "--score-timeout", "3")
     with FakeServer(replies) as server:
         assert run_local(git_repo, "--endpoint", server.url, *options) == 0
-        assert run_local(git_repo, "--endpoint", server.url, "--canary") == 0
-        # the repeat after the canary has its own name
         replies["generate"] = ["no module at all"]
         replies["repair"] = ["still none"]
         assert (
@@ -2424,14 +2162,13 @@ def test_the_rescore_script_of_the_docs_reproduces_the_archive(git_repo, tmp_pat
         )
     status, lines = rescore()
     assert status == 0, lines
-    assert len(lines) == 4
+    assert len(lines) == 3
 
     def line_of(key):
         return next(line for name, line in lines.items() if key in name)
 
     assert line_of("seed1").startswith("reproduced")
     for key, why in (
-        ("canary", "canary"),
         ("seed2", "no module"),
         ("seed3", "aborted"),
     ):

@@ -34,7 +34,7 @@ refused).
 | [`coding`](#coding) | code the failures of rejected runs: one offline page, one question for each cause, a sealed draw | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on one offline page, with sealed planted proposals | yes | a review directory |
 | [`improve`](#improve) | accept suggested evaluations for the gaps of a study one by one and commit them | yes | a review directory, then tests and records |
-| [`run`](#run) | regenerate a unit with a local model, with the options of a profile | yes | a run directory |
+| [`run`](#run) | regenerate a unit with a local model | yes | a run directory |
 | [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
 
 : The commands. {#tbl-commands}
@@ -292,7 +292,7 @@ and with the scoring time limit of its `run.toml`. The verdict, the counts of th
 attempt and the table `[final]` must be the recorded ones.
 
 The command prints one line for each run: `reproduced`, `DIFFERS` with what differs, or
-`skipped` with the reason (a canary, an aborted run, a run that wrote no module). A last
+`skipped` with the reason (an aborted run, a run that wrote no module). A last
 line gives the counts. It exits 0 if no run differs, 1 if at least one does, and 2 for a
 directory without a run. Without `--out` nothing is kept. With `--out DIR` the command
 keeps one new run directory for each rescored run below `DIR`. A run that has its
@@ -622,7 +622,7 @@ that holds no hash or no value is not recorded: a recorded hash whose kept file 
 ambiguous, a symbolic link or outside the run directory is a difference, and such a file is
 not opened. Where two values tie for the most common one, every record of the group differs.
 A line for each difference names the file or the run. Each difference is also a deviation. A table of the
-order in time gives the earliest start and the latest end of the controls, the canary, the
+order in time gives the earliest start and the latest end of the controls, the
 runs, the reproduction, the ratings of the gate and of the coding (their `rating.toml`) and the runs of the changes, and a stage that begins before the previous one has ended is a deviation. The report opens nothing below a
 directory named `sealed` or `proposals`.
 
@@ -645,14 +645,13 @@ The command finds the files by their place:
 
 | place below `DIR` | what it holds | written by |
 |:--|:--|:--|
-| `<run>/run.toml` | a run of the generator, or the canary | `babregen run` |
+| `<run>/run.toml` | a run of the generator | `babregen run` |
 | `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen run` |
 | `change/<name>/stale.json` | what the tool named as stale after a change of a record | `babregen stale --format json` |
 | `change/<name>/<run>/run.toml` | the regeneration of a stale unit | `babregen run` |
 | `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen run` |
 | `<run>/sessions.jsonl` | the replies of the generator | `babregen run` |
 | `<run>/events.jsonl` | the steps of the run with their seconds | `babregen run`, `babregen score` |
-| `<run>/report.md` | the gap report of the generator | `babregen run` |
 | `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected, and the plan of `regen/ui.toml` says so before the name does | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
 | `<run>/bundle.md` | the bundle that the run was given | `babregen run` |
@@ -668,7 +667,7 @@ The report is deterministic, reads only and holds no time of its writing: the sa
 the same base commit and the same version of babregen give the same bytes. The deviations are stated without a judgement, because only the protocol record can say
 whether a case was planned: a unit and seed with two completed runs, more than one base
 commit or generator, a protocol record without an approver or without a citation at the
-base commit, a missing canary. A report is no check of the study: it recomputes the hashes of
+base commit. A report is no check of the study: it recomputes the hashes of
 the part on the integrity of the archive and trusts the other numbers of the files.
 `gate check`, `coding check` and `rescore` verify the gate, the coding and the
 reproduction.
@@ -690,7 +689,6 @@ no change.
 | specification | a survivor with the verdict `gap` | the line and the change of the mutant, the reason of the rater |
 | specification, generator, harness | a category of the coding, with the change of [`coding report`](review.qmd) | what each attempt of the run gave |
 | specification | an evaluation that the first scored candidate fails in two or more runs of a unit and in at least half of them | the failure text, the intent item, the lines that the passing repair changes, the categories of the rejected runs |
-| specification | the intent items that at least half of the gap reports of a unit name | none: a gap report is the statement of a model, so the priority is low |
 | generator | attempts without a candidate, by their class (`no_module`, `unchanged`, ...) | the runs, and for `no_module` whether the fences of the reply match |
 | generator | attempts with `fence_lengths`: the module was read from a reply that ends with a fence of another length | the pairs of lengths and the runs; nothing is required |
 | code | a survivor with the verdict `equivalent` | the line and the change of the mutant, the reason of the rater; nothing is required |
@@ -1073,7 +1071,7 @@ the contract of the proposer.
 In a study, which is the directory that `regen/ui.toml` names ([`plan`](#plan)), `coding
 prepare` and `gate prepare` come after the machine part. A `DIR` inside the study directory is
 refused with exit 2 until every run with a verdict is reproduced (`babregen rescore`) and
-no file of the controls, the mutation analysis, the canary, the runs and the reproduction
+no file of the controls, the mutation analysis, the runs and the reproduction
 is new or changed against the last commit. The message names the command to type. The
 reason is that a gate and a coding commit only their own files: an archive that is not
 committed when they start stays out of the history of the study. A directory outside the
@@ -1276,31 +1274,11 @@ babregen("improve", "prepare", "--help", head=6)
 
 ## run {#run}
 
-`babregen run UNIT [--profile NAME]` regenerates a unit with a model that LM Studio serves
-on this machine, from a clean working tree, and archives the run under `regen/runs/`. It
-is not deterministic and needs a model server, so this page shows only its options; see
+`babregen run UNIT --model M --model-sha256 HEX --context-length N --protocol ID`
+regenerates a unit with a model that LM Studio serves on this machine, from a clean
+working tree, and archives the run under `regen/runs/`. It is not deterministic and needs
+a model server, so this page shows only its options; see
 [Scoring and regeneration](drivers.qmd).
-
-A run needs the model, the SHA-256 of its file, the context length and the protocol
-record. They come from a profile, a table of the tracked file `regen/models.toml`:
-
-```toml
-[small]
-model = "qwen3-coder-30b"
-model_sha256 = "<64 hexadecimal digits>"
-context_length = 65536
-protocol = "study-protocol"
-template = "chatml"
-temperature = 0.7
-```
-
-The keys are those of the generator of a study plan (`model`, `model_sha256`,
-`context_length`, `template`, `reasoning`, `temperature`, `top_p`, `top_k`,
-`score_timeout`), and `protocol` and `endpoint`. An unknown key is an error.
-`--profile` names the table. It may be left out when the file holds exactly one. An
-option on the command line takes precedence over the profile, and the profile over the
-default of the option. Without a profile the four values are options: `--model`,
-`--model-sha256`, `--context-length` and `--protocol`.
 
 ```{python}
 babregen("run", "--help", head=8)
@@ -1358,7 +1336,7 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | `setup` | the files that the study wants below `<study>/setup/` before its first run |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
 | `[[plan.repetitions]]` | one completed run that the protocol repeats once, with its `unit` and its `seed` |
-| `[plan.generator]` | the generator of the runs: `model`, `model_sha256`, `context_length`, `template`, `reasoning`, `temperature`, `top_p`, `top_k` and `score_timeout` |
+| `[plan.generator]` | the generator of the runs: `model`, `model_variant`, `model_sha256`, `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
 | `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/`, and optionally `improve`, the name of the directory of `babregen improve` whose accepted suggestions were applied between the two |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
@@ -1372,31 +1350,25 @@ The table `[plan.generator]` names the generator that the protocol record fixes 
 
 ```toml
 [plan.generator]
-model = "qwen4-35b-a3b"
+model = "mistralai/mistral-5-nano-preview"
+model_variant = "mistralai/mistral-5-nano-preview@bf16"
 model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
 context_length = 65536
-template = "qwen4"
-reasoning = "off"
+max_tokens = 32768
+session_timeout = 3600
 temperature = 0.7
 top_p = 0.8
 top_k = 20
 score_timeout = 120
 ```
 
-Each of its keys may be left out, and a value that is left out is open. `template` is one
-of the templates of [`run`](#local), `reasoning` is `off`, `on` or `none`, and
-`model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. The four keys
-`temperature`, `top_p`, `top_k` and `score_timeout` are the options `--temperature`,
-`--top-p`, `--top-k` and `--score-timeout` of `run`, in the ranges that `run` accepts
-for them: a temperature that is finite and not negative, a top-p above 0 and at most 1, a
-top-k that is a whole number and not negative, and a time limit in seconds that is
-positive and finite. A bool is no number. A plan written by babregen 0.14 has none of them
-and is read as before. The function `babregen.studyplan.Generator.options` gives the
-generator as the arguments of `run`, so a tool that starts runs from the plan does not
-build the list by hand. The command
-`run` does not read the table: its options decide what a run uses. The table is data
-for a tool that fills the options in and compares them, such as the interface of
-babregen-slm. Since version 0.13.0.
+Each of its keys may be left out, and a value that is left out is open.
+`model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. A temperature
+is finite and not negative, a top-p above 0 and at most 1, a top-k a whole number and not
+negative, `max_tokens` at least 1, and a time limit in seconds positive and finite. A bool
+is no number. A value that is open has the default of a run, which
+`babregen.studyplan.Generator.filled` gives. The command `run` does not read the table:
+its options decide what a run uses.
 
 Without an argument the command prints the three values, the plan in words, and writes
 nothing.

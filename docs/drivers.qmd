@@ -121,10 +121,14 @@ candidate is accepted, 1 if not, 2 for a spec, unit, option or missing-tool erro
 
 ## `babregen run`: short sessions against a local server
 
-A deterministic driver sends fresh, short sessions (generate, repair, gap report) to the
-OpenAI-compatible `/v1/completions` endpoint of a local server such as LM Studio, with
-standard-library HTTP. The model is offered no tools; it sees only what the driver puts
-into the prompt, never the module it must write. The module of the first attempt whose
+A deterministic driver sends fresh, short sessions (generate, repair) to the chat
+interface `/v1/chat/completions` of a local server such as LM Studio, with
+standard-library HTTP. The server applies the chat template of the model file and decides
+how the model reasons; babregen sets neither. One session is
+[`babregen.drivers.chat.Session`](reference/drivers.chat.qmd). The reasoning text of the model is no part
+of the answer: it stays in `sessions.jsonl`, and each session records the number of its
+reasoning tokens. The model is offered no tools; it sees only what the driver puts into
+the messages, never the module it must write. The module of the first attempt whose
 evaluations pass is the final module; if none passes, it is the module of the last
 attempt that wrote one. The final module is judged once more by its unit tests and its
 dependents, and `accept` decides. Failing evaluations are handed back for up to
@@ -132,13 +136,7 @@ dependents, and `accept` decides. Failing evaluations are handed back for up to
 
 ```bash
 babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol my-protocol --template chatml --reasoning off
-babregen run core.calc --model devstral --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol my-protocol --template mistral --reasoning none
-babregen run core.calc --model qwen4 --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol my-protocol --template qwen4 --reasoning off
-babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol my-protocol --canary   # the confinement prompt only
+    --context-length 65536 --protocol my-protocol
 ```
 
 Four options are required, because the archive has to say what produced a run:
@@ -148,7 +146,7 @@ Four options are required, because the archive has to say what produced a run:
 | `--model ID` | the model identifier that the server lists; the endpoint must list it |
 | `--model-sha256 HEX` | the SHA-256 of the model, 64 hexadecimal digits: of the file for a model in one file, for a model in a folder (MLX) of the manifest described below. It is recorded and not verified: the server does not show the files to the driver |
 | `--context-length N` | the context length that the server loaded the model with; recorded, not verified |
-| `--protocol ID` | the id of an *active* decision record in `regen/decisions/` that fixes the protocol of the run (models, seeds, options, what counts as accepted). An unknown or superseded record is refused before the first session. It is recorded as `protocol_record` |
+| `--protocol ID` | the id of an *active* decision record in `regen/decisions/` that fixes the protocol of the run (models, seeds, what counts as accepted). An unknown or superseded record is refused before the first session. It is recorded as `protocol_record` |
 
 : Required options of `run`. {#tbl-local-required}
 
@@ -167,17 +165,20 @@ shasum -a 256 manifest.txt
 | option | meaning |
 |:--|:--|
 | `--allow FILE` | a repository file the generator may see, repeatable. It is read from the base commit, not from the working tree, and its SHA-256 is recorded; a path outside the repository, or a file that is not in the base commit, is refused |
-| `--out DIR` | the run directory; it must not exist or be empty (default `regen/runs/<YYYY-MM-DD>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/`, with `--canary` `regen/runs/<YYYY-MM-DD>-canary-<model>[-<host>][-r<k>]/`; every character of the model and host name outside `[A-Za-z0-9._-]` becomes `-`, and `-r<k>`, `k` from 2, is the first repeat that is free) |
-| `--host LABEL` | a free label of the machine, for example `bartz11`. It is recorded as `host` and added to the default directory name, so that the archives of two machines never collide. It is not looked up and not checked. Without it `host` is the empty string, and `run` says so on stderr in one line |
+| `--out DIR` | the run directory; it must not exist or be empty (default `regen/runs/<YYYY-MM-DD>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/`; every character of the model and host name outside `[A-Za-z0-9._-]` becomes `-`, and `-r<k>`, `k` from 2, is the first repeat that is free) |
+| `--host LABEL` | a label of the machine, for example `bartz11`. It is added to the default directory name, so that the archives of two machines never collide, and recorded as `host`; without it `host` is the short host name of the machine |
 | `--python PATH` | the interpreter that scores candidates |
 | `--endpoint URL` | server, default `http://127.0.0.1:1234`; the text must be exactly `http://localhost`, `http://127.0.0.1` or `http://[::1]`, with an optional `:PORT`; user information, a path, a query, another scheme or any other host is refused |
-| `--template` | `chatml` (Qwen3.x), `mistral` (Devstral; needs `--reasoning none`) or `qwen4` (Qwen4; needs `--reasoning off`). `qwen4` writes what the chat template of the model file writes when thinking is disabled: a system block `Reasoning effort is set to off.`, the system message, the user message, and after the assistant tag an empty think block `<think></think>` without a line end. It has no `on`: `</think>` is a control token of Qwen4, a server such as LM Studio leaves it out of the text of a reply, and the driver could not find where the answer starts |
-| `--reasoning` | `off` appends an empty think block (`<think>`, a blank line, `</think>`, a blank line) after the assistant tag of the prompt. With `--template qwen4` the block is `<think></think>` without a line end, and `off` is the only value. `on` appends the opening of the block (`<think>` and a line end), as the Qwen3.x templates do when thinking is enabled: the reply is then the reasoning, `</think>` and the answer, and only the text after the first `</think>` is read as module, report or canary reply (a reply without `</think>` has no answer; the whole reply stays in `sessions.jsonl`). `none` appends nothing and is the value for a model without a reasoning mode: for such a model `off` and `on` send a block that its template never writes |
-| `--attempts`, `--max-tokens`, `--report-tokens`, `--session-timeout`, `--failure-chars` | budgets: the first four and the failure length are positive (`--attempts` at least 1), `--session-timeout` is positive and finite. The session timeout is the wall clock of one whole answer. `--failure-chars` is the upper bound of the failure summary a repair prompt shows |
+| `--attempts N` | the first attempt and its repairs, at least 1, default 3 |
+| `--session-timeout S` | the wall clock of one whole answer, default 3600 s, positive and finite |
 | `--score-timeout S` | limits every scoring call, default 120 s, positive and finite; a timeout counts as one evaluation error |
-| `--temperature`, `--top-p`, `--top-k`, `--seed` | sampling: `--temperature` finite and not negative, `--top-p` in (0, 1], `--top-k` not negative. The session of attempt n, generate or repair, uses `--seed` plus n minus 1, so that a repair does not replay its input under the same seed; the report session uses `--seed` |
+| `--seed N` | the session of attempt n, generate or repair, uses `--seed` plus n minus 1, so that a repair does not replay its input under the same seed |
 
 : Other options of `run`. {#tbl-local-options}
+
+A session has an output budget of 32,768 tokens, the reasoning included, and samples with
+temperature 0.7, top-p 0.8 and top-k 20. A repair prompt shows at most 12,000 characters
+of failures.
 
 The command refuses to run, before the first session, when the working tree is dirty (a
 tracked file has a change, or an untracked file lies outside `regen/runs/`, in the
@@ -213,7 +214,7 @@ is followed.
 What a repair sees. Its `<failures>` block opens with the counts (`Evaluations: P passed,
 F failed, E errors.`) and lists each failing durable evaluation (`FAILED` or `ERROR`, the
 test id and at most ten lines of the assertion or exception, at most 240 characters
-each), whole entries in pytest's order, up to `--failure-chars`; `K more failing
+each), whole entries in pytest's order, up to 12,000 characters; `K more failing
 evaluations are not shown.` says how many were left out. Without such a list (a timeout, a
 usage error, a `conftest.py` that does not import) the counts are followed by the tail of
 the output. The text is the same for the same candidate: temporary paths, the numbered
@@ -263,9 +264,9 @@ aborted runs for PROV08 and PROV09. The classes:
 | `network` | the connection failed or was reset |
 | `timeout` | the answer was not complete after `--session-timeout` seconds of wall clock (see the note below the table) |
 | `http_<code>` | the server answered with a status other than 200 (`http_400`, `http_503`, `http_302`: a redirect is not followed) |
-| `bad_json` | the reply is not the JSON that `/v1/completions` sends, or it has no `usage` or no integer `usage.prompt_tokens` (a server that does not report usage cannot be audited) |
-| `context` | the reply does not fit `--context-length`: `prompt_tokens` plus `completion_tokens` exceed it, or `finish_reason` is `length` and `prompt_tokens` plus `--max-tokens` exceed it (the window, not the budget, cut the reply); a complete reply that fits is never aborted |
-| `model_mismatch` | the `model` of a reply is not `--model` (a strict comparison; `--canary` is the cheap probe that shows a mismatch before a long run) |
+| `bad_json` | the reply is not the JSON that `/v1/chat/completions` sends, or it has no `usage` or no integer `usage.prompt_tokens` (a server that does not report usage cannot be audited) |
+| `context` | the reply does not fit `--context-length`: `prompt_tokens` plus `completion_tokens` exceed it, or `finish_reason` is `length` and `prompt_tokens` plus the output budget exceed it (the window, not the budget, cut the reply); a complete reply that fits is never aborted |
+| `model_mismatch` | the `model` of a reply is not `--model` (a strict comparison) |
 | `egress` | the driver's sockets reached an address that is not loopback |
 | `internal` | an exception of the harness itself, or an exit raised inside the run (the traceback is on stderr) |
 | `interrupted` | Ctrl-C; `run.toml` is written and the interrupt is raised again |
@@ -282,9 +283,7 @@ and exits 2; a batch
 must capture the log of every driver to know why a run did not start.
 
 A reply that holds a lone surrogate (JSON allows one; no file can) counts as a reply
-without a module. The gap report is best effort: it is asked after the unit tests, the
-dependents and `accept` have run, so a failing report session leaves a completed run with
-its verdict and a `report_error`, and no `report.md`.
+without a module.
 
 ## What a run leaves behind
 
@@ -293,20 +292,14 @@ The run directory holds these files; the keys of `run.toml` are listed in
 
 | file | content |
 |:--|:--|
-| `run.toml` | the record: `protocol` and `protocol_record`, `status` (and `abort_reason`, `abort_class`, `report_error`), `babregen_version`, start and finish, `[base]` (the commit), `[tool]` (Python and pytest versions, the hash of the installed distributions, the scoring time limit), `[control]` (the evaluations and the dependents on the original module, `run` only), `accepted` and `rule`, `[inputs]` (which bundle was sent, hashes of the bundle, the module and the `--allow` files at the base; `babregen check` reports PROV08 and PROV09 once they no longer match), one `[[attempt]]` per try with its evaluation counts, and `[final]` with the unit-test and dependent counts of the final module; `run` adds `host`, `[generator]` (model, its hash, context length, sampling), one `[[session]]` per completed session (with the hash of its rendered prompt, tokens, seconds and finish reason) and `[egress]` |
+| `run.toml` | the record: `protocol` and `protocol_record`, `status` (and `abort_reason`, `abort_class`), `babregen_version`, start and finish, `[base]` (the commit), `[tool]` (Python and pytest versions, the hash of the installed distributions, the scoring time limit), `[control]` (the evaluations and the dependents on the original module, `run` only), `accepted` and `rule`, `[inputs]` (which bundle was sent, hashes of the bundle, the module and the `--allow` files at the base; `babregen check` reports PROV08 and PROV09 once they no longer match), one `[[attempt]]` per try with its evaluation counts, and `[final]` with the unit-test and dependent counts of the final module; `run` adds `host`, `[generator]` (model, its build and hash, context length, budgets, sampling), one `[[session]]` per completed session (with the hash of its messages, tokens, reasoning tokens, seconds and finish reason) and `[egress]` |
 | `bundle.md` | the bundle the generator was given, built from the base commit |
 | `<module>-<n>.py`, `evaluations-<n>.txt` | each candidate that was written, and the output of its evaluations |
 | `unit_tests.txt`, `dependents.txt` | the scores of the final module; `dependents.txt` has one `PASS`/`FAIL` line per dependent |
 | `sessions.jsonl` | `run`: every request and reply, and the failed request of an aborted run |
 | `events.jsonl` | the steps of the run as events, each with its parent, its seconds and its attributes; `babregen trace` prints them as a tree |
-| `report.md` | `run`: the gap report of the generator |
-| `canary.md` | `run --canary`: the reply to the confinement prompt |
 
 : The files of a run directory. {#tbl-run-files}
-
-The generator's report, a list of every place where the bundle was ambiguous, silent or
-contradictory, is the most valuable output: fix the spec where it points.
-
 ## Scoring a whole archive again {#sec-rescore}
 
 Every archived candidate can be judged again. `babregen score UNIT <candidate> --base <commit> --timeout <s>`
@@ -323,7 +316,7 @@ tables, and the verdict and the unit-test and dependent counts of the final cand
 with `accepted` and `[final]`. It also compares the versions of Python, pytest and
 babregen and the hash of the installed distributions with `[tool]`: a different
 environment is reported as a difference, because the counts then prove nothing. A run
-with no verdict to reproduce is `skipped`, with the reason: a canary, an aborted run, a
+with no verdict to reproduce is `skipped`, with the reason: an aborted run, a
 run that wrote no module. The command [`babregen rescore DIR`](commands.qmd#rescore)
 does this for the final candidate of every run. The script here goes further: it scores
 every attempt and compares the environment. It needs only `babregen score` and the
@@ -383,8 +376,7 @@ differ = 0
 for path in sorted((root / "regen/runs").glob("*/run.toml")):
     run, name = tomllib.loads(path.read_text()), path.parent.name
     skip = (
-        "a canary judges no module" if run.get("protocol") == "canary"
-        else "the run was aborted" if run["status"] != "completed"
+        "the run was aborted" if run["status"] != "completed"
         else "the run wrote no module" if "final" not in run
         else None
     )

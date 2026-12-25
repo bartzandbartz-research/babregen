@@ -1292,10 +1292,7 @@ def test_run_keys_select_the_keys_of_a_protocol_and_an_outcome():
     )
     regeneration = run_keys("regeneration", "completed", "final", "wrote")
     assert {"generator", "egress", "session"} <= set(regeneration)
-    assert (
-        "canary" not in regeneration
-        and "candidate_sha256" not in regeneration["inputs"]
-    )
+    assert "candidate_sha256" not in regeneration["inputs"]
     assert "served" not in regeneration["generator"]
     assert regeneration["control"] == (
         "evaluations_passed",
@@ -1312,9 +1309,6 @@ def test_run_keys_select_the_keys_of_a_protocol_and_an_outcome():
         aborted["run"]
     )
     assert "final" not in aborted
-    canary = run_keys("canary", "completed")
-    assert "canary" in canary and "inputs" not in canary and "attempt" not in canary
-    assert not {"accepted", "rule"} & set(canary["run"])
     assert (
         run_keys("regeneration", "completed", "unwritten")["attempt"][-1]
         == "candidate_error"
@@ -1734,20 +1728,36 @@ def test_rescore_skips_a_run_without_a_verdict_and_says_why(repo, tmp_path, caps
     record.write_text(
         text.replace('status = "completed"', 'status = "aborted"'), encoding="utf-8"
     )
-    canary = runs / "canary"
-    canary.mkdir()
-    (canary / "run.toml").write_text(
-        'unit = "core.calc"\nprotocol = "canary"\nstatus = "completed"\n',
-        encoding="utf-8",
-    )
     capsys.readouterr()
     assert rescore(load_spec(repo), runs, python=PY) == 0
     assert capsys.readouterr().out.splitlines() == [
         "skipped bad: the run was aborted",
-        "skipped canary: a canary",
         "reproduced good",
-        "rescore: 3 runs, 1 reproduced, 0 differ, 2 skipped",
+        "rescore: 2 runs, 1 reproduced, 0 differ, 1 skipped",
     ]
+
+
+def test_rescore_scores_a_run_with_the_bundle_that_it_names(repo, tmp_path, capsys):
+    runs = archived(repo, tmp_path)
+    spec = load_spec(repo)
+    score(
+        spec,
+        resolve_unit(spec, "core.calc"),
+        tmp_path / "good.py",
+        base="HEAD",
+        python=PY,
+        timeout=60.0,
+        out=runs / "lean",
+        bundle="contract",
+    )
+    first = tomllib.loads((runs / "lean" / "run.toml").read_text(encoding="utf-8"))
+    assert first["inputs"]["bundle"] == "contract"
+    out = tmp_path / "again"
+    capsys.readouterr()
+    assert rescore(load_spec(repo), runs / "lean", python=PY, out=out) == 0
+    again = tomllib.loads((out / "lean" / "run.toml").read_text(encoding="utf-8"))
+    assert again["inputs"]["bundle"] == "contract"
+    assert again["inputs"]["bundle_sha256"] == first["inputs"]["bundle_sha256"]
 
 
 def test_rescore_keeps_the_new_runs_below_out_and_never_overwrites(

@@ -36,6 +36,7 @@ MODULES = [
     "babregen.jsonout",
     "babregen._tools",
     "babregen.judge",
+    "babregen.drivers.chat",
     "babregen.drivers.local",
     "babregen.review",
     "babregen.review.vocab",

@@ -636,7 +636,7 @@ def test_only_rejected_and_aborted_runs_are_coded(flow):
     for old, new, message in (
         ("accepted = false", "accepted = true", "was accepted"),
         ("accepted = false\n", "", "has no verdict"),
-        ('protocol = "score"', 'protocol = "canary"', "is a canary"),
+        ('protocol = "score"', 'protocol = "other"', "cannot be coded"),
     ):
         record.write_text(text.replace(old, new))
         with pytest.raises(ConfigurationError, match=message):

@@ -1,0 +1,115 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The chat interface of the model server on this machine: the HTTP exchange with a time limit of
+wall clock, one fresh request for each session to /v1/chat/completions, its record and its log,
+and the question which models the server lists. The drivers ask a model through this module."""
+pace = "slow"
+public = [
+    "FAULTS",
+    "LOCAL_HOSTS",
+    "Session",
+    "SessionAborted",
+    "exchange",
+    "local_address",
+    "probe_endpoint",
+]
+depends_on = [
+    "babregen._tools",
+    "babregen.events",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_drivers_chat.py"]
+unit_tests = ["tests/test_local.py"]
+
+[[intent]]
+id = "CHA-1"
+scope = "Session"
+invariant = """
+A call of a session posts one request to /v1/chat/completions of the endpoint. Its body holds
+the model, the system message and the user message, max_tokens, temperature, top_p, top_k, the
+seed and stream false, and nothing else. No conversation is carried from one call to the next."""
+reason = """
+The server renders the prompt with the chat template of the model file, so a model that is new
+to the tool needs no template here, and a template that is copied by hand cannot differ from the
+one of the model."""
+evaluations = ["test_a_session_posts_one_chat_request"]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "CHA-2"
+scope = "Session"
+invariant = """
+The answer of a session is the content of the message of the reply. The reasoning of the model
+is no part of it, also when the server puts it in front of the content as a think block; a
+content of null is an empty answer."""
+reason = """
+A draft in a code fence inside the reasoning would be read as the module of the reply."""
+evaluations = ["test_the_reasoning_never_reaches_the_answer"]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "CHA-3"
+scope = "Session"
+invariant = """
+Each completed call has a record with its number, kind and seed, the SHA-256 of the messages as
+JSON, the token counts, the reasoning tokens among them, the finish reason and the seconds. The
+log holds the request and the whole reply, the reasoning included."""
+reason = """
+The record says what a run cost and what was sent, and the log is the only place where the
+reasoning of the model is kept."""
+evaluations = ["test_the_record_and_the_log_of_a_session"]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "CHA-4"
+scope = "Session, SessionAborted, FAULTS, exchange"
+invariant = """
+A call that fails raises an exception with a class in `kind` (network, timeout, http_<code>,
+bad_json, context or model_mismatch), writes the request and the reason to the log and adds no
+record. A reply that does not fit the context length is of class context. exchange raises
+SessionAborted for a failed exchange, and FAULTS names what a failed exchange or a reply of the
+wrong shape raises."""
+reason = """
+A run that was cut by the machine is aborted and repeated. It must never count as a failure of
+the model."""
+evaluations = ["test_a_failed_session_is_logged_and_has_a_class"]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "CHA-5"
+scope = "LOCAL_HOSTS, local_address, probe_endpoint, Session"
+invariant = """
+Only http://localhost, http://127.0.0.1 and http://[::1] with an optional port are asked; any
+other address is refused. probe_endpoint returns the model identifiers that the server lists and
+raises ExternalToolError when it cannot be reached."""
+reason = """
+The bundle holds the records of the project. They must not leave the machine."""
+evaluations = ["test_only_a_server_on_this_machine_is_asked"]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "runs every session of a run through Session and refuses a model that is not listed"
+
+[[consumers]]
+ref = "src/babregen/drivers/summary.py"
+kind = "code"
+note = "uses the exchange with the server"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_drivers_chat.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "docs/drivers.qmd"
+kind = "doc"
+note = "says how a session asks the model"

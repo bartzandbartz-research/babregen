@@ -1,5 +1,0 @@
-# profiles.PROFILES_FILE { #babregen.profiles.PROFILES_FILE }
-
-`profiles.PROFILES_FILE`
-
-The path of the profiles, relative to the root of the project.

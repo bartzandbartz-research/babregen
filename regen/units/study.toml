@@ -66,8 +66,8 @@ note = "the section of 0.29.0 names RESEARCH_QUESTIONS"
 id = "STU-1"
 scope = "read_study"
 invariant = """
-read_study reads a study directory by the places of its files: DIR/<run>/run.toml for the runs
-and the canary, DIR/controls/, DIR/mutation/, DIR/rescore/, DIR/gate/verdicts.toml and
+read_study reads a study directory by the places of its files: DIR/<run>/run.toml for the runs,
+DIR/controls/, DIR/mutation/, DIR/rescore/, DIR/gate/verdicts.toml and
 DIR/coding/categories.toml. The numbers of the Study are those of the files. A run names its
 unit by a suffix and is counted under the dotted name. A control whose name ends in -positive is
 expected to be accepted, one that ends in -negative to be rejected, and another name carries no
@@ -161,20 +161,16 @@ decisions = ["study-report"]
 
 [[intent]]
 id = "STU-8"
-scope = "Study.gap_reports, Study.confirmed"
+scope = "Study.confirmed"
 invariant = """
-A gap report (report.md of a run) names an intent item if the id stands in it as a word. For a
-unit with two or more gap reports, the items that at least half of them name give one
-recommendation of the place specification and the priority low, whose evidence says that a gap
-report is the statement of a model. Study.confirmed lists what needs no change: the controls if
-all with an expectation behave as expected, the reproduction if every run with a verdict is
-reproduced, the accepted runs of each unit, the evaluations that fail in a scored candidate
-against those that pass in all, and the killed mutants with the number of survivors that have
-the verdict gap once every survivor has a verdict."""
+Study.confirmed lists what needs no change: the controls if all with an expectation behave as
+expected, the reproduction if every run with a verdict is reproduced, the accepted runs of each
+unit, the evaluations that fail in a scored candidate against those that pass in all, and the
+killed mutants with the number of survivors that have the verdict gap once every survivor has a
+verdict."""
 reason = """
-A gap report reads like a finding and is none, so it is a place to read. A report that lists
-only changes hides what the study has shown to work."""
-evaluations = ["test_the_gap_reports_are_a_place_to_read_and_the_results_confirm_the_rest"]
+A report that lists only changes hides what the study has shown to work."""
+evaluations = ["test_the_results_confirm_what_needs_no_change"]
 decisions = ["study-report"]
 
 [[intent]]
@@ -184,7 +180,7 @@ invariant = """
 The deviations are what the files show against a protocol: more than one protocol record, base
 commit, babregen version or generator; a unit and seed with more than one completed run (an
 aborted run does not count) where the plan of regen/ui.toml does not name that repetition, or
-all differences from that plan (STU-18); a missing or aborted canary; a control against its expectation; a
+all differences from that plan (STU-18); a control against its expectation; a
 run that is not reproduced; a survivor without a verdict after a complete gate; a rejected run
 without a category after a complete coding; a mutation analysis on a dirty tree. The protocol
 record must exist, must have an approver that is no placeholder in angle brackets, and must be
@@ -251,7 +247,7 @@ scope = "the deviations of read_study: repeated results, a partial reproduction,
 invariant = """
 The report lists as deviations: a control whose name ends in -r<k>, which repeats another one
 and has the expectation of the name that it repeats, a unit with more than one mutation report,
-more than one completed canary, runs with a verdict that are not scored again while others are,
+runs with a verdict that are not scored again while others are,
 runs that record different limits of their attempts, mutation reports that record different
 time limits, and an entry of the coding that is no run of the study. Without any rescored copy
 the reproduction is a step that is left and no deviation."""
@@ -536,10 +532,10 @@ If the study directory holds deviations.toml, the part Deviations lists its bloc
 clause, text) under a line that says a person recorded them, apart from the deviations that
 the files show, and they are no part of Study.deviations. A file that cannot be read gives one
 sentence and no error. The section Integrity of the archive gives for the controls, the
-canary, the runs, the reproduction, the ratings of the gate and of the coding (rated_at in
+runs, the reproduction, the ratings of the gate and of the coding (rated_at in
 their rating.toml, never in sealed/) and the runs of the changes the earliest started and the
 latest finished, and says
-whether the stages are in the order controls and canary before the first run, runs before the
+whether the stages are in the order controls before the first run, runs before the
 reproduction, reproduction before the first rating. A stage that begins before the previous
 one ended is a deviation. A time that is missing is a dash and decides nothing. The stage of
 the gate has the label `rating of the gate` in the table, in a deviation and in the chart of

@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from babregen._tools import CONTEXT_LENGTH, ConfigurationError
+from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import write_file
 from babregen.explain import EXAMPLES, TEMPLATES, example_text, explain_text
@@ -21,28 +21,6 @@ from babregen.schema import schema_text
 from babregen.spec import FIELDS
 
 __all__ = ["register"]
-
-_PROFILE = f"""\
-# regen/models.toml: the model profiles of the project. One table for each profile.
-# `babregen run UNIT --profile small` takes the options of the run from it. With one
-# profile in the file, `--profile` may be left out. An option on the command line takes
-# precedence over the profile.
-
-[small]
-model = "qwen3-coder-30b"  # the identifier that the model server lists
-model_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
-context_length = {CONTEXT_LENGTH}     # the context length the server loaded the model with
-protocol = "study-protocol"  # the id of an active decision record in regen/decisions/
-
-# Optional. What is left out has the default of the option of `babregen run`.
-template = "chatml"        # chatml, mistral or qwen4
-reasoning = "off"          # off, on or none
-temperature = 0.7
-top_p = 0.8
-top_k = 20
-score_timeout = 600.0      # seconds that one scoring call may take
-endpoint = "http://127.0.0.1:1234"
-"""
 
 
 def _kind(args: argparse.Namespace, kinds: list[str]) -> str:
@@ -60,7 +38,7 @@ def _kind(args: argparse.Namespace, kinds: list[str]) -> str:
 
 
 def _run(args: argparse.Namespace, spec: object) -> int:
-    examples = sorted([*EXAMPLES, *TEMPLATES, "profile"])
+    examples = sorted([*EXAMPLES, *TEMPLATES])
     schemas = sorted(FIELDS)
     if not args.topic:
         print("babregen help ID            explain a check ID, for example EVAL03")
@@ -72,7 +50,7 @@ def _run(args: argparse.Namespace, spec: object) -> int:
         return 0
     if args.topic[0] == "example":
         kind = _kind(args, examples)
-        text = _PROFILE if kind == "profile" else example_text(kind)
+        text = example_text(kind)
     elif args.topic[0] == "schema":
         text = schema_text(_kind(args, schemas))
     elif len(args.topic) == 1:

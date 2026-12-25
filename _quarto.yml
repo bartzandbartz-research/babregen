@@ -276,22 +276,6 @@ website:
                 file: docs/reference/events.EVENTS_FILE.qmd
               - text: "EVENTS_FORMAT"
                 file: docs/reference/events.EVENTS_FORMAT.qmd
-              - text: "profiles.load_profiles"
-                file: docs/reference/profiles.load_profiles.qmd
-              - text: "profiles.choose_profile"
-                file: docs/reference/profiles.choose_profile.qmd
-              - text: "profiles.fill_options"
-                file: docs/reference/profiles.fill_options.qmd
-              - text: "profiles.profile_text"
-                file: docs/reference/profiles.profile_text.qmd
-              - text: "profiles.Profile"
-                file: docs/reference/profiles.Profile.qmd
-              - text: "profiles.PROFILES_FILE"
-                file: docs/reference/profiles.PROFILES_FILE.qmd
-              - text: "profiles.REQUIRED"
-                file: docs/reference/profiles.REQUIRED.qmd
-              - text: "profiles.DEFAULTS"
-                file: docs/reference/profiles.DEFAULTS.qmd
               - text: "start.draft_architecture"
                 file: docs/reference/start.draft_architecture.qmd
               - text: "start.write_architecture"
@@ -704,6 +688,8 @@ website:
             contents:
               - text: "drivers.local"
                 file: docs/reference/drivers.local.qmd
+              - text: "drivers.chat"
+                file: docs/reference/drivers.chat.qmd
               - text: "summarise"
                 file: docs/reference/drivers.summary.summarise.qmd
               - text: "INSTRUCTION"
@@ -793,7 +779,7 @@ quartodoc:
         - scan.find_importers
     - title: "Reports and drafts"
       desc: |
-        Markdown reports, the regeneration bundle, the record graph, the events of a run, model profiles, the drafts of a new project, compaction candidates,
+        Markdown reports, the regeneration bundle, the record graph, the events of a run, the drafts of a new project, compaction candidates,
         unit drafts and the writers of records.
       contents:
         - reports.deletion_test
@@ -829,14 +815,6 @@ quartodoc:
         - events.EventLog
         - events.EVENTS_FILE
         - events.EVENTS_FORMAT
-        - profiles.load_profiles
-        - profiles.choose_profile
-        - profiles.fill_options
-        - profiles.profile_text
-        - profiles.Profile
-        - profiles.PROFILES_FILE
-        - profiles.REQUIRED
-        - profiles.DEFAULTS
         - start.draft_architecture
         - start.write_architecture
         - start.draft_evaluations
@@ -1098,5 +1076,6 @@ quartodoc:
         Non-deterministic: never part of `make guard`.
       contents:
         - drivers.local
+        - drivers.chat
         - drivers.summary.summarise
         - drivers.summary.INSTRUCTION

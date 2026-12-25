@@ -1,7 +1,7 @@
 # judge.score { #babregen.judge.score }
 
 ```python
-judge.score(spec, unit, candidate, *, base, python, timeout, out)
+judge.score(spec, unit, candidate, *, base, python, timeout, out, bundle='full')
 ```
 
 Judge a candidate module for `unit` against a base commit (``babregen score``).
@@ -14,15 +14,16 @@ the same candidate, base commit, Python and pytest.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                   | Description                                                               | Default    |
-|-----------|----------------------------------------|---------------------------------------------------------------------------|------------|
-| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the repository.                              | _required_ |
-| unit      | [Unit](`babregen.spec.Unit`)           | The unit.                                                                 | _required_ |
-| candidate | [Path](`pathlib.Path`)                 | The module to judge.                                                      | _required_ |
-| base      | [str](`str`)                           | A revision of the repository, for example ``"HEAD"``.                     | _required_ |
-| python    | [Path](`pathlib.Path`) \| None         | Interpreter that runs pytest, or None for `resolve_python`.               | _required_ |
-| timeout   | [float](`float`)                       | Seconds each pytest run and each dependent may take; positive and finite. | _required_ |
-| out       | [Path](`pathlib.Path`) \| None         | Run directory, or None for a new temporary directory.                     | _required_ |
+| Name      | Type                                   | Description                                                                                                                | Default    |
+|-----------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the repository.                                                                               | _required_ |
+| unit      | [Unit](`babregen.spec.Unit`)           | The unit.                                                                                                                  | _required_ |
+| candidate | [Path](`pathlib.Path`)                 | The module to judge.                                                                                                       | _required_ |
+| base      | [str](`str`)                           | A revision of the repository, for example ``"HEAD"``.                                                                      | _required_ |
+| python    | [Path](`pathlib.Path`) \| None         | Interpreter that runs pytest, or None for `resolve_python`.                                                                | _required_ |
+| timeout   | [float](`float`)                       | Seconds each pytest run and each dependent may take; positive and finite.                                                  | _required_ |
+| out       | [Path](`pathlib.Path`) \| None         | Run directory, or None for a new temporary directory.                                                                      | _required_ |
+| bundle    | [str](`str`)                           | The bundle that the candidate was written from, one of `babregen.context.BUNDLES`; the record names it and holds its hash. | `'full'`   |
 
 ## Returns {.doc-section .doc-section-returns}
 

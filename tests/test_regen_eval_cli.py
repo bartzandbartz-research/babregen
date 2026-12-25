@@ -844,8 +844,7 @@ def test_plan_shows_the_sampling_of_the_generator_when_the_plan_names_it(
 ):
     repo, plan = _plan_repo(tmp_path)
     plan.write_text(
-        PLAN_FILE
-        + '\n[plan.generator]\ntemplate = "qwen4"\ntemperature = 0.7\ntop_p = 0.8\n'
+        PLAN_FILE + '\n[plan.generator]\nmodel = "m"\ntemperature = 0.7\ntop_p = 0.8\n'
         "top_k = 20\nscore_timeout = 120\n",
         encoding="utf-8",
     )
@@ -853,8 +852,8 @@ def test_plan_shows_the_sampling_of_the_generator_when_the_plan_names_it(
     code, out, err = run_writer(repo, capsys, *args)
     assert (code, err) == (0, "")
     assert (
-        "  generator: model open, SHA-256 of the model file open, context length open, "
-        "template qwen4, reasoning open, temperature 0.7, top-p 0.8, top-k 20, "
+        "  generator: model m, SHA-256 of the model file open, context length open, "
+        "temperature 0.7, top-p 0.8, top-k 20, "
         "time limit of a scoring call 120 seconds"
     ) in out.splitlines()
     text = (repo / "regen/ui.toml").read_text(encoding="utf-8")
@@ -862,10 +861,10 @@ def test_plan_shows_the_sampling_of_the_generator_when_the_plan_names_it(
     code, out, _ = run_writer(repo, capsys, "plan")
     assert "top-k 20" in out
     # a plan without the values does not mention them
-    plan.write_text(PLAN_FILE + '\n[plan.generator]\ntemplate = "qwen4"\n')
+    plan.write_text(PLAN_FILE + '\n[plan.generator]\nmodel = "m"\n')
     code, out, _ = run_writer(repo, capsys, "plan", str(plan))
     assert code == 0
-    assert "template qwen4, reasoning open\n" in out + "\n"
+    assert "model file open, context length open\n" in out + "\n"
     for word in ("temperature", "top-p", "top-k", "scoring call"):
         assert word not in out
     # a value out of range is refused with its key and nothing is written

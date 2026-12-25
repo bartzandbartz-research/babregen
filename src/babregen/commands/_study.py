@@ -20,7 +20,7 @@ from babregen.spec import RegenSpec
 
 __all__ = ["MACHINE_COMMIT", "after_machine_part"]
 
-MACHINE_COMMIT = "study: controls, mutation analysis, canary, runs and reproduction"
+MACHINE_COMMIT = "study: controls, mutation analysis, runs and reproduction"
 """The message of the commit of the machine part, as the refusal and the tutorial type it."""
 
 

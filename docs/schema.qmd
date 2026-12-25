@@ -523,9 +523,8 @@ start with `babregen:`.
 `babregen score` and `babregen run` write a `run.toml` per run, into a run directory
 below `regen/runs/` (see [Scoring and regeneration](drivers.qmd) for the files of the
 directory). Its field `protocol` names the procedure that produced the run: `score` for
-`babregen score`, `regeneration` for `babregen run` and `canary` for
-`babregen run --canary`. The decision record that fixes the protocol of a
-regeneration or canary is `protocol_record`. A run record is read as babregen writes it and
+`babregen score` and `regeneration` for `babregen run`. The decision record that fixes the protocol of a
+regeneration is `protocol_record`. A run record is read as babregen writes it and
 in no other form; the keys that `babregen check` requires of a run are `unit` (the stem of
 the unit record), `status` (`completed`), `started` (`YYYY-MM-DDTHH:MM:SSZ`) and a table
 `inputs` with `bundle_sha256` or `module_sha256`.
@@ -547,7 +546,7 @@ Markdown("\n".join(rows))
 
 The column *when* says which runs have the key: `always` (every run of the protocol),
 `aborted` or `completed` (by `status`), `final` (a completed run that has a final module),
-`report_error` (the gap report failed) and, for an attempt, `wrote` or `unwritten` (it wrote a module, or the reply held none)
+and, for an attempt, `wrote` or `unwritten` (it wrote a module, or the reply held none)
 and `mismatch` (the reply closed its code block with a fence of another length than the
 opening fence, see [Scoring and regeneration](drivers.qmd#tbl-candidate-class)).
 A run that was aborted before its first session has no `[[session]]` and no
@@ -588,8 +587,7 @@ under `regen/runs/` once, at any depth. Only a run record that babregen wrote is
 `PROV08` and `PROV09`: its `status` is exactly `"completed"` (an aborted run and a
 record without a `status` are ignored), its `unit` equals the record stem of a unit
 (`core.calc`, not the dotted module name; a record whose `unit` names no unit belongs to
-none), and its `[inputs]` table holds a `bundle_sha256` or a `module_sha256` string (a
-canary holds none). A run with the `contract` bundle is not compared either, since it was
+none), and its `[inputs]` table holds a `bundle_sha256` or a `module_sha256` string. A run with the `contract` bundle is not compared either, since it was
 not given the records. Any other record that parses is ignored without a finding. Among the
 records of a unit the newest is compared, by its `started` field, which is read only
 in the spelling babregen writes, `YYYY-MM-DDTHH:MM:SSZ`; a record whose `started` is in

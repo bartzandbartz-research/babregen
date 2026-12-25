@@ -97,8 +97,7 @@ id = "COD-3"
 scope = "the page: the question"
 invariant = """
 The page asks one question for each item, with the answers records, generator, evaluation and
-unknown and a reason. No answer is preselected. The page asks no confidence and nothing about
-the gap report. It shows at most five failures of a run with one line of error each and no log.
+unknown and a reason. No answer is preselected. The page asks no confidence. It shows at most five failures of a run with one line of error each and no log.
 The line of error is the first crash line of pytest; where that is a bare assertion such as
 `assert False`, it is the first line of the explanation that holds the compared values. Where a
 run has more than five failures, the page says how many it has of each kind: failing
@@ -112,8 +111,7 @@ directory. The runs stand in the order of the numbers in their names, seed 2 bef
 The page holds a second button for the submission below the table of the answers."""
 reason = """
 A preselected answer is an anchor. The owner chose the three answers on 2026-12-23 in the place
-of the five categories of the earlier codebook, and dropped the confidence and the question on
-the gap report."""
+of the five categories of the earlier codebook, and dropped the confidence."""
 evaluations = [
     "test_the_page_asks_three_answers_and_unknown_and_preselects_none",
     "test_the_runs_of_a_coding_stand_in_the_order_of_their_numbers",
@@ -127,7 +125,7 @@ id = "COD-4"
 scope = "prepare: which runs are coded"
 invariant = """
 prepare takes runs that are rejected or aborted, named once each, and refuses an accepted run, a
-run without a verdict and a canary before it writes anything. An aborted run is a tool failure:
+run without a verdict before it writes anything. An aborted run is a tool failure:
 it is listed on the page with its reason, belongs to no item, gets no suggestion, and its row in
 categories.toml has the category `tool failure`. A call whose runs are all tool failures is
 refused."""

@@ -14,9 +14,9 @@ The replies of the model in the sessions of a run, in the order of the log.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                  | Description                                                                                                                                                                                            |
-|--------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The text of each reply: the completion text, or the content of the message for a chat reply. Empty if the run has no session log. A line that is no session with a reply is left out. |
+| Name   | Type                                  | Description                                                                                                                                                   |
+|--------|---------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The text of each reply, the content of its message. Empty if the run has no session log. A line that is no session with a reply is left out. |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -26,7 +26,7 @@ from tempfile import TemporaryDirectory
 
 from babregen.review.runs import session_replies
 
-line = '{"reply": {"choices": [{"text": "def f(): ..."}]}}'
+line = '{"reply": {"choices": [{"message": {"content": "def f(): ..."}}]}}'
 with TemporaryDirectory() as tmp:
     (Path(tmp) / "sessions.jsonl").write_text(line + "\n")
     print(session_replies(Path(tmp)))

@@ -9,10 +9,10 @@ Score the final candidate of every archived run again (``babregen rescore``).
 `directory` is one run directory, or a directory whose subdirectories are run
 directories. For every completed run that wrote a module, the final candidate
 ``<unit>-<n>.py`` is judged by `score` at the base commit and with the scoring time
-limit that ``run.toml`` records. The verdict, the counts of the final attempt and the
+limit that ``run.toml`` records and with the bundle that it names. The verdict, the counts of the final attempt and the
 table ``[final]`` must be the recorded ones. One line is printed for each run:
-``reproduced``, ``DIFFERS`` with what differs, or ``skipped`` with the reason (a
-canary, an aborted run, a run that wrote no module). A last line gives the counts.
+``reproduced``, ``DIFFERS`` with what differs, or ``skipped`` with the reason (an
+aborted run, a run that wrote no module). A last line gives the counts.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
