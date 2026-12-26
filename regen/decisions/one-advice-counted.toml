@@ -12,8 +12,9 @@ A person who is new to the method can hardly judge a change or a failed rebuild 
 alone, and waits at the screen if a model is asked only then. The planted proposals that once
 measured how often a person follows a proposal are gone with the review pages."""
 decision = """
-The one model gives one advice before each question, a second answer comes only on request, and
-the tool counts how often the advice was followed without claiming that it was right."""
+The default model gives one advice before each question, a second answer comes only on request, and
+the tool counts how often the advice was followed without claiming that it was right. A machine
+that cannot hold the default model asks without advice."""
 approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
 evidence = [
     "file:src/babregen/decide/advice.py",
@@ -25,6 +26,10 @@ assumes = [
     "a model that reasons finds the cause of a failed rebuild often enough to help",
 ]
 review_after = 2027-06-30
+
+[[alternatives]]
+option = "let the weaker model advise on a machine with little memory"
+rejected_because = "on 18 cases with known answers it gave the constant answer and pointed at unrelated lines"
 
 [[alternatives]]
 option = "ask the model at the question"

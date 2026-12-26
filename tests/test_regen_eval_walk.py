@@ -19,6 +19,7 @@ from test_regen_eval_drivers_lms import KEY, SMALL
 from walk_project import UNIT, controls, git, mutation, planned, project, run
 
 from babregen import load_spec, run_checks, state
+from babregen.drivers import lms
 from babregen.limits import Limits
 from babregen.study import read_study, report_markdown
 from babregen.studyfacts import study_changes
@@ -297,6 +298,28 @@ def test_the_advice_comes_from_the_default_model_whatever_rebuilt(tmp_path, mode
     assert set(model.built) == {SMALL}
     assert {body["model"] for body in model.advised} == {KEY}
     assert answers(root)["advice"][0]["model"] == KEY + "@bf16"
+
+
+def test_a_machine_without_the_default_model_asks_without_advice(
+    tmp_path, model, monkeypatch
+):
+    monkeypatch.setattr(lms, "_memory_gb", lambda: 64.0)
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", model="1")  # yes to the weaker model that rebuilds
+    assert walk(root, person) == "gate"
+    plan = next(q["question"] for q in person.asked if q["id"] == "plan")
+    assert "so I ask you my questions without advice." in plan
+    later = Person(gate="gap", coding="generator")  # loads no model at all
+    assert walk(root, later) == "done", later.lines[-3:]
+    assert model.advised == [] and "advice" not in answers(root)
+    assert [q["id"].split("-")[0] for q in later.asked] == ["gate", "coding"]
+    for question in later.asked:
+        assert question["advice"] is None and question["evidence"]
+        assert "again" not in [o["key"] for o in question["options"]]
+    assert sum("without advice" in line for line in later.lines) == 1
+    assert "followed the advice" not in later.lines[-1]
 
 
 def test_a_change_asked_singly_shows_the_advice_of_its_place(tmp_path, model):

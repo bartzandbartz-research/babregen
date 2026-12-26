@@ -177,11 +177,13 @@ def _rebuild(
     )
 
 
-def position(root: Path) -> Position:
+def position(root: Path, *, advises: bool = True) -> Position:
     """Where the study of the project at `root` stands.
 
     Args:
         root: The project root.
+        advises: Whether a model can give an advice here; without one there is no
+            place ``advice``.
 
     Returns:
         Position: The place and what is left to do there.
@@ -257,11 +259,13 @@ def position(root: Path) -> Position:
         for place, items in _items(spec, study, facts, plan, answers)
     ]
     # a change that is asked singly has the advice of its place
-    if unadvised := tuple(
-        i
-        for _, waiting in groups
-        for i in waiting
-        if "group" not in i and i["id"] not in stored.advice
+    if advises and (
+        unadvised := tuple(
+            i
+            for _, waiting in groups
+            for i in waiting
+            if "group" not in i and i["id"] not in stored.advice
+        )
     ):
         return at(
             "advice",

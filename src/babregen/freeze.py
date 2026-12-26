@@ -163,8 +163,8 @@ def _protocol(plan: StudyPlan) -> str:
         (
             "Surviving mutants are rated by place and failed runs of the full bundle by kind "
             "of failure, one case for each. Failures under the contract bundle are counted "
-            "only. Before each question the model mistral-5-nano, or devstral-small-2-24b "
-            "on a machine with too little memory for it, gives one advice; a second answer "
+            "only. Before each question the model mistral-5-nano gives one advice; a "
+            "machine with too little memory for it asks without advice. A second answer "
             "comes only when the person asks for it. The study counts how often an answer "
             "was that of the first advice, which does not show that the advice was right. "
             "The time of the advice does not count against the machine hours."

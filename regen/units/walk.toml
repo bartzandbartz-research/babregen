@@ -99,7 +99,9 @@ scope = "walk"
 invariant = """
 After the results are committed and before the first question, the default model gives one
 advice for each open question, also when another model rebuilt, and the advice is written down
-and committed. A question that has an advice is not asked about again, so a stopped walk goes
+and committed. A machine that cannot hold the default model gives no advice: the walk asks
+nothing about a model for it, says so in one sentence, once, and offers no answer of the model.
+A question that has an advice is not asked about again, so a stopped walk goes
 on with the next one. A reply that cannot be used is asked once more with the next seed and
 then recorded without an answer. A server that does not answer stops the walk. A change that
 is asked singly shows the advice of its place and no advice of its own is computed."""
@@ -111,6 +113,7 @@ evaluations = [
     "test_a_stopped_walk_asks_for_no_advice_that_it_has",
     "test_an_unusable_reply_is_asked_once_more_and_then_recorded",
     "test_the_advice_comes_from_the_default_model_whatever_rebuilt",
+    "test_a_machine_without_the_default_model_asks_without_advice",
     "test_a_change_asked_singly_shows_the_advice_of_its_place",
 ]
 decisions = ["one-advice-counted"]

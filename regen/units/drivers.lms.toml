@@ -6,7 +6,7 @@ The model of a run: found in LM Studio, loaded, hashed and checked, and the thre
 cost the person something. All reading of what the command lms and /api/v0/models print is in
 this module."""
 pace = "slow"
-public = ["DEFAULT_MODEL", "KNOWN", "Known", "Loaded", "Question", "ready"]
+public = ["DEFAULT_MODEL", "KNOWN", "Known", "Loaded", "Question", "holds", "ready"]
 depends_on = [
     "babregen._tools",
     "babregen.drivers.chat",
@@ -101,3 +101,8 @@ kind = "code"
 [[consumers]]
 ref = "tests/studio.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
+kind = "test"
+note = "sets the memory of a small machine"

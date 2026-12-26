@@ -47,16 +47,17 @@ print(Position("setup", "There is no regen/architecture.toml.", Path(".")).place
 # state.position { #babregen.state.position }
 
 ```python
-state.position(root)
+state.position(root, *, advises=True)
 ```
 
 Where the study of the project at `root` stands.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                   | Description       | Default    |
-|--------|------------------------|-------------------|------------|
-| root   | [Path](`pathlib.Path`) | The project root. | _required_ |
+| Name    | Type                   | Description                                                                        | Default    |
+|---------|------------------------|------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`) | The project root.                                                                  | _required_ |
+| advises | [bool](`bool`)         | Whether a model can give an advice here; without one there is no place ``advice``. | `True`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

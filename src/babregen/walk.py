@@ -230,6 +230,13 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
     return said
 
 
+# What a person is told on a machine that cannot hold the model that advises.
+NO_ADVICE = (
+    f"{lms.DEFAULT_MODEL} needs {lms.KNOWN[lms.DEFAULT_MODEL].needs_gb} GB of memory, "
+    "more than this machine has, so I ask you my questions without advice."
+)
+
+
 class _Walk:
     """One call of `walk`: the loaded model, and a handler for each place."""
 
@@ -244,6 +251,7 @@ class _Walk:
         self.chosen: tuple[str, ...] = ()
         self.awake: subprocess.Popen[bytes] | None = None
         self.said: set[str] = set()
+        self.advises = lms.holds(lms.KNOWN[lms.DEFAULT_MODEL])
 
     # -- what is shown and asked -------------------------------------------------
 
@@ -340,7 +348,8 @@ class _Walk:
         return found
 
     def adviser(self) -> lms.Loaded | None:
-        """The model that advises: the default one, whatever model rebuilt."""
+        """The model that advises: the default one, whatever model rebuilt. It is made
+        ready only on a machine that holds it, see `advises`."""
         return self._ready(lms.KNOWN[lms.DEFAULT_MODEL])
 
     def give_advice(self, item: dict, loaded: lms.Loaded, n: int, seed: int) -> None:
@@ -448,9 +457,14 @@ class _Walk:
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             "Keep this machine on and this terminal open.\n"
             "Afterwards I ask you about changes of the code that the evaluations did "
-            "not notice, and about failed rebuilds, one case of each kind. Before I ask, the "
-            "model reads each case and gives its advice, which takes about 1 to 3 minutes "
-            "a case on top of the hours.\n"
+            "not notice, and about failed rebuilds, one case of each kind. "
+            + (
+                "Before I ask, the model reads each case and gives its advice, which "
+                "takes about 1 to 3 minutes a case on top of the hours."
+                if self.advises
+                else NO_ADVICE
+            )
+            + "\n"
             f"If you start, I write the plan and the protocol record {proposed.protocol}, "
             f"put your name ({name}) on it as the approver and commit both"
             + (
@@ -460,6 +474,8 @@ class _Walk:
             )
             + ". Nothing is pushed."
         )
+        if not self.advises:
+            self.said.add("no-advice")  # the plan says it
         answer = self.ask(
             _question(
                 "plan",
@@ -662,7 +678,7 @@ class _Walk:
             say=say,
         )
         minutes = (time.monotonic() - began) / 60
-        self.found = position(root)
+        self.found = position(root, advises=self.advises)
         if status == 2:
             reason = read_toml(out / "run.toml").get("abort_reason", "")
             self.loaded = None
@@ -745,6 +761,8 @@ class _Walk:
         assert ui is not None
         item: dict = self.found.items[0]  # type: ignore[assignment]
         study = self.root / ui.study_dir
+        if not self.advises:
+            self.once("no-advice", NO_ADVICE)
         stored = read_answers(study)
         done = sum(
             b.get("place") == item["place"] and b.get("answer") != ONE_BY_ONE
@@ -819,7 +837,7 @@ class _Walk:
         elif own and own.get("answer") and not again:
             label = "ask the model a second time"
         options = list(item["options"])
-        if label:
+        if label and self.advises:
             minutes = _minutes(stored)
             options.append(
                 {"key": "again", "label": f"{label} (about {minutes} min)"}
@@ -931,7 +949,7 @@ class _Walk:
         greeted = False
         while True:
             try:
-                self.found = position(self.root)
+                self.found = position(self.root, advises=self.advises)
                 spec, ui = self.found.spec, self.found.ui
                 if spec is not None and not greeted:
                     greeted = True

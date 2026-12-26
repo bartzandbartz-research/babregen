@@ -140,7 +140,24 @@ print([f"{n} {choice}" for n, choice in enumerate(asked.choices, 1)])
 
 | Name | Description |
 | --- | --- |
+| [holds](#babregen.drivers.lms.holds) | Whether this machine has the memory for `model`; nothing is started or asked. |
 | [ready](#babregen.drivers.lms.ready) | Find, load, hash and check the model. |
+
+### holds { #babregen.drivers.lms.holds }
+
+```python
+drivers.lms.holds(model)
+```
+
+Whether this machine has the memory for `model`; nothing is started or asked.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.lms import DEFAULT_MODEL, KNOWN, holds
+
+print(holds(KNOWN[DEFAULT_MODEL]))
+```
 
 ### ready { #babregen.drivers.lms.ready }
 

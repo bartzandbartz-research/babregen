@@ -39,7 +39,15 @@ from babregen._tools import (
 from babregen.drivers.chat import Session, SessionAborted, exchange
 from babregen.studyplan import Generator
 
-__all__ = ["DEFAULT_MODEL", "KNOWN", "Known", "Loaded", "Question", "ready"]
+__all__ = [
+    "DEFAULT_MODEL",
+    "KNOWN",
+    "Known",
+    "Loaded",
+    "Question",
+    "holds",
+    "ready",
+]
 
 _DOWNLOAD_PAGE = "https://lmstudio.ai/download"
 
@@ -355,6 +363,19 @@ def _check(model: Known, key: str, length: int, endpoint: str) -> float:
             "without it, it rebuilt 6 of 30 modules in place of 26 of 30."
         )
     return round(int(record["completion_tokens"]) / seconds, 1)  # type: ignore[call-overload]
+
+
+def holds(model: Known) -> bool:
+    """Whether this machine has the memory for `model`; nothing is started or asked.
+
+    Examples:
+        ```{python}
+        from babregen.drivers.lms import DEFAULT_MODEL, KNOWN, holds
+
+        print(holds(KNOWN[DEFAULT_MODEL]))
+        ```
+    """
+    return _memory_gb() >= model.needs_gb
 
 
 def ready(

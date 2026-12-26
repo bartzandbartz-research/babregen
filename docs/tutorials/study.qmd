@@ -216,9 +216,10 @@ advice is about one of them.
 At the end `babregen` says how often you followed the advice. The count says nothing about
 whether the advice was right.
 
-The advice comes from `mistral-5-nano`, also when another model rebuilt the units. On a
-machine with less than 96 GB of memory it comes from `devstral-small-2-24b`, if you agree
-to use it.
+The advice comes from `mistral-5-nano`, also when another model rebuilt the units. A machine
+with less than 96 GB of memory cannot hold it. There `babregen` says so once, asks the
+questions without advice and offers no second answer. No weaker model advises: measured on
+18 cases with known answers, `devstral-small-2-24b` gave the same answer in every case.
 
 ## Your answers
 
