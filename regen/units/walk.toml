@@ -7,12 +7,14 @@ needed, asks the questions through a view and keeps every result in the files of
 pace = "slow"
 public = [
     "SHOW_WHOLE",
+    "SQUARES_SAID",
     "Answer",
     "View",
     "advice_said",
     "busy",
     "check",
     "progress_said",
+    "runs_said",
     "second_said",
     "walk",
 ]
@@ -237,6 +239,20 @@ reason = """
 A person who does not know what an answer does, and whether it can be taken back, does not
 dare to give one."""
 evaluations = ["test_an_answer_says_what_it_is_for_and_how_to_change_it"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-13"
+scope = "walk, runs_said"
+invariant = """
+Where the runs are shown at the end of a study and on the panel, a sentence says what a run is
+and a last one what to do now: nothing while a unit is open, the questions after that, and the
+records and the tests once the study is complete. A unit that the time limit stopped brings the
+note that its rate is a description."""
+reason = """
+A walked study showed counts, a rate and a key, and the person did not know what to do with
+them."""
+evaluations = ["test_the_runs_say_what_they_are_and_what_to_do_next"]
 decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]

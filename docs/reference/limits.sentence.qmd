@@ -4,7 +4,7 @@
 limits.sentence(c)
 ```
 
-One sentence that says what the runs of an arm show.
+What the runs of an arm show, in words that need no other text.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

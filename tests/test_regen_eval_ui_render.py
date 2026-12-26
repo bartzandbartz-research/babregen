@@ -119,6 +119,8 @@ def test_the_chart_has_a_square_for_each_run_and_the_rate_of_a_stopped_arm():
         assert html.count(f'<rect class="{name}"') == number
     assert html.count('class="cross"') == 1
     assert "1 of 2 runs failed." in html and "<h3>update</h3>" in html
+    assert "Each square is one run." in html and "A run is one attempt" in html
+    assert "What to do now: nothing." in html
     # in a study of two models a row names its model, and only that model's run is running
     two = [units[1] | {"model": name} for name in ("one", "two")]
     state["results"] = {"units": two}

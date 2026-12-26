@@ -74,12 +74,14 @@ from babregen.studyplan import Control, StudyPlan, write_ui
 
 __all__ = [
     "SHOW_WHOLE",
+    "SQUARES_SAID",
     "Answer",
     "View",
     "advice_said",
     "busy",
     "check",
     "progress_said",
+    "runs_said",
     "second_said",
     "walk",
 ]
@@ -290,6 +292,48 @@ def progress_said(running: Mapping, now: float) -> str:
     )
 
 
+def runs_said(units: list[dict], place: str) -> list[str]:
+    """The sentences around the runs of a study: what a run is, and what to do next.
+
+    Args:
+        units: The entries ``units`` of the results of the state document.
+        place: The place of the walk.
+
+    Returns:
+        list[str]: What a run is first, what to do now last, and between them the note
+            on the time limit if it stopped a unit.
+
+    Examples:
+        ```{python}
+        from babregen.walk import runs_said
+
+        print(runs_said([{"stop": "open"}], "rebuilds")[-1])
+        ```
+    """
+    said = [
+        (
+            "A run is one attempt of the model to write a unit anew from its records "
+            "(a rebuild). It is accepted if the new module passes the tests."
+        )
+    ]
+    stops = {u["stop"] for u in units}
+    if "time" in stops:
+        said.append(TIME_NOTE)
+    if "open" in stops:
+        now = "nothing. The study goes on and asks you when it needs you."
+    elif place != "done":
+        now = (
+            "answer the questions when they come, about changes of the code that no "
+            "test noticed and about failed rebuilds."
+        )
+    else:
+        now = (
+            "where a rebuild failed or you said that a test is missing, improve the "
+            "records or the tests. A new study then shows whether fewer rebuilds fail."
+        )
+    return [*said, f"What to do now: {now}"]
+
+
 def _numbered(*labels: str) -> list[dict[str, str]]:
     return [{"key": str(n), "label": x, "hint": ""} for n, x in enumerate(labels, 1)]
 
@@ -410,6 +454,13 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
 
 
 SHOW_WHOLE = "Type w and press return to print the whole functions and records here."
+
+SQUARES_SAID = (
+    "Each square is one run. Filled: accepted. Crossed: failed. Dashed: running now. A "
+    "pale square: a seed that you left out. On the line beside them, 0 means that no "
+    "rebuild fails and 1 that all fail; the dot is the share that these runs give, the "
+    "thick part its range."
+)
 
 # What a person is told on a machine that cannot hold the model that advises.
 NO_ADVICE = (
@@ -1130,13 +1181,12 @@ class _Walk:
         self.commit_answers()
         made = document(self.found)
         units = made["results"]["units"]  # type: ignore[index]
-        lines = ["The study is complete."]
+        about, *after = runs_said(units, "done")
+        lines = ["The study is complete.", about]
         lines += [
             f"  {_short(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
             for u in units
         ]
-        if any(u["stop"] == "time" for u in units):
-            lines.append(TIME_NOTE)
         stored = read_answers(self.root / ui.study_dir)
         if counted := said_followed(count_followed(stored)):
             lines.append(counted)
@@ -1144,7 +1194,7 @@ class _Walk:
             f"The results are in {ui.study_dir}. The written account of a study comes "
             "in a later version of babregen."
         )
-        self.tell("\n".join(lines))
+        self.tell("\n".join([*lines, *after]))
         return False
 
     def fault(self) -> bool:

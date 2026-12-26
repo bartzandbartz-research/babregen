@@ -39,6 +39,7 @@ from babregen.walk import (
     advice_said,
     check,
     progress_said,
+    runs_said,
     second_said,
     walk,
 )
@@ -140,7 +141,7 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     assert git(root, "branch", "--show-current").strip() == "babregen/study"
     assert git(root, "tag").split() == ["babregen-study-protocol"]
     assert git(remote, "for-each-ref") == ""
-    assert "1 of 2 runs failed, stopped by the rule" in person.lines[-1]
+    assert "1 of 2 runs failed. It stopped because" in person.lines[-1]
     again = Person()
     assert walk(root, again) == "done" and not again.asked
 
@@ -628,3 +629,24 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     assert [q["id"] for q in questions(person)] == [coding["id"]]
     assert answers(root)["decision"][-1]["answer"] == "records"
     assert git(root, "status", "--porcelain") == ""
+
+
+def test_the_runs_say_what_they_are_and_what_to_do_next(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    closing = person.lines[-1].splitlines()
+    assert closing[1].startswith("A run is one attempt")
+    assert "It stopped because a unit stops at 1 failed run." in closing[2]
+    assert "the true share can lie anywhere between" in closing[2]
+    assert closing[-1].startswith("What to do now: where a rebuild failed")
+    for stop, place, start in (
+        ("open", "rebuilds", "nothing."),
+        ("runs", "gate", "answer the questions"),
+    ):
+        assert runs_said([{"stop": stop}], place)[-1].startswith(
+            f"What to do now: {start}"
+        )
+    assert "description" in runs_said([{"stop": "time"}], "done")[1]

@@ -1,0 +1,12 @@
+{
+  "hash": "1407c0afcdf873a348d92cdf36afc01e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.runs_said\n---\n\n\n\n```python\nwalk.runs_said(units, place)\n```\n\nThe sentences around the runs of a study: what a run is, and what to do next.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                             | Description                                                 | Default    |\n|--------|----------------------------------|-------------------------------------------------------------|------------|\n| units  | [list](`list`)\\[[dict](`dict`)\\] | The entries ``units`` of the results of the state document. | _required_ |\n| place  | [str](`str`)                     | The place of the walk.                                      | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                                                                                            |\n|--------|--------------------------------|------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: What a run is first, what to do now last, and between them the note on the time limit if it stopped a unit. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a5e50c43 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import runs_said\n\nprint(runs_said([{\"stop\": \"open\"}], \"rebuilds\")[-1])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nWhat to do now: nothing. The study goes on and asks you when it needs you.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.runs_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

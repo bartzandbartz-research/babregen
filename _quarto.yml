@@ -232,6 +232,8 @@ website:
                 file: docs/reference/walk.advice_said.qmd
               - text: "second_said"
                 file: docs/reference/walk.second_said.qmd
+              - text: "runs_said"
+                file: docs/reference/walk.runs_said.qmd
               - text: "progress_said"
                 file: docs/reference/walk.progress_said.qmd
               - text: "talk_html"
@@ -697,6 +699,7 @@ quartodoc:
         - desk.call_later
         - walk.advice_said
         - walk.second_said
+        - walk.runs_said
         - walk.progress_said
         - ui.render.talk_html
         - ui.render.panel_html

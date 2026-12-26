@@ -147,7 +147,7 @@ def test_the_estimate_has_no_bias_and_the_interval_covers_95_percent(failures):
 def test_an_arm_without_a_run_has_no_estimate():
     assert estimate(Course(0, 0, "open")) is None
     assert sentence(Course(0, 0, "time")) == (
-        "0 of 0 runs failed, stopped by the time limit."
+        "0 of 0 runs failed. It stopped because the time limit of the study is used up."
     )
 
 
@@ -157,23 +157,33 @@ def test_an_arm_without_a_run_has_no_estimate():
         (
             Course(7, 5, "failures"),
             (
-                "5 of 7 runs failed, stopped by the rule; failure rate about 0.67 "
-                "(0.29 to 0.96)."
+                "5 of 7 runs failed. It stopped because a unit stops at 5 failed runs. "
+                "About 67% of rebuilds would fail; with 7 runs, the true share can lie "
+                "anywhere between 29% and 96%."
             ),
         ),
         (
             Course(30, 2, "runs"),
-            "2 of 30 runs failed; failure rate about 0.07 (0.01 to 0.22).",
+            (
+                "2 of 30 runs failed. It stopped because all 30 runs of the study are "
+                "done. About 7% of rebuilds would fail; with 30 runs, the true share can "
+                "lie anywhere between 1% and 22%."
+            ),
         ),
         (
             Course(30, 0, "runs"),
-            "0 of 30 runs failed; failure rate about 0.00 (0.00 to 0.12).",
+            (
+                "0 of 30 runs failed. It stopped because all 30 runs of the study are "
+                "done. About 0% of rebuilds would fail; with 30 runs, the true share can "
+                "lie anywhere between 0% and 12%."
+            ),
         ),
         (
             Course(9, 1, "time"),
             (
-                "1 of 9 runs failed, stopped by the time limit; failure rate about 0.11 "
-                "(0.00 to 0.48)."
+                "1 of 9 runs failed. It stopped because the time limit of the study is "
+                "used up. About 11% of rebuilds would fail; with 9 runs, the true share "
+                "can lie anywhere between 0% and 48%."
             ),
         ),
         (Course(9, 3, "open"), "3 of 9 runs failed so far."),

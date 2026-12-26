@@ -1,0 +1,28 @@
+# walk.runs_said { #babregen.walk.runs_said }
+
+```python
+walk.runs_said(units, place)
+```
+
+The sentences around the runs of a study: what a run is, and what to do next.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                             | Description                                                 | Default    |
+|--------|----------------------------------|-------------------------------------------------------------|------------|
+| units  | [list](`list`)\[[dict](`dict`)\] | The entries ``units`` of the results of the state document. | _required_ |
+| place  | [str](`str`)                     | The place of the walk.                                      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                                                                            |
+|--------|--------------------------------|------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: What a run is first, what to do now last, and between them the note on the time limit if it stopped a unit. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import runs_said
+
+print(runs_said([{"stop": "open"}], "rebuilds")[-1])
+```

@@ -27,7 +27,8 @@ invariant = """
 Marked lines of code, removed and added lines of a difference and the runs of the chart carry
 their own classes. A removed line keeps its minus sign and an added line its plus sign. The chart
 has one square for each run in the order of the seeds, and the failure rate with its interval for
-an arm that has stopped. In a study of two or more models each row names its model."""
+an arm that has stopped. Sentences say what a run, a square and the line mean, and a last one
+what to do now. In a study of two or more models each row names its model."""
 reason = """
 A person must find the changed line at once, also one who cannot tell two colours apart."""
 evaluations = [

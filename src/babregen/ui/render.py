@@ -12,7 +12,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from html import escape
 
-from babregen.walk import advice_said, progress_said, second_said
+from babregen.walk import (
+    SQUARES_SAID,
+    advice_said,
+    progress_said,
+    runs_said,
+    second_said,
+)
 
 __all__ = ["ask_html", "panel_html", "talk_html"]
 
@@ -153,8 +159,11 @@ def _chart(state: Mapping) -> str:
         )
     if not rows:
         return ""
-    key = "Filled: accepted. Crossed: failed. Dashed: running now."
-    return f"<h2>The runs</h2>{''.join(rows)}{_p(key, 'key')}"
+    about, *after = runs_said(units, state.get("place", ""))
+    return (
+        f"<h2>The runs</h2>{_p(about)}{_p(SQUARES_SAID, 'key')}{''.join(rows)}"
+        f"{''.join(_p(said) for said in after)}"
+    )
 
 
 def panel_html(state: Mapping, now: float) -> str:

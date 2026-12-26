@@ -39,7 +39,6 @@ TIME_NOTE = (
 )
 """The note below a table that has a row which the time limit stopped."""
 
-_STOPPED = {"failures": ", stopped by the rule", "time": ", stopped by the time limit"}
 _TAIL = 0.025  # each side of the 95 % interval
 
 
@@ -316,7 +315,7 @@ def paired[K: Hashable](
 
 
 def sentence(c: Course) -> str:
-    """One sentence that says what the runs of an arm show.
+    """What the runs of an arm show, in words that need no other text.
 
     Args:
         c: The course of the arm.
@@ -336,11 +335,17 @@ def sentence(c: Course) -> str:
     counts = f"{c.failed} of {c.runs} runs failed"
     if c.stop == "open":
         return f"{counts} so far."
-    stopped = counts + _STOPPED.get(c.stop, "")
+    why = {
+        "failures": f"a unit stops at {c.failed} failed run{'s' if c.failed != 1 else ''}",
+        "runs": f"all {c.runs} runs of the study are done",
+        "time": "the time limit of the study is used up",
+    }[c.stop]
+    stopped = f"{counts}. It stopped because {why}."
     found = estimate(c)
     if found is None:
-        return f"{stopped}."
+        return stopped
     return (
-        f"{stopped}; failure rate about {found.rate:.2f} "
-        f"({found.low:.2f} to {found.high:.2f})."
+        f"{stopped} About {found.rate:.0%} of rebuilds would fail; with {c.runs} "
+        f"run{'s' if c.runs != 1 else ''}, the true share can lie anywhere between "
+        f"{found.low:.0%} and {found.high:.0%}."
     )

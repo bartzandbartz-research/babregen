@@ -48,7 +48,7 @@ arms compare.
 | [limits.Estimate, limits.estimate](limits.rate.qmd) | The failure rate of an arm with its interval. |
 | [limits.next_run](limits.next_run.qmd#babregen.limits.next_run) | The run that comes next in a study. |
 | [limits.Paired, limits.paired](limits.comparison.qmd) | Two arms compared seed by seed. |
-| [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | One sentence that says what the runs of an arm show. |
+| [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | What the runs of an arm show, in words that need no other text. |
 | [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
 
 ## Walk
@@ -80,6 +80,7 @@ Where a study stands and what comes next.
 | [desk.call_later](desk.call_later.qmd#babregen.desk.call_later) | Call the person if a question waits for 60 seconds. |
 | [walk.advice_said](walk.advice_said.qmd#babregen.walk.advice_said) | The advice of the model as a person reads it, with the number of its choice. |
 | [walk.second_said](walk.second_said.qmd#babregen.walk.second_said) | What the second answer of the model says beside its first. |
+| [walk.runs_said](walk.runs_said.qmd#babregen.walk.runs_said) | The sentences around the runs of a study: what a run is, and what to do next. |
 | [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
 | [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one paragraph for each thing that was said. |
 | [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, or what runs and the runs. |

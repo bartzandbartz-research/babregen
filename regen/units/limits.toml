@@ -104,10 +104,11 @@ evaluations = ["test_paired_counts_and_p_are_exact"]
 id = "LIM-4"
 scope = "sentence, TIME_NOTE"
 invariant = """
-The sentence of an arm names the failed runs and the runs. An arm that the number of failures
-stopped says "stopped by the rule", one that the time limit stopped says "stopped by the time
-limit", and both say the failure rate with its interval to two places, as an arm with all its
-runs does. An open arm says "so far" and no rate. TIME_NOTE says that the time limit is not
+The sentence of an arm names the failed runs and the runs. A stopped arm says why it stopped:
+the number of failed runs at which a unit stops, all runs done or the time limit used up. It
+says the failure rate as the share of rebuilds that would fail and the interval as the range
+in which the true share can lie with that many runs, both in percent. An open arm says "so far"
+and no rate. TIME_NOTE says that the time limit is not
 part of the exact calculation."""
 reason = """
 A count without why it ended is read as a finished number, and a rate without its interval as
