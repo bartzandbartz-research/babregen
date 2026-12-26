@@ -309,10 +309,27 @@ def _question(
     }
 
 
-def _short(unit: str, bundle: str = "full") -> str:
-    """The unit without the package, with the bundle if it is not the full one."""
+def _short(unit: str, bundle: str = "full", model: str = "") -> str:
+    """The unit without the package, with the bundle if it is not the full one and the
+    model if the study has several (`StudyPlan.label`)."""
     name = unit.split(".", 1)[-1]
-    return name if bundle == "full" else f"{name} ({bundle} bundle)"
+    told = [] if bundle == "full" else [f"{bundle} bundle"]
+    told += [model] if model else []
+    return f"{name} ({', '.join(told)})" if told else name
+
+
+def _known(named: str) -> lms.Known:
+    """The model of the tool that `named` means: its name, or the identifier that the
+    server gives it. The default model if the plan names none."""
+    if not named:
+        return lms.KNOWN[lms.DEFAULT_MODEL]
+    for known in lms.KNOWN.values():
+        if named == known.name or named.startswith(known.prefix):
+            return known
+    raise ConfigurationError(
+        f"the plan names the model {named}, which babregen does not know; it knows "
+        f"{', '.join(lms.KNOWN)}"
+    )
 
 
 def _candidate(root: Path, spec: RegenSpec, study: str, control: Control) -> Path:
@@ -354,16 +371,14 @@ def _minutes(stored: Answers) -> int:
 
 def _time_hint(root: Path, plan: StudyPlan) -> str:
     """How many seeds the time limit allows, at the minutes that a rebuild took here."""
-    assert plan.generator is not None
-    seconds: dict[str, list[float]] = {}
+    models = {m.model for m in plan.models}
+    seconds: dict[tuple[str, str], list[float]] = {}
     for _, run in find_results(root).runs:
-        generator = run.get("generator", {})
-        if run.get("status") == "completed" and generator.get("model") == (
-            plan.generator.model
-        ):
+        model = str(run.get("generator", {}).get("model", ""))
+        if run.get("status") == "completed" and model in models:
             took = hours_used([run]) * 3600
             if took:
-                seconds.setdefault(str(run.get("unit")), []).append(took)
+                seconds.setdefault((str(run.get("unit")), model), []).append(took)
     hours, arms = plan.limits.hours, len(plan.arms)
     if not seconds:
         most = min(int(hours * 60 / (3 * arms)), plan.limits.runs)
@@ -376,8 +391,8 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
     every = [s for listed in seconds.values() for s in listed]
     mean = sum(every) / len(every)
     minutes = 0.0
-    for unit, _ in plan.arms:
-        mine = seconds.get(unit.split(".", 1)[-1])
+    for arm in plan.arms:
+        mine = seconds.get((arm.unit.split(".", 1)[-1], arm.model))
         minutes += (sum(mine) / len(mine) if mine else mean) / 60
     seeds = int(hours * 60 / minutes)
     said = (
@@ -488,19 +503,18 @@ class _Walk:
                 self.stopped = "model"
                 return None
             self.agreed.add(found.key)
+        if "unload" in self.agreed:  # an earlier model may be gone now
+            self.models.clear()
         self.loaded = self.models[known.name] = found
         self.tell(f"Model loaded: {found.model.name}.", place="model")
         return found
 
-    def model(self, plan: StudyPlan | None) -> lms.Loaded | None:
-        """The model that rebuilds, as the plan names it, or None if a question is open."""
-        named = plan.generator.model if plan and plan.generator else ""
-        known = next(
-            (m for m in lms.KNOWN.values() if named.startswith(m.prefix)),
-            lms.KNOWN[lms.DEFAULT_MODEL],
-        )
-        found = self._ready(known)
-        made = plan.generator if plan else None
+    def model(self, plan: StudyPlan | None, named: str = "") -> lms.Loaded | None:
+        """The model `named` of the plan that rebuilds, the default one if the plan
+        names none, or None if a question is open."""
+        found = self._ready(_known(named))
+        models = plan.models if plan else ()
+        made = next((m for m in models if m.model == named), None)
         if found and made and made.model_sha256 and made.model_sha256 != found.sha256:
             raise ConfigurationError(
                 f"the study was frozen with the model file {made.model_sha256[:12]}..., "
@@ -591,10 +605,17 @@ class _Walk:
             )
             self.stopped = "fault"
             return False
-        loaded = self.model(ui.plan)
-        if loaded is None:
-            return False
-        proposed = propose(spec, loaded.generator(), units=self.chosen)
+        loaded = []
+        for named in [m.model for m in ui.plan.models] if ui.plan else []:
+            loaded.append(self.model(ui.plan, named))
+            if loaded[-1] is None:
+                return False
+        if not loaded:
+            loaded = [self.model(ui.plan)]
+            if loaded[0] is None:
+                return False
+        generators = [one.generator() for one in loaded if one]
+        proposed = propose(spec, generators, units=self.chosen)
         plan = proposed.plan
         assert plan is not None
         limits = plan.limits
@@ -605,10 +626,18 @@ class _Walk:
                 'approved it: git config user.name "Your Name"'
             )
         units = ", ".join(_short(u) for u in plan.units)
+        models = [name for m in plan.models if (name := plan.label(m.model))]
+        by = (
+            f"Each unit is rebuilt by each of {len(models)} models: "
+            f"{', '.join(models)}.\n"
+            if models
+            else ""
+        )
         text = (
             f"I propose a study of {len(plan.units)} "
             f"unit{'s' if len(plan.units) > 1 else ''}: {units}.\n"
-            "A rebuild writes a unit anew from its records alone. Each unit is "
+            "A rebuild writes a unit anew from its records alone. "
+            f"{by}Each unit is "
             f"rebuilt with seeds {limits.first_seed}, {limits.first_seed + 1}, "
             f"{limits.first_seed + 2}, ... until {_count(limits.failures, 'run')} failed or "
             f"{_count(limits.runs, 'run')} {'is' if limits.runs == 1 else 'are'} done. A seed is the number that fixes the random "
@@ -650,6 +679,8 @@ class _Walk:
             ["Stopping rule", rule],
             ["Time limit", _count(limits.hours, "hour")],
         ]
+        if models:
+            table.insert(1, ["Models", ", ".join(models)])
         asked = _question(
             "plan",
             "plan",
@@ -765,7 +796,8 @@ class _Walk:
         assert ui is not None and ui.plan is not None and spec is not None
         assert facts is not None and self.found.run is not None
         root, plan = self.root, ui.plan
-        unit, bundle, seed = self.found.run
+        arm, seed = self.found.run
+        unit, bundle, label = arm.unit, arm.bundle, plan.label(arm.model)
         # Before the model is loaded: what would refuse the run.
         base_commit(root)
         decision = spec.decisions.get(ui.protocol)
@@ -773,9 +805,14 @@ class _Walk:
             raise ConfigurationError(
                 f"the protocol record {ui.protocol} is not an active decision"
             )
-        loaded = self.model(plan)
+        loaded = self.model(plan, arm.model)
         if loaded is None:
             return False
+        if arm.model and loaded.key != arm.model:
+            raise ConfigurationError(
+                f"the plan names the model {arm.model}, and LM Studio serves it as "
+                f"{loaded.key}; a frozen plan names it so"
+            )
         self.keep_awake()
         generator = loaded.generator()
         if plan.generator:
@@ -787,13 +824,14 @@ class _Walk:
             generator = replace(generator, **given)
         stem = spec.units[unit].source.stem
         k = 1
+        which = f"-{label}" if label else ""
         while (
-            out := root / ui.study_dir / f"{stem}-{bundle}-seed{seed}-try{k}"
+            out := root / ui.study_dir / f"{stem}-{bundle}{which}-seed{seed}-try{k}"
         ).exists():
             k += 1
         blocks = read_deviations(root / ui.study_dir / "deviations.toml")
-        arm = facts.arms.get((unit, bundle), {})
-        reached = course(outcomes(arm, blocks, unit, bundle), plan.limits)
+        seeds_of = facts.arms.get(arm, {})
+        reached = course(outcomes(seeds_of, blocks, unit, bundle, label), plan.limits)
         took = [
             hours_used([record]) * 3600
             for seeds in facts.arms.values()
@@ -805,12 +843,20 @@ class _Walk:
         left = max(plan.limits.hours - facts.hours, 0) * 3600
         runs_left = 0
         for one in plan.arms:
-            done = course(outcomes(facts.arms.get(one, {}), blocks, *one), plan.limits)
+            results = outcomes(
+                facts.arms.get(one, {}),
+                blocks,
+                one.unit,
+                one.bundle,
+                plan.label(one.model),
+            )
+            done = course(results, plan.limits)
             runs_left += plan.limits.runs - done.runs if done.stop == "open" else 0
         running = {
             "what": "rebuild",
             "unit": unit,
             "bundle": bundle,
+            "model": label,
             "seed": seed,
             "attempt": k,
             "started": utc_now(),
@@ -821,9 +867,9 @@ class _Walk:
             "hours_limit": plan.limits.hours,
             "left_seconds": min(left, runs_left * mean) if mean else left,
         }
-        label = f"{_short(unit, bundle)}, seed {seed}"
+        case = f"{_short(unit, bundle, label)}, seed {seed}"
         self.tell(
-            f"{label}: rebuilding. So far {reached.runs} "
+            f"{case}: rebuilding. So far {reached.runs} "
             f"run{'' if reached.runs == 1 else 's'}, {reached.failed} failed.",
             running=running,
         )
@@ -851,13 +897,13 @@ class _Walk:
             reason = read_toml(out / "run.toml").get("abort_reason", "")
             self.loaded = None
             self.models.clear()  # the model is checked again before the next try
-            self.tell(f"{label}: the run was aborted and is not counted. {reason}")
+            self.tell(f"{case}: the run was aborted and is not counted. {reason}")
             return True
         assert self.found.facts is not None
-        arm = self.found.facts.arms.get((unit, bundle), {})
-        reached = course(outcomes(arm, blocks, unit, bundle), plan.limits)
+        seeds_of = self.found.facts.arms.get(arm, {})
+        reached = course(outcomes(seeds_of, blocks, unit, bundle, label), plan.limits)
         self.tell(
-            f"{label}: {'accepted' if status == 0 else 'failed'} after "
+            f"{case}: {'accepted' if status == 0 else 'failed'} after "
             f"{f'{minutes:.0f} min' if minutes >= 1 else 'less than a minute'}. "
             f"{sentence(reached)}"
         )
@@ -904,7 +950,8 @@ class _Walk:
             more = " and more" if len(names) > 2 else ""
             case = f"the changes of {unit} ({', '.join(names[:2])}{more})"
         else:
-            case = f"the failed rebuild of {unit}, seed {item['seed']}"
+            which = item["model"] and f" of {item['model']}"
+            case = f"the failed rebuild of {unit}, seed {item['seed']}{which}"
         asking = {"what": "advice", "started": utc_now()}
         self.tell(f"Advice {done + 1} of {total}: {case}.", running=asking)
         self.give_advice(item, loaded, n=1, seed=1)
@@ -985,7 +1032,8 @@ class _Walk:
         if usable and item["place"] == "coding" and len(item["members"]) > 1:
             others = len(item["members"]) - 1
             question += (
-                f"\nThe advice is about seed {item['seed']}. The other "
+                f"\nThe advice is about seed {item['seed']}"
+                f"{item['model'] and ' of ' + item['model']}. The other "
                 + (f"{others} runs fail" if others > 1 else "run fails")
                 + " the same tests, perhaps for another reason."
             )
@@ -1072,7 +1120,10 @@ class _Walk:
         made = document(self.found)
         units = made["results"]["units"]  # type: ignore[index]
         lines = ["The study is complete."]
-        lines += [f"  {_short(u['unit'], u['bundle'])}: {u['sentence']}" for u in units]
+        lines += [
+            f"  {_short(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
+            for u in units
+        ]
         if any(u["stop"] == "time" for u in units):
             lines.append(TIME_NOTE)
         stored = read_answers(self.root / ui.study_dir)
@@ -1090,8 +1141,10 @@ class _Walk:
         if found.run is None:
             self.tell(f"{found.headline}\nThen {self.view.go_on}.")
             return False
-        assert found.ui is not None
-        unit, bundle, seed = found.run
+        assert found.ui is not None and found.ui.plan is not None
+        arm, seed = found.run
+        unit, bundle = arm.unit, arm.bundle
+        label = found.ui.plan.label(arm.model)
         answer = self.ask(
             _question(
                 "fault",
@@ -1109,9 +1162,10 @@ class _Walk:
         append(
             self.root / found.ui.study_dir,
             6,
-            f"Seed {seed} of {unit} with the {bundle} bundle was aborted at every try "
-            "and is left out.",
-            left_out_id(unit, bundle, seed),
+            f"Seed {seed} of {unit} with the {bundle} bundle"
+            f"{label and f' and the model {label}'} was aborted at every try and is "
+            "left out.",
+            left_out_id(unit, bundle, seed, label),
         )
         return True
 

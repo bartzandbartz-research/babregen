@@ -243,7 +243,8 @@ requests to the model and its replies in `advice.jsonl`. Both are committed with
 ## What you find afterwards
 
 The study directory `regen/runs/<study>/` holds one directory for each run
-(`<unit>-<bundle>-seed<n>-try<k>/`), the controls, the mutation reports, the advice and
+(`<unit>-<bundle>-seed<n>-try<k>/`, with the model before the seed in a study of two or
+more models), the controls, the mutation reports, the advice and
 your answers.
 The file `regen/runs/state.json` says where the study stands, for a program that watches
 it; `babregen` writes it and never reads it to decide anything.

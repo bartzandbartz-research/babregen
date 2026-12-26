@@ -41,7 +41,7 @@ from babregen.studyfacts import (
     study_changes,
     study_facts,
 )
-from babregen.studyplan import StudyPlan, UiConfig, load_ui
+from babregen.studyplan import Arm, StudyPlan, UiConfig, load_ui
 
 __all__ = [
     "PLACES",
@@ -84,7 +84,7 @@ class Position:
         ui (UiConfig | None): ``regen/ui.toml``, if it loads.
         facts (StudyFacts | None): What the study directory holds, once it is frozen.
         names (tuple[str, ...]): The controls, units or files that wait at this place.
-        run (tuple[str, str, int] | None): Unit, bundle and seed of the next rebuild.
+        run (tuple[Arm, int] | None): The arm and the seed of the next rebuild.
         items (tuple[dict[str, object], ...]): The open questions of a stop.
 
     Examples:
@@ -104,7 +104,7 @@ class Position:
     ui: UiConfig | None = None
     facts: StudyFacts | None = None
     names: tuple[str, ...] = ()
-    run: tuple[str, str, int] | None = None
+    run: tuple[Arm, int] | None = None
     items: tuple[dict[str, object], ...] = ()
 
 
@@ -114,20 +114,24 @@ def _items(
     """The questions of the gate and of the coding, answered or not."""
     blocks = read_deviations(study / DEVIATIONS)
     reports = {u: read_toml(spec.root / facts.reports[u]) for u in plan.units}
-    failed: dict[str, list[tuple[int, Path]]] = {}
-    for unit, bundle in plan.arms:
-        if bundle != "full":  # the records that the model never saw cannot be blamed
+    failed: dict[str, list[tuple[int, Path, str]]] = {}
+    for arm in plan.arms:
+        # the records that the model never saw cannot be blamed
+        if arm.bundle != "full":
             continue
-        seeds = facts.arms.get((unit, bundle), {})
-        results = outcomes(seeds, blocks, unit, bundle)
+        seeds = facts.arms.get(arm, {})
+        label = plan.label(arm.model)
+        results = outcomes(seeds, blocks, arm.unit, arm.bundle, label)
         past = past_stop(results, plan.limits)
-        failed[unit] = [
-            (seed, study / name)
+        failed.setdefault(arm.unit, []).extend(
+            (seed, study / name, label)
             for seed, tries in sorted(seeds.items())
             if seed not in past and results.get(seed) is False
             for name, record in tries
             if record.get("accepted") is False
-        ]
+        )
+    for mine in failed.values():
+        mine.sort(key=lambda run: run[0])
     return (
         ("gate", gate_items(spec, reports, answers)),
         ("coding", coding_items(spec, failed)),
@@ -141,16 +145,15 @@ def _rebuild(
     plan = ui.plan
     assert plan is not None
     blocks = read_deviations(root / ui.study_dir / DEVIATIONS)
-    results = {
-        arm: outcomes(facts.arms.get(arm, {}), blocks, *arm) for arm in plan.arms
-    }
+    results = {arm: _outcomes(facts, blocks, plan, arm) for arm in plan.arms}
     found = next_run(plan.arms, results, plan.limits, facts.hours)
     if found is None:
         return None
-    (unit, bundle), seed = found
+    arm, seed = found
+    label = plan.label(arm.model)
     aborted = [
         record
-        for _, record in facts.arms.get((unit, bundle), {}).get(seed, [])
+        for _, record in facts.arms.get(arm, {}).get(seed, [])
         if record.get("status") == "aborted"
         and record.get("abort_class") != "interrupted"
     ]
@@ -158,23 +161,32 @@ def _rebuild(
         said = str(aborted[-1].get("abort_reason", "no reason is recorded"))
         return Position(
             "fault",
-            f"Seed {seed} of {unit} ({bundle}) was aborted {len(aborted)} times. "
+            f"Seed {seed} of {arm.unit} ({arm.bundle}{label and f', {label}'}) was "
+            f"aborted {len(aborted)} times. "
             f"The last reason: {said}",
             root,
             spec,
             ui,
             facts,
-            run=(unit, bundle, seed),
+            run=(arm, seed),
         )
     return Position(
         "rebuilds",
-        f"Next: rebuild {unit} with seed {seed}.",
+        f"Next: rebuild {arm.unit} with seed {seed}{label and f' by {label}'}.",
         root,
         spec,
         ui,
         facts,
-        run=(unit, bundle, seed),
+        run=(arm, seed),
     )
+
+
+def _outcomes(
+    facts: StudyFacts, blocks: list[dict], plan: StudyPlan, arm: Arm
+) -> dict[int, bool | None]:
+    """`babregen.studyfacts.outcomes` of one arm of the plan."""
+    seeds = facts.arms.get(arm, {})
+    return outcomes(seeds, blocks, arm.unit, arm.bundle, plan.label(arm.model))
 
 
 def position(root: Path, *, advises: bool = True) -> Position:
@@ -301,14 +313,15 @@ def _results(found: Position) -> dict[str, object]:
             }
         )
     units = []
-    for unit, bundle in plan.arms:
-        results = outcomes(facts.arms.get((unit, bundle), {}), blocks, unit, bundle)
+    for arm in plan.arms:
+        results = _outcomes(facts, blocks, plan, arm)
         reached: Course = course(results, plan.limits, facts.hours >= plan.limits.hours)
         rate = estimate(reached) if reached.stop != "open" else None
         units.append(
             {
-                "unit": unit,
-                "bundle": bundle,
+                "unit": arm.unit,
+                "bundle": arm.bundle,
+                "model": plan.label(arm.model),
                 "outcomes": [results[seed] for seed in sorted(results)],
                 "runs": reached.runs,
                 "failed": reached.failed,

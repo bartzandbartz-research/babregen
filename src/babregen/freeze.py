@@ -23,6 +23,7 @@ from babregen.spec import RegenSpec, load_spec
 from babregen.studyplan import (
     Control,
     Generator,
+    Model,
     StudyPlan,
     UiConfig,
     load_ui,
@@ -51,7 +52,7 @@ def _free_name(spec: RegenSpec) -> str:
 
 
 def propose(
-    spec: RegenSpec, generator: Generator, *, units: Sequence[str] = ()
+    spec: RegenSpec, generators: Sequence[Generator], *, units: Sequence[str] = ()
 ) -> UiConfig:
     """The study that the tool proposes, as the content of ``regen/ui.toml``.
 
@@ -62,7 +63,8 @@ def propose(
 
     Args:
         spec: The loaded spec.
-        generator: The model and its settings.
+        generators: One generator for each model that rebuilds: the model and its
+            settings. The settings of the first are those of the study.
         units: The units that the person chose; those of the plan or all if empty.
 
     Returns:
@@ -82,7 +84,7 @@ def propose(
 
         with TemporaryDirectory() as tmp:
             spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
-            ui = propose(spec, Generator(model="m"))
+            ui = propose(spec, [Generator(model="m")])
             print(ui.study, ui.protocol, ui.plan.units)
             print([c.name for c in ui.plan.controls])
         ```
@@ -115,7 +117,12 @@ def propose(
             units=chosen,
             controls=tuple(controls),
             changes=tuple(c for c in plan.changes if set(c.stale) <= set(chosen)),
-            generator=generator.filled(),
+            models=tuple(
+                Model(g.model, g.model_variant, g.model_sha256) for g in generators
+            ),
+            generator=replace(
+                generators[0].filled(), model="", model_variant="", model_sha256=""
+            ),
             attempts=plan.attempts or _ATTEMPTS,
             tries=plan.tries or _ATTEMPTS,
             mutate_timeout=plan.mutate_timeout or _MUTATE_TIMEOUT,
@@ -126,6 +133,12 @@ def propose(
 def _protocol(plan: StudyPlan) -> str:
     """Ten numbered clauses in one paragraph, from the plan; a deviation names one."""
     made, limits = plan.generator or Generator().filled(), plan.limits
+    models = [
+        f"{m.model} (build {m.model_variant or 'none'}, "
+        f"SHA-256 {m.model_sha256 or 'not recorded'})"
+        for m in plan.models
+    ]
+    several = len(models) > 1
     clauses = [
         (
             f"The units {', '.join(plan.units)} are rebuilt from the "
@@ -141,15 +154,21 @@ def _protocol(plan: StudyPlan) -> str:
             f"{plan.mutate_timeout} seconds for one evaluation run."
         ),
         (
-            f"The generator is the model {made.model} (build {made.model_variant or 'none'}, "
-            f"SHA-256 {made.model_sha256 or 'not recorded'}), loaded with a context of "
+            (
+                "The generators are the models "
+                if several
+                else "The generator is the model "
+            )
+            + " and ".join(models)
+            + f", {'each ' if several else ''}loaded with a context of "
             f"{made.context_length} tokens, with at most {made.max_tokens} tokens and "
             f"{made.session_timeout:g} seconds for a session, temperature {made.temperature}, "
             f"top-p {made.top_p}, top-k {made.top_k}. A run has at most {plan.attempts} "
             "attempts."
         ),
         (
-            f"Each unit with each bundle runs seed after seed from seed {limits.first_seed} "
+            f"Each unit with each bundle{' and each model' if several else ''} runs seed "
+            f"after seed from seed {limits.first_seed} "
             f"and stops at the first of: {limits.failures} failed runs, {limits.runs} runs, "
             f"or {limits.hours:g} machine hours of the whole study. All arms advance "
             "together, and a run past the stop is not counted."
@@ -218,7 +237,7 @@ def freeze(root: Path, ui: UiConfig, approved_by: str) -> str:
                          ["config", "user.email", "t@example.org"], ["add", "."],
                          ["commit", "-qm", "i"]):
                 subprocess.run([*git, *args], cwd=root, check=True)
-            ui = propose(load_spec(root), Generator(model="m"))
+            ui = propose(load_spec(root), [Generator(model="m")])
             print(freeze(root, ui, "t"))
         ```
     """

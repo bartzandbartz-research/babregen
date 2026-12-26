@@ -26,7 +26,14 @@ from babregen.desk import stop_like_ctrl_c
 from babregen.drivers import lms
 from babregen.limits import Limits
 from babregen.studyfacts import study_changes
-from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
+from babregen.studyplan import (
+    Control,
+    Model,
+    StudyPlan,
+    UiConfig,
+    model_tag,
+    write_ui,
+)
 from babregen.walk import (
     Answer,
     advice_said,
@@ -297,7 +304,7 @@ def test_the_advice_comes_from_the_default_model_whatever_rebuilt(tmp_path, mode
             plan=StudyPlan(
                 units=(UNIT,),
                 limits=Limits(failures=1, runs=1),
-                generator=Generator(model=SMALL),
+                models=(Model(SMALL),),
             ),
         ),
     )
@@ -307,6 +314,57 @@ def test_the_advice_comes_from_the_default_model_whatever_rebuilt(tmp_path, mode
     assert set(model.built) == {SMALL}
     assert {body["model"] for body in model.advised} == {KEY}
     assert answers(root)["advice"][0]["model"] == KEY + "@bf16"
+
+
+def test_a_study_of_two_models_rebuilds_each_and_names_them(tmp_path, model):
+    """Each unit is rebuilt by both models with the same seeds, the default one advises,
+    and every text that shows an arm names its model."""
+    root = project(tmp_path / "demo")
+    write_ui(
+        root,
+        UiConfig(
+            protocol="study-protocol",
+            study="study",
+            plan=StudyPlan(
+                units=(UNIT,),
+                limits=Limits(failures=1, runs=1),
+                models=(Model(KEY), Model(SMALL)),
+            ),
+        ),
+    )
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done", person.lines[-3:]
+    first, second = model_tag(KEY), model_tag(SMALL)
+    assert list(dict.fromkeys(model.built)) == [KEY, SMALL]
+    assert sorted(places(root)) == sorted(
+        f"core.calc-full-{name}-seed1-try1" for name in (first, second)
+    )
+    assert {body["model"] for body in model.advised} == {KEY}
+    plan = next(q["question"] for q in person.asked if q["id"] == "plan")
+    assert f"by each of 2 models: {first}, {second}." in plan
+    coding = next(q for q in person.asked if q["id"].startswith("coding"))
+    assert coding["id"] == f"coding-{UNIT}-1-{second}"
+    assert f"seed 1 of {second}" in coding["question"]
+    assert f"calc ({second}): 1 of 1 runs failed" in person.lines[-1]
+    units = state.document(state.position(root))["results"]["units"]
+    assert [u["model"] for u in units] == [first, second]
+    assert git(root, "status", "--porcelain") == ""
+    assert run_checks(load_spec(root)) == []
+
+
+def test_a_study_of_one_model_does_not_name_it_in_its_runs(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=1)
+    model.modules = [BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done", person.lines[-3:]
+    assert places(root) == ["core.calc-full-seed1-try1"]
+    tag = model_tag(KEY)
+    arms = [q["question"] for q in person.asked if q["id"] != "plan"]
+    ran = [line for line in person.lines if "calc" in line]
+    assert arms and ran and not [text for text in arms + ran if tag in text]
+    assert state.document(state.position(root))["results"]["units"][0]["model"] == ""
 
 
 def test_a_machine_without_the_default_model_asks_without_advice(

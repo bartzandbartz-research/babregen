@@ -12,18 +12,18 @@ same seeds, and the time limit cuts all of them at about the same seed.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name       | Type                                                                                                                                                                 | Description                                                                             | Default    |
-|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|------------|
-| arms       | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\]                                                                             | The pairs of unit and bundle, in the order of the plan.                                 | _required_ |
-| outcomes   | [Mapping](`collections.abc.Mapping`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\]\] | The outcomes of each arm, as `course` reads them; an arm without a run may be left out. | _required_ |
-| limits     | [Limits](`babregen.limits.Limits`)                                                                                                                                   | The limits of the rule.                                                                 | _required_ |
-| hours_used | [float](`float`)                                                                                                                                                     | The machine hours of all runs of the study so far.                                      | _required_ |
+| Name       | Type                                                                                                                                                     | Description                                                                             | Default    |
+|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|------------|
+| arms       | [Sequence](`collections.abc.Sequence`)\[[A](`babregen.limits.next_run[A]`)\]                                                                             | The arms, in the order of the plan (`babregen.studyplan.StudyPlan.arms`).               | _required_ |
+| outcomes   | [Mapping](`collections.abc.Mapping`)\[[A](`babregen.limits.next_run[A]`), [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\]\] | The outcomes of each arm, as `course` reads them; an arm without a run may be left out. | _required_ |
+| limits     | [Limits](`babregen.limits.Limits`)                                                                                                                       | The limits of the rule.                                                                 | _required_ |
+| hours_used | [float](`float`)                                                                                                                                         | The machine hours of all runs of the study so far.                                      | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                                     | Description                                                                                                               |
-|--------|------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-|        | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], [int](`int`)\] \| None | tuple[tuple[str, str], int] \| None: The arm and the seed, or None if every arm has stopped or the time limit is used up. |
+| Name   | Type                                                                         | Description                                                                                                 |
+|--------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[A](`babregen.limits.next_run[A]`), [int](`int`)\] \| None | tuple[A, int] \| None: The arm and the seed, or None if every arm has stopped or the time limit is used up. |
 
 ## Examples {.doc-section .doc-section-examples}
 

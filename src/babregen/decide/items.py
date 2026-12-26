@@ -408,15 +408,16 @@ def advised(
 
 
 def coding_items(
-    spec: RegenSpec, failed: Mapping[str, Sequence[tuple[int, Path]]]
+    spec: RegenSpec, failed: Mapping[str, Sequence[tuple[int, Path, str]]]
 ) -> list[dict[str, object]]:
     """One question for each kind of failure of a unit.
 
     Args:
         spec: The records of the project.
-        failed: The failed runs of each unit, by its name: the seed and the run
-            directory, in the order of the seeds. A run under the contract bundle does not
-            belong here, since records that the model never saw cannot be blamed.
+        failed: The failed runs of each unit, by its name: the seed, the run directory
+            and the name of the model, ``""`` in a study of one model, in the order of
+            the seeds. A run under the contract bundle does not belong here, since
+            records that the model never saw cannot be blamed.
 
     Returns:
         list[dict[str, object]]: The items, as `gate_items` gives them; ``members`` are
@@ -440,27 +441,28 @@ def coding_items(
     """
     items = []
     for unit, mine in failed.items():
-        kinds: dict[tuple[str, ...], list[tuple[int, Path]]] = {}
-        for seed, path in mine:
+        kinds: dict[tuple[str, ...], list[tuple[int, Path, str]]] = {}
+        for seed, path, model in mine:
             kind = runs.failure_kind(runs.read_run(path))
-            kinds.setdefault(kind, []).append((seed, path))
+            kinds.setdefault(kind, []).append((seed, path, model))
         for kind, members in kinds.items():
-            case = runs.read_run(members[0][1])
-            seed = members[0][0]
+            seed, first, model = members[0]
+            case = runs.read_run(first)
             items.append(
                 _item(
-                    f"coding-{unit}-{seed}",
+                    f"coding-{unit}-{seed}" + (f"-{model}" if model else ""),
                     "coding",
                     unit,
                     list(kind),
-                    [path.name for _, path in members],
-                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? (seed {seed}; "
+                    [path.name for _, path, _ in members],
+                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? (seed {seed}"
+                    f"{model and f' of {model}'}; "
                     f"{len(members)} of {len(mine)} failed "
                     f"run{'s' if len(mine) > 1 else ''})",
                     _evidence(spec, unit, case),
                     words.CODING,
                     _material(spec, unit, case),
                 )
-                | {"seed": seed}
+                | {"seed": seed, "model": model}
             )
     return items

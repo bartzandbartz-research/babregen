@@ -25,7 +25,8 @@ gate_items gives one question for each place of a unit at which mutants survived
 of the place and each change, and one question for each change of a place that was answered one
 by one. coding_items gives one question for each unit and kind of failure, shows the run with the
 smallest seed with its failing evaluations, the intent items that name them and the difference to
-the original, and says how many runs the case stands for. Both read the records, reports and run
+the original, and says how many runs the case stands for; the kinds are counted over all models,
+and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run
 directories and no plan. An item holds under material the whole texts that a model reads: the
 records (for a coding the bundle that the run was given, which must be there), the module or
 the original and the rebuild, and the changes or the failed evaluations."""

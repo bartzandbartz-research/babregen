@@ -22,7 +22,8 @@ unit_tests = []
 id = "FRZ-1"
 scope = "propose"
 invariant = """
-The proposal takes a plan that regen/ui.toml holds and completes it, else every unit with
+The proposal gets one generator for each model: the plan lists these models, and the settings
+of the first are those of all. The proposal takes a plan that regen/ui.toml holds and completes it, else every unit with
 durable evaluations, the full bundle and the default limits. Each unit without a control gets
 its module, which must be accepted, and the docstring of the module alone, which must be
 rejected. A new study never takes the name of an existing directory or record. Nothing is
@@ -37,7 +38,7 @@ decisions = ["walk-to-the-next-decision"]
 id = "FRZ-2"
 scope = "freeze"
 invariant = """
-The clauses of the protocol state the units, the controls, the model with its hash, the
+The clauses of the protocol state the units, the controls, each model with its hash, the
 numbers of the stopping rule, the tries, the judgements, the estimator and the deviations,
 all from the plan."""
 reason = """

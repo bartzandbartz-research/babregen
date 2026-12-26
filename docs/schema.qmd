@@ -670,7 +670,7 @@ study in these files. The study directory is `regen/runs/<study>/`.
 | `regen/ui.toml` and `regen/decisions/<study>-protocol.toml` | the plan and the protocol record, committed and tagged `babregen-<study>-protocol` |
 | `<study>/controls/<name>/` | the scoring of one control |
 | `<study>/mutation/<unit>.toml` | the mutation report of one unit |
-| `<study>/<unit>-<bundle>-seed<n>-try<k>/` | one run, with `driver.log` |
+| `<study>/<unit>-<bundle>-seed<n>-try<k>/` | one run, with `driver.log`; in a study of two or more models the name of the model stands before `seed` |
 | `<study>/rescore/` | the second scoring of every rebuilt module |
 | `<study>/decisions.toml` and `advice.jsonl` | the advice of the model and the answers of a person ([the answers of a study](#sec-decisions-toml)), and the log of the requests |
 | `<study>/deviations.toml` | what differs from the protocol, also a seed that was left out |

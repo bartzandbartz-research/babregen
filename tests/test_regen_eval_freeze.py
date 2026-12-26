@@ -25,7 +25,7 @@ TAG = "babregen-study-protocol"
 
 
 def proposed(root):
-    return propose(load_spec(root), Generator(model="m", model_sha256="0" * 64))
+    return propose(load_spec(root), [Generator(model="m", model_sha256="0" * 64)])
 
 
 def test_the_proposal_has_every_unit_its_controls_and_the_default_limits(tmp_path):

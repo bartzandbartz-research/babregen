@@ -1,7 +1,7 @@
 # freeze.propose { #babregen.freeze.propose }
 
 ```python
-freeze.propose(spec, generator, *, units=())
+freeze.propose(spec, generators, *, units=())
 ```
 
 The study that the tool proposes, as the content of ``regen/ui.toml``.
@@ -13,11 +13,11 @@ alone, which must be rejected. Nothing is written.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                                   | Description                                                         | Default    |
-|-----------|--------------------------------------------------------|---------------------------------------------------------------------|------------|
-| spec      | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                    | _required_ |
-| generator | [Generator](`babregen.studyplan.Generator`)            | The model and its settings.                                         | _required_ |
-| units     | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The units that the person chose; those of the plan or all if empty. | `()`       |
+| Name       | Type                                                                                  | Description                                                                                                               | Default    |
+|------------|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|------------|
+| spec       | [RegenSpec](`babregen.spec.RegenSpec`)                                                | The loaded spec.                                                                                                          | _required_ |
+| generators | [Sequence](`collections.abc.Sequence`)\[[Generator](`babregen.studyplan.Generator`)\] | One generator for each model that rebuilds: the model and its settings. The settings of the first are those of the study. | _required_ |
+| units      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                | The units that the person chose; those of the plan or all if empty.                                                       | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -43,7 +43,7 @@ from babregen.studyplan import Generator
 
 with TemporaryDirectory() as tmp:
     spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
-    ui = propose(spec, Generator(model="m"))
+    ui = propose(spec, [Generator(model="m")])
     print(ui.study, ui.protocol, ui.plan.units)
     print([c.name for c in ui.plan.controls])
 ```

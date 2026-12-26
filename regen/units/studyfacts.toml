@@ -30,6 +30,7 @@ depends_on = [
     "babregen._git",
     "babregen._tools",
     "babregen.limits",
+    "babregen.studyplan.Arm",
     "babregen.studyplan.StudyPlan",
 ]
 evaluations = ["tests/test_regen_eval_studyfacts.py"]
@@ -113,17 +114,21 @@ evaluations = [
 id = "FACTS-4"
 scope = "study_facts, StudyFacts.arms, outcomes, left_out_id, hours_used"
 invariant = """
-study_facts counts the runs of a study by arm, a unit with a bundle, and then by seed; a record
-without a bundle is one of the full bundle. outcomes gives what the runs of one arm say to the
+study_facts counts the runs of a study by arm, a unit with a bundle and a model, and then by
+seed; a record without a bundle is one of the full bundle, and in a plan that names no model
+every arm has the model "". outcomes gives what the runs of one arm say to the
 stopping rule: whether the completed run of each seed was accepted, and None for a seed that
-deviations.toml leaves out with a block whose id is left_out_id of the arm and the seed. A seed
+deviations.toml leaves out with a block whose id is left_out_id of the arm and the seed, with the label of its model. A seed
 with neither is missing, so the rule does not count past it. The machine hours of a study are the
 times from started to finished of all its runs, aborted ones included."""
 reason = """
 The stopping rule reads the seeds of an arm in order and ends at the first seed without a
 verdict. A seed that stays aborted would stop its arm for good unless a person leaves it out,
 and the walk and the state document must then skip the same seed."""
-evaluations = ["test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours"]
+evaluations = [
+    "test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours",
+    "test_the_runs_of_two_models_are_two_arms",
+]
 decisions = ["stopping-rule", "two-bundles"]
 
 [[consumers]]

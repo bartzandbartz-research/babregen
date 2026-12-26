@@ -49,7 +49,7 @@ def test_the_place_follows_from_the_files_alone(tmp_path):
     assert place(root) == "mutation"
     mutation(root, 2)
     found = state.position(root)
-    assert (found.place, found.run) == ("rebuilds", (UNIT, "full", 1))
+    assert (found.place, found.run) == ("rebuilds", ((UNIT, "full", ""), 1))
     names = [run(root, 1, True), run(root, 2, False)]
     assert place(root) == "rescore"
     for name in names:
@@ -100,14 +100,14 @@ def test_a_seed_that_stays_aborted_is_a_fault_until_it_is_left_out(tmp_path):
     assert place(root) == "rebuilds"
     run(root, 1, None, attempt=4)
     found = state.position(root)
-    assert (found.place, found.run) == ("fault", (UNIT, "full", 1))
+    assert (found.place, found.run) == ("fault", ((UNIT, "full", ""), 1))
     put(
         root,
         "regen/runs/study/deviations.toml",
         f'[[deviation]]\nid = "{left_out_id(UNIT, "full", 1)}"\nclause = 6\n'
         'text = "left out"\n',
     )
-    assert state.position(root).run == (UNIT, "full", 2)
+    assert state.position(root).run == ((UNIT, "full", ""), 2)
 
 
 def test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked(tmp_path):

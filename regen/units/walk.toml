@@ -129,6 +129,23 @@ evaluations = [
 decisions = ["one-advice-counted"]
 
 [[intent]]
+id = "WALK-10"
+scope = "walk"
+invariant = """
+The walk loads every model of the plan before it proposes the study, and for each rebuild the
+model of its arm; a model that the tool does not know, another model file than the frozen one
+and, in a frozen plan, another identifier than the server gives stop it. In a study of two or
+more models the plan, each rebuild, its run directory, each coding question and the closing
+text name the model; in a study of one model none of them does."""
+reason = """
+One protocol and one set of questions serve several models. A person must see which model
+failed, and a person with one model must not read its name at every line."""
+evaluations = [
+    "test_a_study_of_two_models_rebuilds_each_and_names_them",
+    "test_a_study_of_one_model_does_not_name_it_in_its_runs",
+]
+
+[[intent]]
 id = "WALK-6"
 scope = "walk"
 invariant = """

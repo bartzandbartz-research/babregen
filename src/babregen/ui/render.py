@@ -129,14 +129,18 @@ def _chart(state: Mapping) -> str:
     running = state.get("running") or {}
     rows = []
     for unit in units:
-        bundle = "" if unit["bundle"] == "full" else f" ({unit['bundle']} bundle)"
+        model = unit.get("model", "")
+        told = [] if unit["bundle"] == "full" else [f"{unit['bundle']} bundle"]
+        told += [model] if model else []
+        name = unit["unit"].split(".", 1)[-1]
+        name += f" ({', '.join(told)})" if told else ""
         now = running.get("what") == "rebuild" and (
             running["unit"],
             running["bundle"],
-        ) == (unit["unit"], unit["bundle"])
+            running.get("model", ""),
+        ) == (unit["unit"], unit["bundle"], model)
         rows.append(
-            f"<h3>{escape(unit['unit'].split('.', 1)[-1] + bundle)}</h3>"
-            f"{_squares(unit, now)}{_p(unit['sentence'])}"
+            f"<h3>{escape(name)}</h3>" f"{_squares(unit, now)}{_p(unit['sentence'])}"
         )
     if not rows:
         return ""

@@ -67,8 +67,9 @@ decisions = ["walk-to-the-next-decision"]
 id = "STATE-5"
 scope = "document"
 invariant = """
-The document has the format 2. The results of each arm hold the outcomes of its runs in the
-order of the seeds, true for an accepted run, false for a failed one and null for a seed that is
+The document has the format 2. The results of each arm hold its unit, bundle and the label of
+its model (empty in a study of one model), and the outcomes of its runs in the order of the
+seeds, true for an accepted run, false for a failed one and null for a seed that is
 left out."""
 reason = """
 A chart of the runs needs their order, and counts do not give it."""

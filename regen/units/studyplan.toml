@@ -13,13 +13,16 @@ public = [
     "RESERVED",
     "SOURCES",
     "VERDICTS",
+    "Arm",
     "Change",
     "Control",
     "Follows",
+    "Model",
     "StudyPlan",
     "UiConfig",
     "dump_ui",
     "load_ui",
+    "model_tag",
     "read_strict",
     "strict_keys",
     "ui_path",
@@ -78,10 +81,10 @@ id = "PLAN-3"
 scope = "StudyPlan, Control, UiConfig.plan"
 invariant = """
 The table [plan] of regen/ui.toml holds the plan of a study as data: the controls with the unit
-and the verdict that each must give, the units, the bundles, the attempts of a run, the tries of
+and the verdict that each must give, the units, the bundles, the models, the attempts of a run, the tries of
 one seed after an aborted run and the time limit of mutate, and the table [plan.limits] with the
 stopping rule: failures, runs, hours and first_seed. A plan names no seeds: every arm, a unit
-with a bundle (`StudyPlan.arms`), runs seed after seed until the rule stops it. It is read as
+with a bundle and a model (`StudyPlan.arms`), runs seed after seed until the rule stops it. It is read as
 strictly as the rest of the file: an unknown key, a wrong type, a control without one of its
 three keys, a name twice, a bundle that is none or is named twice, a number below its bound and
 hours that are not positive and finite are refused with the key. A control may also name the
@@ -114,6 +117,11 @@ ref = "tests/conftest.py"
 kind = "test"
 
 [[consumers]]
+ref = "tests/test_regen_eval_studyfacts.py"
+kind = "test"
+note = "builds a plan of two models"
+
+[[consumers]]
 ref = "tests/study_help.py"
 kind = "test"
 
@@ -138,12 +146,11 @@ kind = "code"
 id = "PLAN-5"
 scope = "Generator, StudyPlan.generator"
 invariant = """
-The table [plan.generator] names the generator of the runs of a study: the model, its build, the
-SHA-256 of the model file, the context length, the output budget and the time limit of a session,
+The table [plan.generator] names the settings that all runs of a study share: the context length, the output budget and the time limit of a session,
 and the sampling: temperature, top_p, top_k and score_timeout. Every key is optional, and a table
-that is left out leaves the generator open. A key that is there holds a value: a hash that is not
-64 hexadecimal digits, a context length or an output budget below 1, a value outside the range of
-sampling_problem, a bool in the place of a number and an unknown key are refused with the name of
+that is left out leaves them open. It names no model. A key that is there holds a value: a
+context length or an output budget below 1, a value outside the range of
+sampling_problem, a bool in the place of a number and an unknown key, such as a model, are refused with the name of
 the key. The table survives a write, and a write gives the same text. Generator.filled gives the generator as a
 run uses it: every value that has a default is filled in."""
 reason = """
@@ -160,6 +167,22 @@ evaluations = [
     "test_a_filled_generator_has_the_defaults_of_a_run",
 ]
 decisions = ["one-page-is-a-second-view", "one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "PLAN-8"
+scope = "Model, Arm, model_tag, StudyPlan.models, StudyPlan.arms, StudyPlan.label"
+invariant = """
+The tables [[plan.models]] name the models that rebuild, each with model, model_variant and
+model_sha256; a key that is there holds a value, the hash has 64 hexadecimal digits and two
+models with one model_tag are refused. StudyPlan.arms gives one arm for each unit, bundle and
+model, and one model "" for a plan without the tables. StudyPlan.label gives the model_tag
+of a model, the part of its identifier after the last slash, in a plan of two or more models,
+and "" else, so that a study of one model names no model."""
+reason = """
+Two studies for two models would ask the person the same questions twice and freeze the second
+protocol after the first results. Most studies have one model, and its name would only be
+noise."""
+evaluations = ["test_the_plan_lists_the_models_that_rebuild"]
 
 [[intent]]
 id = "PLAN-6"

@@ -23,7 +23,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.limits import Limits, course
-from babregen.studyplan import StudyPlan, strict_keys
+from babregen.studyplan import Arm, StudyPlan, strict_keys
 
 __all__ = [
     "DEVIATIONS",
@@ -156,9 +156,10 @@ class StudyFacts:
         wrong (tuple[str, ...]): One sentence for each control against its expectation.
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
         reports (dict[str, str]): That report of each unit, as a path below the root.
-        arms (dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]): The run
-            directories with a record, by arm (unit and bundle) and then by seed,
-            each list in the order of its tries.
+        arms (dict[Arm, dict[int, list[tuple[str, dict]]]]): The run directories with a
+            record, by arm (`babregen.studyplan.Arm`) and then by seed, each list in the
+            order of its tries. Without a model in the plan every arm has the model
+            ``""``.
         hours (float): The machine hours of all these runs (`hours_used`).
         verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
         kept (tuple[str, ...]): Those of them that have a rescored copy.
@@ -169,20 +170,21 @@ class StudyFacts:
     wrong: tuple[str, ...]
     mutated: dict[str, int]
     reports: dict[str, str]
-    arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]
+    arms: dict[Arm, dict[int, list[tuple[str, dict]]]]
     hours: float
     verdicts: tuple[str, ...]
     kept: tuple[str, ...]
     differ: tuple[str, ...]
 
 
-def left_out_id(unit: str, bundle: str, seed: int | str) -> str:
+def left_out_id(unit: str, bundle: str, seed: int | str, model: str = "") -> str:
     """The id of the deviation that leaves a seed of an arm out of the study.
 
     Args:
         unit: The unit of the arm.
         bundle: The bundle of the arm.
         seed: The seed that is left out.
+        model: The `babregen.studyplan.StudyPlan.label` of the model of the arm.
 
     Returns:
         str: An id that ``babregen add deviation --id`` accepts.
@@ -194,7 +196,8 @@ def left_out_id(unit: str, bundle: str, seed: int | str) -> str:
         print(left_out_id("calc.core", "full", 3))
         ```
     """
-    return f"left-out-{bundle}-{unit.replace('.', '_')}-seed{seed}"
+    which = f"-{model}" if model else ""
+    return f"left-out-{bundle}-{unit.replace('.', '_')}{which}-seed{seed}"
 
 
 def outcomes(
@@ -202,6 +205,7 @@ def outcomes(
     deviations: Sequence[Mapping[str, object]],
     unit: str,
     bundle: str,
+    model: str = "",
 ) -> dict[int, bool | None]:
     """What the runs of one arm give to the stopping rule (`babregen.limits.course`).
 
@@ -211,6 +215,7 @@ def outcomes(
         deviations: The blocks of ``deviations.toml`` (`read_deviations`).
         unit: The unit of the arm.
         bundle: The bundle of the arm.
+        model: The `babregen.studyplan.StudyPlan.label` of the model of the arm.
 
     Returns:
         dict[int, bool | None]: Whether the completed run of each seed was accepted, and
@@ -226,7 +231,7 @@ def outcomes(
         print(outcomes(seeds, left, "calc.core", "full"))
         ```
     """
-    head = left_out_id(unit, bundle, "")
+    head = left_out_id(unit, bundle, "", model)
     found: dict[int, bool | None] = {}
     for block in deviations:
         identifier = str(block.get("id", ""))
@@ -430,7 +435,7 @@ def study_facts(
         if count is not None:
             mutated[str(data.get("unit", ""))] = count
             reports[str(data.get("unit", ""))] = rel
-    arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]] = {}
+    arms: dict[Arm, dict[int, list[tuple[str, dict]]]] = {}
     runs: dict[str, dict] = {}
     for name, data in sorted(here["run"].items()):
         if data.get("protocol") == "score":
@@ -441,7 +446,9 @@ def study_facts(
         if type(seed) is not int:
             continue
         bundle = inputs.get("bundle", "full") if isinstance(inputs, dict) else "full"
-        arm = (_planned(str(data.get("unit", "")), plan), str(bundle))
+        # a plan that names no model cannot tell the runs of two models apart
+        model = str(generator.get("model", "")) if plan and plan.models else ""
+        arm = Arm(_planned(str(data.get("unit", "")), plan), str(bundle), model)
         arms.setdefault(arm, {}).setdefault(seed, []).append((name, data))
     verdicts = tuple(name for name, data in runs.items() if _has_verdict(data))
     kept = tuple(name for name in verdicts if name in here["rescore"])

@@ -118,7 +118,7 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     ]
     assert plan.control("calc_minus").expected == "rejected"
     assert plan.control("nope") is None
-    assert plan.arms == (("samplepkg.core.calc", "full"),)
+    assert plan.arms == (("samplepkg.core.calc", "full", ""),)
     assert plan.limits == Limits()
     assert (plan.mutate_timeout, plan.attempts, plan.tries) == (10, 3, 2)
     # the interface writes the file when the protocol changes: the plan is kept
@@ -153,8 +153,8 @@ def test_the_plan_names_the_bundles_and_the_limits_of_the_stopping_rule(tmp_path
     ui = config.load_ui(tmp_path)
     assert ui.plan.limits == Limits(15, 40, 2.5, 100)
     assert ui.plan.arms == (
-        ("samplepkg.core.calc", "full"),
-        ("samplepkg.core.calc", "contract"),
+        ("samplepkg.core.calc", "full", ""),
+        ("samplepkg.core.calc", "contract", ""),
     )
     config.write_ui(
         tmp_path, config.UiConfig(protocol="p", study="study", plan=ui.plan)
@@ -235,12 +235,14 @@ def read_plan(text: str) -> config.StudyPlan:
 
 GENERATOR = """
 [plan.generator]
-model = "org/model"
-model_variant = "org/model@bf16"
-model_sha256 = "%s"
 context_length = 65536
 max_tokens = 4096
 session_timeout = 60
+
+[[plan.models]]
+model = "org/model"
+model_variant = "org/model@bf16"
+model_sha256 = "%s"
 """ % ("ab" * 32)
 
 
@@ -250,28 +252,55 @@ def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
     _ui(tmp_path, HEAD + PLAN + GENERATOR)
     ui = config.load_ui(tmp_path)
     assert ui.plan.generator == config.Generator(
-        "org/model", "org/model@bf16", "ab" * 32, 65536, 4096, 60
+        context_length=65536, max_tokens=4096, session_timeout=60
     )
+    assert ui.plan.models == (config.Model("org/model", "org/model@bf16", "ab" * 32),)
     config.write_ui(tmp_path, ui)
     assert config.load_ui(tmp_path) == ui
     # a plan without the table leaves the generator open, and so does a table with one key
     _ui(tmp_path, HEAD + PLAN)
     assert config.load_ui(tmp_path).plan.generator is None
-    _ui(tmp_path, HEAD + PLAN + '[plan.generator]\nmodel = "m"\n')
-    assert config.load_ui(tmp_path).plan.generator == config.Generator(model="m")
+    _ui(tmp_path, HEAD + PLAN + "[plan.generator]\nmax_tokens = 9\n")
+    assert config.load_ui(tmp_path).plan.generator == config.Generator(max_tokens=9)
+
+
+def test_the_plan_lists_the_models_that_rebuild(tmp_path):
+    """One protocol for several models: each unit, bundle and model is one arm."""
+    two = '[[plan.models]]\nmodel = "org/one"\n[[plan.models]]\nmodel = "two"\n'
+    _ui(tmp_path, HEAD + PLAN + two)
+    ui = config.load_ui(tmp_path)
+    plan = ui.plan
+    assert plan.arms == (
+        ("samplepkg.core.calc", "full", "org/one"),
+        ("samplepkg.core.calc", "full", "two"),
+    )
+    assert [plan.label(arm.model) for arm in plan.arms] == ["one", "two"]
+    config.write_ui(tmp_path, ui)
+    assert config.load_ui(tmp_path) == ui
+    # a study of one model needs no name for it
+    _ui(tmp_path, HEAD + PLAN + '[[plan.models]]\nmodel = "org/one"\n')
+    one = config.load_ui(tmp_path).plan
+    assert len(one.arms) == 1 and one.label("org/one") == ""
+    for text, said in (
+        (two.replace('"two"', '"other/one"'), "a model twice"),
+        ('[[plan.models]]\nmodel_variant = "x"\n', "lacks model"),
+        ('[[plan.models]]\nmodel = ""\n', "model must not be empty"),
+        ('[[plan.models]]\nmodel = 3\n', "plan.models.model must be a string"),
+        ('[[plan.models]]\nmodel = "m"\nmodel_sha256 = "abc"\n',
+         "64 hexadecimal digits"),
+        ('[plan.generator]\nmodel = "m"\n', "unknown key plan.generator.'model'"),
+    ):  # fmt: skip
+        with pytest.raises(ConfigurationError, match=re.escape(said)):
+            read_plan(PLAN + text)
+    with pytest.raises(ValueError, match="stand in"):
+        config.StudyPlan(generator=config.Generator(model="m"))
 
 
 @pytest.mark.parametrize(
     ("line", "said"),
     [
-        (
-            'model_sha256 = "abc"',
-            "generator: model_sha256 must be 64 hexadecimal digits",
-        ),
         ("context_length = 0", "generator: context_length must be a whole number"),
         ("max_tokens = 0", "generator: max_tokens must be a whole number"),
-        ('model = ""', "generator: model must not be empty"),
-        ("model = 3", "plan.generator.model must be a string"),
         ("seed = 1", "unknown key plan.generator.'seed'"),
         ('template = "qwen4"', "unknown key plan.generator.'template'"),
     ],
@@ -284,7 +313,6 @@ def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
 
 SAMPLING = """
 [plan.generator]
-model = "org/model"
 temperature = 0.7
 top_p = 0.8
 top_k = 20

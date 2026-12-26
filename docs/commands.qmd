@@ -698,7 +698,8 @@ for byte as it is. A file that holds anything but such blocks is refused and lef
 is. `--dry-run` prints the block and writes nothing.
 
 The walk reads the blocks. A block with the id
-`left-out-<bundle>-<unit with _ for .>-seed<n>` leaves a seed of an arm out of the study,
+`left-out-<bundle>-<unit with _ for .>-seed<n>` leaves a seed of an arm out of the study
+(in a study of two or more models the name of the model stands before `seed`),
 and `babregen.studyfacts.left_out_id` gives that id. The file holds what only the person
 knows. A block that is written before the commit of the machine part is committed with the
 archive, and a later block gets a commit of its own. Since version 0.13.0.
@@ -844,12 +845,13 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 |:--|:--|
 | `units` | the units of the mutation analysis and of the runs |
 | `bundles` | what the generator sees of a unit, `full`, `contract` or both; by default `full` |
+| `[[plan.models]]` | one model that rebuilds: `model`, `model_variant` and `model_sha256` |
 | `mutate_timeout` | the time limit of one evaluation run of `mutate`, in seconds |
 | `attempts` | the attempts of one run |
 | `tries` | the most tries of one unit and seed, counting the aborted ones |
 | `[plan.limits]` | the stopping rule: `failures`, `runs`, `hours` and `first_seed` |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
-| `[plan.generator]` | the generator of the runs: `model`, `model_variant`, `model_sha256`, `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
+| `[plan.generator]` | the settings of all runs: `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
 | `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/` |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
@@ -859,18 +861,16 @@ The key `source` of a control is optional and says what the candidate is made fr
 that module alone. A control without a source is a file that the user writes or a tracked
 file of the project.
 
-A plan names no seeds. Each unit with each bundle is one arm, and an arm runs seed after
+A plan names no seeds. Each unit with each bundle and each model is one arm, and an arm runs seed after
 seed, from `first_seed` upwards, until `failures` runs failed or `runs` runs are done; no
 run of the study starts after `hours` machine hours. A limit that is left out is 5
 failures, 30 runs, 8 hours and first seed 1. `babregen.limits` holds the rule.
 
-The table `[plan.generator]` names the generator that the protocol record fixes in words:
+The tables `[[plan.models]]` and `[plan.generator]` name what the protocol record fixes in
+words, the models and the settings that all of them share:
 
 ```toml
 [plan.generator]
-model = "mistralai/mistral-5-nano-preview"
-model_variant = "mistralai/mistral-5-nano-preview@bf16"
-model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
 context_length = 131072
 max_tokens = 65536
 session_timeout = 3600
@@ -878,9 +878,20 @@ temperature = 0.7
 top_p = 0.8
 top_k = 20
 score_timeout = 120
+
+[[plan.models]]
+model = "mistralai/mistral-5-nano-preview"
+model_variant = "mistralai/mistral-5-nano-preview@bf16"
+model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
 ```
 
-Each of its keys may be left out, and a value that is left out is open.
+One model is the usual case. A second `[[plan.models]]` table adds a model: each unit is
+then rebuilt by both with the same seeds, and the walk names the model wherever it shows a
+run. `model` is the name by which `run --model` knows the model, or the identifier that the
+model server gives it; the plan that is frozen holds the identifier, the build and the
+hash. Only the default model advises.
+
+Each key of `[plan.generator]` may be left out, and a value that is left out is open.
 `model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. A temperature
 is finite and not negative, a top-p above 0 and at most 1, a top-k a whole number and not
 negative, `max_tokens` at least 1, and a time limit in seconds positive and finite. A bool

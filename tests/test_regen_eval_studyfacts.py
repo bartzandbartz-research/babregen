@@ -14,6 +14,7 @@ from study_help import STUDY, closed_machine_part, run
 
 from babregen import studyfacts
 from babregen._tools import ConfigurationError
+from babregen.studyplan import Model, StudyPlan
 
 pytestmark = pytest.mark.regen
 
@@ -59,19 +60,41 @@ def test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours(sub):
     run(sub, "core.calc-contract-seed1-try1", 1, accepted=False,
         inputs={"bundle": "contract"}, **times)  # fmt: skip
     facts = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY)
-    ((unit, _),) = {arm for arm in facts.arms if arm[1] == "full"}
-    assert set(facts.arms) == {(unit, "full"), (unit, "contract")}
-    assert list(facts.arms[(unit, "full")]) == [1, 2, 3]
+    ((unit, _, _),) = {arm for arm in facts.arms if arm.bundle == "full"}
+    assert set(facts.arms) == {(unit, "full", ""), (unit, "contract", "")}
+    assert list(facts.arms[(unit, "full", "")]) == [1, 2, 3]
     assert facts.hours == 1.0
     block = {"id": studyfacts.left_out_id(unit, "full", 3)}
     other = {"id": studyfacts.left_out_id(unit, "contract", 2)}
-    full = facts.arms[(unit, "full")]
+    full = facts.arms[(unit, "full", "")]
     assert studyfacts.outcomes(full, [], unit, "full") == {1: True, 2: False}
     assert studyfacts.outcomes(full, [block, other, {"id": "D1"}], unit, "full") == {
         1: True,
         2: False,
         3: None,
     }
+
+
+def test_the_runs_of_two_models_are_two_arms(sub):
+    closed_machine_part(sub, commit=False)
+    one = {"seed": 1, "model": "org/one"}
+    two = {"seed": 1, "model": "org/two"}
+    run(sub, "core.calc-one-seed1-try1", generator=one, accepted=True)
+    run(sub, "core.calc-two-seed1-try1", generator=two, accepted=False)
+    found = studyfacts.find_results(sub, STUDY)
+    models = (Model("org/one"), Model("org/two"))
+    plan = StudyPlan(units=("samplepkg.core.calc",), models=models)
+    facts = studyfacts.study_facts(found, STUDY, plan)
+    for arm, accepted in zip(plan.arms, (True, False), strict=True):
+        label = plan.label(arm.model)
+        mine = facts.arms[arm]
+        got = studyfacts.outcomes(mine, [], arm.unit, arm.bundle, label)
+        assert got == {1: accepted}
+    # a seed is left out for the arm of one model, not for both
+    block = {"id": studyfacts.left_out_id("calc", "full", 2, "one")}
+    assert studyfacts.outcomes({}, [block], "calc", "full", "one") == {2: None}
+    assert studyfacts.outcomes({}, [block], "calc", "full", "two") == {}
+    assert studyfacts.outcomes({}, [block], "calc", "full") == {}
 
 
 def test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named(sub):

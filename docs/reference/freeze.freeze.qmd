@@ -48,6 +48,6 @@ with TemporaryDirectory() as tmp:
                  ["config", "user.email", "t@example.org"], ["add", "."],
                  ["commit", "-qm", "i"]):
         subprocess.run([*git, *args], cwd=root, check=True)
-    ui = propose(load_spec(root), Generator(model="m"))
+    ui = propose(load_spec(root), [Generator(model="m")])
     print(freeze(root, ui, "t"))
 ```

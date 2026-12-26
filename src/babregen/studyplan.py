@@ -19,7 +19,7 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from babregen._tools import (
     DEFAULT_TIMEOUT,
@@ -39,14 +39,17 @@ __all__ = [
     "RESERVED",
     "SOURCES",
     "VERDICTS",
+    "Arm",
     "Change",
     "Control",
     "Follows",
     "Generator",
+    "Model",
     "StudyPlan",
     "UiConfig",
     "dump_ui",
     "load_ui",
+    "model_tag",
     "read_strict",
     "strict_keys",
     "ui_path",
@@ -152,13 +155,93 @@ class Control:
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
+def _check_model(where: str, model: str, variant: str, sha256: str) -> None:
+    for key, value in (("model", model), ("model_variant", variant)):
+        if not isinstance(value, str) or "\n" in value:
+            raise ValueError(f"plan: {where}: {key} must be one line of text")
+    if sha256 and not _SHA256.fullmatch(sha256):
+        raise ValueError(
+            f"plan: {where}: model_sha256 must be 64 hexadecimal digits in lower case"
+        )
+
+
+def model_tag(identifier: str) -> str:
+    """The short name of a model, as texts, ids and file names have it.
+
+    Args:
+        identifier: The name of the model, as the model server gives it.
+
+    Returns:
+        str: The part after the last ``/``, with ``-`` for every other sign than a
+            letter, a digit, a dot, a dash or an underscore.
+
+    Examples:
+        ```{python}
+        from babregen.studyplan import model_tag
+
+        print(model_tag("publisher/name-7b"))
+        ```
+    """
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", identifier.rsplit("/", 1)[-1])
+
+
+@dataclass(frozen=True)
+class Model:
+    """One model of a study: a table ``[[plan.models]]``.
+
+    Attributes:
+        model (str): The identifier of the model, as the model server names it.
+        model_variant (str): The build of the model, such as ``publisher/name@bf16``.
+        model_sha256 (str): The SHA-256 of the model file, 64 hexadecimal digits.
+
+    Examples:
+        ```{python}
+        from babregen.studyplan import Model
+
+        print(Model("publisher/name", "publisher/name@bf16"))
+        ```
+    """
+
+    model: str
+    model_variant: str = ""
+    model_sha256: str = ""
+
+    def __post_init__(self) -> None:
+        _check_model("models", self.model, self.model_variant, self.model_sha256)
+        if not model_tag(self.model):
+            raise ValueError("plan: models: model must not be empty")
+
+
+class Arm(NamedTuple):
+    """One arm of a study: a unit that one model rebuilds from one bundle.
+
+    Attributes:
+        unit (str): The unit.
+        bundle (str): The bundle, of `babregen.context.BUNDLES`.
+        model (str): The identifier of the model; ``""`` if the plan names no model.
+
+    Examples:
+        ```{python}
+        from babregen.studyplan import Arm
+
+        print(Arm("calc.core", "full", "publisher/name"))
+        ```
+    """
+
+    unit: str
+    bundle: str
+    model: str = ""
+
+
 @dataclass(frozen=True)
 class Generator:
-    """The generator of the runs of a study: the table ``[plan.generator]``.
+    """The settings of a generator: a model and how it is asked.
 
-    The protocol record states these values in words. The table repeats them, so that a
-    tool can fill them in and compare them with the settings of a machine and with what
-    a run recorded. A value that is left out is open.
+    A run has all of them. In a plan the table ``[plan.generator]`` holds the settings
+    that all models share, and the models stand in ``[[plan.models]]``. The protocol
+    record states these values in words. The plan repeats them, so that a tool can fill
+    them in and compare them with the settings of a machine and with what a run
+    recorded. A value that is left out is open.
 
     Attributes:
         model (str): The identifier of the model, as the model server names it.
@@ -189,14 +272,7 @@ class Generator:
     score_timeout: float | None = None
 
     def __post_init__(self) -> None:
-        for key in ("model", "model_variant"):
-            value = getattr(self, key)
-            if not isinstance(value, str) or "\n" in value:
-                raise ValueError(f"plan: generator: {key} must be one line of text")
-        if self.model_sha256 and not _SHA256.fullmatch(self.model_sha256):
-            raise ValueError(
-                "plan: generator: model_sha256 must be 64 hexadecimal digits in lower case"
-            )
+        _check_model("generator", self.model, self.model_variant, self.model_sha256)
         _count("generator: context_length", self.context_length)
         _count("generator: max_tokens", self.max_tokens)
         for key in _SAMPLING:
@@ -249,9 +325,6 @@ _DEFAULTS: dict[str, float | int] = {
 }
 _SAMPLING = ("score_timeout", "session_timeout", "temperature", "top_p", "top_k")
 _KEY_ORDER = (
-    "model",
-    "model_variant",
-    "model_sha256",
     "context_length",
     "max_tokens",
     *_SAMPLING,
@@ -302,15 +375,17 @@ class StudyPlan:
         controls (tuple[Control, ...]): The controls, in the order they are scored.
         units (tuple[str, ...]): The units of the mutation analysis and of the runs.
         bundles (tuple[str, ...]): The bundles that each unit is rebuilt with, of
-            `babregen.context.BUNDLES`. A unit with a bundle is one arm.
+            `babregen.context.BUNDLES`. A unit with a bundle and a model is one arm.
+        models (tuple[Model, ...]): The models that rebuild; none if the plan leaves
+            it open, and then the default model rebuilds.
         mutate_timeout (int | None): The time limit of one evaluation run of ``mutate``,
             in seconds; ``None`` if the plan leaves it open.
         attempts (int | None): The attempts of one run; ``None`` if left open.
         tries (int | None): The most tries of one unit and seed, counting the aborted
             ones; ``None`` if left open.
         limits (Limits): The stopping rule: how many seeds an arm runs.
-        generator (Generator | None): The generator of the runs; ``None`` if the plan
-            leaves it open.
+        generator (Generator | None): The settings of the runs, without a model;
+            ``None`` if the plan leaves them open.
         changes (tuple[Change, ...]): The changes of the records that the study makes
             after its runs, each with the units that it must make stale.
         follows (Follows | None): The study before this one; ``None`` for a first
@@ -321,6 +396,7 @@ class StudyPlan:
     controls: tuple[Control, ...] = ()
     units: tuple[str, ...] = ()
     bundles: tuple[str, ...] = ("full",)
+    models: tuple[Model, ...] = ()
     mutate_timeout: int | None = None
     attempts: int | None = None
     tries: int | None = None
@@ -353,6 +429,12 @@ class StudyPlan:
             )
         if len(set(self.bundles)) != len(self.bundles):
             raise ValueError("plan: bundles lists a bundle twice")
+        tags = [model_tag(m.model) for m in self.models]
+        if len(set(tags)) != len(tags):
+            raise ValueError("plan: models lists a model twice")
+        made = self.generator
+        if made and (made.model or made.model_variant or made.model_sha256):
+            raise ValueError("plan: generator: the models stand in [[plan.models]]")
         _count("limits: failures", self.limits.failures)
         _count("limits: runs", self.limits.runs)
         _count("limits: first_seed", self.limits.first_seed, 0)
@@ -364,9 +446,17 @@ class StudyPlan:
         _count("tries", self.tries)
 
     @property
-    def arms(self) -> tuple[tuple[str, str], ...]:
-        """The arms of the study as (unit, bundle), unit by unit."""
-        return tuple((unit, b) for unit in self.units for b in self.bundles)
+    def arms(self) -> tuple[Arm, ...]:
+        """The arms of the study, unit by unit, then bundle by bundle."""
+        models = [m.model for m in self.models] or [""]
+        return tuple(
+            Arm(unit, b, m) for unit in self.units for b in self.bundles for m in models
+        )
+
+    def label(self, model: str) -> str:
+        """The name by which texts, ids and file names tell `model` from the others:
+        its `model_tag`, and ``""`` for a study of one model, which needs none."""
+        return model_tag(model) if len(self.models) > 1 else ""
 
     def control(self, name: str) -> Control | None:
         """The control with this name, or ``None``."""
@@ -496,6 +586,7 @@ _PLAN_KEYS: dict[str, type] = {
     "controls": list,
     "units": list,
     "bundles": list,
+    "models": list,
     "limits": dict,
     "mutate_timeout": int,
     "attempts": int,
@@ -506,10 +597,12 @@ _PLAN_KEYS: dict[str, type] = {
 }
 _FOLLOWS_KEYS: dict[str, type] = {"study": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
-_GENERATOR_KEYS: dict[str, type] = {
+_MODEL_KEYS: dict[str, type] = {
     "model": str,
     "model_variant": str,
     "model_sha256": str,
+}
+_GENERATOR_KEYS: dict[str, type] = {
     "context_length": int,
     "max_tokens": int,
     "session_timeout": float,
@@ -562,6 +655,19 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 f"{path}: a change of plan.changes lacks {', '.join(missing)}"
             )
         changes.append(Change(entry["name"], tuple(entry["stale"])))
+    models = []
+    for entry in table.get("models", []):
+        if not isinstance(entry, dict):
+            raise ConfigurationError(f"{path}: plan.models must be an array of tables")
+        strict_keys(path, entry, _MODEL_KEYS, "plan.models.")
+        for key, value in entry.items():
+            if not value:
+                raise ConfigurationError(
+                    f"{path}: plan: models: {key} must not be empty"
+                )
+        if "model" not in entry:
+            raise ConfigurationError(f"{path}: a model of plan.models lacks model")
+        models.append(Model(**entry))
     limits = table.get("limits", {})
     strict_keys(path, limits, _LIMIT_KEYS, "plan.limits.")
     follows = None
@@ -578,6 +684,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         attempts=table.get("attempts"),
         tries=table.get("tries"),
         limits=Limits(**limits),
+        models=tuple(models),
         generator=(
             _generator(path, table["generator"]) if "generator" in table else None
         ),
@@ -587,13 +694,8 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
 
 
 def _generator(path: Path, table: Mapping[str, Any]) -> Generator:
-    """The table ``[plan.generator]``; a key that is there holds a value."""
+    """The table ``[plan.generator]``."""
     strict_keys(path, table, _GENERATOR_KEYS, "plan.generator.")
-    for key in ("model", "model_variant", "model_sha256"):
-        if key in table and not table[key]:
-            raise ConfigurationError(
-                f"{path}: plan: generator: {key} must not be empty"
-            )
     return Generator(**table)
 
 
@@ -621,6 +723,13 @@ def _dump_plan(plan: StudyPlan) -> str:
     for key in ("mutate_timeout", "attempts", "tries"):
         if (value := getattr(plan, key)) is not None:
             lines.append(f"{key} = {value}")
+    for model in plan.models:
+        lines += ["", "[[plan.models]]"]
+        lines += [
+            f"{key} = {toml_string(value)}"
+            for key in _MODEL_KEYS
+            if (value := getattr(model, key))
+        ]
     for control in plan.controls:
         lines += [
             "",

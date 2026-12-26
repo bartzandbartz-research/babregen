@@ -31,7 +31,7 @@ A place of the walk and what is left to do there.
 | ui       | [UiConfig](`babregen.studyplan.UiConfig`) \| None                           | ``regen/ui.toml``, if it loads.                       |
 | facts    | [StudyFacts](`babregen.studyfacts.StudyFacts`) \| None                      | What the study directory holds, once it is frozen.    |
 | names    | [tuple](`tuple`)\[[str](`str`), ...\]                                       | The controls, units or files that wait at this place. |
-| run      | [tuple](`tuple`)\[[str](`str`), [str](`str`), [int](`int`)\] \| None        | Unit, bundle and seed of the next rebuild.            |
+| run      | [tuple](`tuple`)\[[Arm](`babregen.studyplan.Arm`), [int](`int`)\] \| None   | The arm and the seed of the next rebuild.             |
 | items    | [tuple](`tuple`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\], ...\] | The open questions of a stop.                         |
 
 ## Examples {.doc-section .doc-section-examples}

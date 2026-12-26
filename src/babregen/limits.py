@@ -3,7 +3,7 @@
 
 """The stopping rule of a study: which run comes next, and what the runs say.
 
-An arm is one unit with one bundle. It runs seed after seed and stops at the first of
+An arm is one unit that one model rebuilds from one bundle. It runs seed after seed and stops at the first of
 three limits: a number of failed runs, a number of runs, or the time limit of the study.
 The outcomes of an arm are a mapping of the seed to whether the run was accepted. A seed
 that the person left out as a deviation maps to None: it is passed over and not counted.
@@ -16,7 +16,7 @@ and imports nothing of babregen.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
 __all__ = [
@@ -148,12 +148,12 @@ def course(
     return Course(runs, failed, "time" if time_up else "open")
 
 
-def next_run(
-    arms: Sequence[tuple[str, str]],
-    outcomes: Mapping[tuple[str, str], Mapping[int, bool | None]],
+def next_run[A: Hashable](
+    arms: Sequence[A],
+    outcomes: Mapping[A, Mapping[int, bool | None]],
     limits: Limits,
     hours_used: float,
-) -> tuple[tuple[str, str], int] | None:
+) -> tuple[A, int] | None:
     """The run that comes next in a study.
 
     It is the open arm with the smallest next seed, and among equal seeds the arm that
@@ -161,14 +161,14 @@ def next_run(
     same seeds, and the time limit cuts all of them at about the same seed.
 
     Args:
-        arms: The pairs of unit and bundle, in the order of the plan.
+        arms: The arms, in the order of the plan (`babregen.studyplan.StudyPlan.arms`).
         outcomes: The outcomes of each arm, as `course` reads them; an arm without a run
             may be left out.
         limits: The limits of the rule.
         hours_used: The machine hours of all runs of the study so far.
 
     Returns:
-        tuple[tuple[str, str], int] | None: The arm and the seed, or None if every arm has
+        tuple[A, int] | None: The arm and the seed, or None if every arm has
             stopped or the time limit is used up.
 
     Examples:
@@ -181,7 +181,7 @@ def next_run(
     """
     if hours_used >= limits.hours:
         return None
-    found: list[tuple[tuple[str, str], int]] = []
+    found: list[tuple[A, int]] = []
     for arm in arms:
         results = outcomes.get(arm, {})
         if course(results, limits).stop != "open":
