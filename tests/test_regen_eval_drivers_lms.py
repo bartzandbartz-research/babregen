@@ -193,7 +193,7 @@ def test_the_model_is_loaded_hashed_and_checked(machine):
     loaded = model()
     assert isinstance(loaded, Loaded)
     assert (loaded.key, loaded.variant) == (KEY, KEY + "@bf16")
-    assert loaded.context_length == 131072 and loaded.tokens_per_second > 0
+    assert loaded.context_length == 131072
     assert loaded.sha256 == manifest(*PARTS)
     assert machine.calls("server")[1] == ["server", "start"]
     assert machine.calls("load") == [

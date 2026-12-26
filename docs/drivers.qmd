@@ -161,7 +161,7 @@ needs LM Studio, and asks nothing when all is in place:
    SHA-256 of the file for a model in one file, else that of the manifest, one line
    `<sha256 of the file>  <file name>` for each file or part, sorted by name. Hidden
    files and `README.md` are no part of the model.
-5. It sends one short request, which measures the tokens per second and checks that a
+5. It sends one short request, which checks that a
    model that reasons did reason.
 
 It asks a numbered question in three cases, because each costs something: the model is not

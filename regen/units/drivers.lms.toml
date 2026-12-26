@@ -58,7 +58,8 @@ id = "LMS-3"
 scope = "ready"
 invariant = """
 ready sends one short request before it returns. It raises ExternalToolError for a model that
-should reason and returns no reasoning tokens, and, with the address to get it from, when the
+should reason and returns no reasoning tokens. It measures no speed, because the wall clock of
+that request counts what else the server does. It raises it, with the address to get it from, when the
 command lms is not installed."""
 reason = """
 With reasoning switched off the model rebuilt 6 of 30 modules in place of 26 of 30, and nothing

@@ -266,7 +266,6 @@ class _Walk:
                 "sha256": self.loaded.sha256,
                 "context_length": self.loaded.context_length,
                 "reasons": self.loaded.model.reasons,
-                "tokens_per_second": self.loaded.tokens_per_second,
             },
             **more,  # type: ignore[arg-type]
         )

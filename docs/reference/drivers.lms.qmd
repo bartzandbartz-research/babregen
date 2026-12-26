@@ -62,30 +62,21 @@ print(model.prefix, model.variant, model.needs_gb)
 ### Loaded { #babregen.drivers.lms.Loaded }
 
 ```python
-drivers.lms.Loaded(
-    model,
-    key,
-    variant,
-    sha256,
-    context_length,
-    endpoint,
-    tokens_per_second,
-)
+drivers.lms.Loaded(model, key, variant, sha256, context_length, endpoint)
 ```
 
 A model that is loaded and checked: what a run records about it.
 
 #### Attributes {.doc-section .doc-section-attributes}
 
-| Name              | Type                                  | Description                                                    |
-|-------------------|---------------------------------------|----------------------------------------------------------------|
-| model             | [Known](`babregen.drivers.lms.Known`) | The model, which is the weaker one if the person agreed to it. |
-| key               | [str](`str`)                          | The identifier under which the server answers.                 |
-| variant           | [str](`str`)                          | The key with the build, such as ``publisher/name@bf16``.       |
-| sha256            | [str](`str`)                          | The SHA-256 of the weights, see `ready`.                       |
-| context_length    | [int](`int`)                          | The context length the model is loaded with.                   |
-| endpoint          | [str](`str`)                          | The URL of the server.                                         |
-| tokens_per_second | [float](`float`)                      | The speed of the check request.                                |
+| Name           | Type                                  | Description                                                    |
+|----------------|---------------------------------------|----------------------------------------------------------------|
+| model          | [Known](`babregen.drivers.lms.Known`) | The model, which is the weaker one if the person agreed to it. |
+| key            | [str](`str`)                          | The identifier under which the server answers.                 |
+| variant        | [str](`str`)                          | The key with the build, such as ``publisher/name@bf16``.       |
+| sha256         | [str](`str`)                          | The SHA-256 of the weights, see `ready`.                       |
+| context_length | [int](`int`)                          | The context length the model is loaded with.                   |
+| endpoint       | [str](`str`)                          | The URL of the server.                                         |
 
 #### Examples {.doc-section .doc-section-examples}
 
@@ -93,7 +84,7 @@ A model that is loaded and checked: what a run records about it.
 from babregen.drivers.lms import KNOWN, Loaded
 
 loaded = Loaded(KNOWN["mistral-5-nano"], "k", "k@bf16", "0" * 64, 65536,
-                "http://127.0.0.1:1234", 12.0)
+                "http://127.0.0.1:1234")
 print(loaded.generator().model, loaded.generator().context_length)
 ```
 

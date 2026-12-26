@@ -718,7 +718,7 @@ DEAD = "http://127.0.0.1:9"  # nothing listens there
 def loaded_as(model, sha=SHA, context_length=131072, endpoint=DEAD):
     """`lms.ready`, replaced by a model that is loaded already at `endpoint`."""
     wanted = lms.KNOWN[lms.DEFAULT_MODEL]
-    found = lms.Loaded(wanted, model, "", sha, context_length, endpoint, 1.0)
+    found = lms.Loaded(wanted, model, "", sha, context_length, endpoint)
     return patch.object(lms, "ready", lambda *args, **kwargs: found)
 
 

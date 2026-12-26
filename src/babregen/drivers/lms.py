@@ -25,7 +25,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,14 +117,13 @@ class Loaded:
         sha256 (str): The SHA-256 of the weights, see `ready`.
         context_length (int): The context length the model is loaded with.
         endpoint (str): The URL of the server.
-        tokens_per_second (float): The speed of the check request.
 
     Examples:
         ```{python}
         from babregen.drivers.lms import KNOWN, Loaded
 
         loaded = Loaded(KNOWN["mistral-5-nano"], "k", "k@bf16", "0" * 64, 65536,
-                        "http://127.0.0.1:1234", 12.0)
+                        "http://127.0.0.1:1234")
         print(loaded.generator().model, loaded.generator().context_length)
         ```
     """
@@ -136,7 +134,6 @@ class Loaded:
     sha256: str
     context_length: int
     endpoint: str
-    tokens_per_second: float
 
     def generator(self, **settings: float | None) -> Generator:
         """The generator of a run with this model; `settings` are further values."""
@@ -336,9 +333,10 @@ def _memory_gb() -> float:
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
 
 
-def _check(model: Known, key: str, length: int, endpoint: str) -> float:
-    """One short request: the tokens per second; a fault if the model does not answer
-    or should reason and does not."""
+def _check(model: Known, key: str, length: int, endpoint: str) -> None:
+    """One short request; a fault if the model does not answer or should reason and does
+    not. No speed is measured: the reply holds no timing of the server, and the wall clock
+    counts the requests of others."""
     made = Generator(
         model=key, context_length=length, max_tokens=4096, session_timeout=600.0
     ).filled()
@@ -350,19 +348,16 @@ def _check(model: Known, key: str, length: int, endpoint: str) -> float:
             endpoint=endpoint,
             say=lambda line: None,
         )
-        started = time.monotonic()
         try:
             session("generate", "What is 17 times 23? Give the number.", 1)
         except SessionAborted as exc:
             raise ExternalToolError(f"the model {key} does not answer: {exc}") from exc
-        seconds = max(time.monotonic() - started, 1e-6)
     record = session.records[0]
     if model.reasons and not record["reasoning_tokens"]:
         raise ExternalToolError(
             f"the model {key} did not reason. Switch reasoning on for it in LM Studio: "
             "without it, it rebuilt 6 of 30 modules in place of 26 of 30."
         )
-    return round(int(record["completion_tokens"]) / seconds, 1)  # type: ignore[call-overload]
 
 
 def holds(model: Known) -> bool:
@@ -502,6 +497,6 @@ def ready(
         )
         length = CONTEXT_LENGTH
     digest = _weights_hash(_downloads() / path, say)
-    speed = _check(model, key, length, endpoint)
-    say(f"model: {key}{model.variant} is ready, {speed} tokens per second")
-    return Loaded(model, key, key + model.variant, digest, length, endpoint, speed)
+    _check(model, key, length, endpoint)
+    say(f"model: {key}{model.variant} is ready")
+    return Loaded(model, key, key + model.variant, digest, length, endpoint)
