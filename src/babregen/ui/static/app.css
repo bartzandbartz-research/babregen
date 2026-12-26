@@ -78,14 +78,14 @@ input:not([type="checkbox"]) { width: 100%; margin: 0.3rem 0 0.5rem; }
 pre {
   margin: 0.4rem 0;
   padding: 0.5rem 0;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 6px;
   font: 13px/1.45 ui-monospace, Menlo, monospace;
 }
-pre.text { white-space: pre-wrap; }
-.line { display: block; min-height: 1.45em; padding: 0 0.7rem; }
+.line { display: block; min-height: 1.45em; padding: 0 0.7rem 0 2.2rem; text-indent: -1.5rem; }
 .mark { background: var(--mark); font-weight: 600; }
 .add { background: var(--add); }
 .del { background: var(--del); }
