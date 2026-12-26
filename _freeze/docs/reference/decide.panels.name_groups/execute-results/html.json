@@ -1,0 +1,12 @@
+{
+  "hash": "d1c00db5260800bc0665e6f90c543f21",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.panels.name_groups\n---\n\n\n\n```python\ndecide.panels.name_groups(piece, ids)\n```\n\nThe piece of `what_failed` with the groups of the intent items `ids` marked as the\nones that the advice names.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                       | Description                    | Default    |\n|--------|------------------------------------------------------------|--------------------------------|------------|\n| piece  | [Mapping](`collections.abc.Mapping`)                       | The piece.                     | _required_ |\n| ids    | [Collection](`collections.abc.Collection`)\\[[str](`str`)\\] | The ids that the advice names. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                     |\n|--------|----------------------------------------------------|---------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: A new piece. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d1ec490b .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.panels import name_groups\n\nprint(name_groups({\"said\": \"1 check failed.\", \"groups\": []}, [])[\"text\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n1 check failed.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.panels.name_groups_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

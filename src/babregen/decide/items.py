@@ -8,9 +8,9 @@ kind of failure of a unit (`coding_items`). Both are built from the records, the
 the run directories, so that they can be built from an archive without its plan. An item
 holds its evidence, and under ``material`` the whole texts that a model reads
 (`babregen.decide.advice`). With an advice that names lines, `advised` gives the evidence
-that shows these lines with `AROUND` lines before and after them. A piece that shows a part
-of a function or of the records holds the whole under ``text``, and says under ``unfold``
-what a view calls it.
+that shows these lines with `AROUND` lines before and after them and marks the records that
+it names. A piece that shows a part of a text holds the whole under ``text``, and says under
+``unfold`` what a view calls it.
 """
 
 from __future__ import annotations
@@ -18,15 +18,17 @@ from __future__ import annotations
 import ast
 import difflib
 import re
+import textwrap
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 
 from babregen._tools import ConfigurationError
 from babregen.context import build_context
-from babregen.decide import runs, words
+from babregen.decide import panels, runs, words
 from babregen.decide.place import AROUND, excerpt, numbered, place, split_lines
 from babregen.limits import KINDS_ASKED
-from babregen.spec import IntentItem, RegenSpec
+from babregen.spec import RegenSpec
 
 __all__ = ["advised", "coding_items", "failure_kinds", "gate_items"]
 
@@ -106,25 +108,121 @@ def _window(source: str, first: int, code: str, marked: set[int]) -> str:
     return "\n".join(shown)
 
 
-def _changed(diff: str) -> str:
-    """Of a diff, the removed and the added lines alone: the code is shown above it."""
-    return "\n".join(
-        row
-        for row in diff.split("\n")
-        if row[:1] in "-+" and row[:3] not in ("---", "+++") and row
+def _replaced(
+    source_lines: Sequence[str], mutant: Mapping
+) -> tuple[int, int, list[str]] | None:
+    """The first and last line of the module that a change replaces and the lines that
+    stand there with the change, or None if the change does not fit this form."""
+    first = int(mutant["line"])
+    condition = mutant.get("operator") == "condition"
+    last = first if condition else int(mutant.get("end_line", first))
+    diff = str(mutant.get("diff", "")).split("\n")[2:]
+    added = [x[1:] for x in diff if x.startswith("+")]
+    if not added or sum(x.startswith("@@") for x in diff) != 1:
+        return None
+    if condition and not source_lines[first - 1].split("#")[0].rstrip().endswith(":"):
+        return None
+    old = source_lines[first - 1]
+    indent = old[: len(old) - len(old.lstrip())]
+    return (
+        first,
+        last,
+        [indent + x for x in textwrap.dedent("\n".join(added)).split("\n")],
     )
 
 
-def _demands(intents: Sequence[IntentItem]) -> dict[str, object]:
-    """The intent items `intents` as a piece of evidence."""
-    return _shown(
-        "What the records demand",
-        "text",
-        "\n".join(f"{i.id}: {i.invariant.strip()}" for i in intents),
-        short="\n".join(f"{i.id}: {' '.join(i.invariant.split())}" for i in intents),
-        wrap=3,
-        unfold="The whole records",
+def _as_diff(rows: str, source: str, mutants: Sequence[Mapping]) -> str | None:
+    """The numbered lines `rows` with each changed line as ``-`` and its changes as ``+``,
+    or None if the changes do not all fit this form."""
+    lines = split_lines(source)
+    found: dict[tuple[int, int], list[tuple[str, list[str]]]] = {}
+    for mutant in mutants:
+        if not (replaced := _replaced(lines, mutant)):
+            return None
+        found.setdefault(replaced[:2], []).append((str(mutant["id"]), replaced[2]))
+    spans = sorted(found)
+    if any(a[1] >= b[0] for a, b in pairwise(spans)):
+        return None
+    made = []
+    for row in rows.split("\n"):
+        number = int(row[2:6]) if row[2:6].strip().isdigit() else 0
+        span = next((s for s in spans if s[0] <= number <= s[1]), None)
+        made.append(f"- {row[2:]}" if span else f"  {row[2:]}" if number else row)
+        if span and number == span[1]:
+            for ident, added in found[span]:
+                label = f"   # {ident}" if len(mutants) > 1 else ""
+                made += [
+                    f"+       {x}{label if n == 0 else ''}" for n, x in enumerate(added)
+                ]
+    return "\n".join(made)
+
+
+def _listed(mutants: Sequence[Mapping]) -> dict[str, object]:
+    """The changes of which not all stand at their place in the code, one after another."""
+    said = [
+        f"{m['id']}, line {m['line']}:\n"
+        + "\n".join(
+            row for row in str(m.get("diff", "")).split("\n")[2:] if row[:1] in "-+"
+        )
+        for m in mutants
+    ]
+    return _shown("The changes", "diff", "\n".join(said))
+
+
+def _code(
+    source: str, file: str, mutants: Sequence[Mapping], also: Sequence[int] = ()
+) -> list[dict[str, object]]:
+    """The function around the changes of a place, with each change at its line."""
+    marked: set[int] = set()
+    for m in mutants:  # of an ``if``, the condition changed, not the block
+        last = "line" if m.get("operator") == "condition" else "end_line"
+        marked.update(range(int(m["line"]), int(m.get(last, m["line"])) + 1))
+    first, code = excerpt(source, marked, also)
+    few = _window(source, first, code, {*marked, *also})
+    whole, short = _as_diff(code, source, mutants), _as_diff(few, source, mutants)
+    fits = whole is not None and short is not None
+    piece = _shown(
+        words.marks("The code", "changed" if fits else "listed"),
+        "change" if fits else "code",
+        whole if fits else code,
+        file,
+        min(marked),
+        short=short if fits else few,
+        unfold="The whole function",
     )
+    return [piece] if fits else [piece, _listed(mutants)]
+
+
+def _records(
+    spec: RegenSpec, unit: str, records: str, path: str, coding: bool, failed=()
+) -> dict[str, object]:
+    """What `babregen.decide.panels.records_panel` needs for the records of a unit: the
+    bundle of a run, or the records as a rebuild of the unit would get them."""
+    where = (
+        path if coding else spec.units[unit].source.relative_to(spec.root).as_posix()
+    )
+    rows = (records if coding else (spec.root / where).read_text("utf-8")).split("\n")
+    mark = "### {}" if coding else 'id = "{}"'
+    lines = {
+        i.id: n
+        for i in spec.units[unit].intent
+        for n, row in enumerate(rows, 1)
+        if row.strip() == mark.format(i.id)
+    }
+    said = (
+        "These are the records that the model got for this rebuild (the bundle). The "
+        "model saw nothing else of this unit."
+        if coding
+        else "These are the records of the unit, as a rebuild would get them (the bundle)."
+    )
+    title = "The records"
+    return {
+        "title": title,
+        "said": said,
+        "path": where,
+        "lines": lines,
+        "failed": failed,
+    }
 
 
 def gate_items(
@@ -178,21 +276,8 @@ def gate_items(
             ident = f"gate-{unit}-{lines[0]}"
             one = answers.get(ident, {}).get("answer") == words.ONE_BY_ONE
             for group in [[m] for m in members] if one else [members]:
-                marked: set[int] = set()
-                for m in group:  # of an ``if``, the condition changed, not the block
-                    last = "line" if m.get("operator") == "condition" else "end_line"
-                    marked.update(range(m["line"], m.get(last, m["line"]) + 1))
-                first, code = excerpt(source, marked)
                 names = [str(m["id"]) for m in group]
-                here = _shown(
-                    words.marks("The code", "changed"),
-                    "code",
-                    code,
-                    module,
-                    first,
-                    unfold="The whole function",
-                )
-                here["short"] = _window(source, first, code, marked)
+                about = _records(spec, unit, records, "", False)
                 item = _item(
                     f"gate-{unit}-{names[0]}" if one else ident,
                     "gate",
@@ -206,36 +291,21 @@ def gate_items(
                         else f"these {len(group)} changes of one place of the code"
                     )
                     + ".",
-                    [here]
-                    + [
-                        _shown(
-                            f"Change {m['id']}",
-                            "diff",
-                            str(m.get("diff", "")),
-                            short=_changed(str(m.get("diff", ""))),
-                        )
-                        for m in group
-                    ]
-                    + (
-                        [_demands(intents)]
-                        if (intents := spec.units[unit].intent)
-                        else []
-                    ),
+                    [
+                        *_code(source, module, group),
+                        panels.records_panel(records, **about),
+                    ],
                     words.GATE,
                     {
                         "records": records,
+                        "about": about,
                         "module": (module, source),
                         "changes": [
                             {
                                 key: m.get(key, "")
-                                for key in (
-                                    "id",
-                                    "line",
-                                    "original",
-                                    "mutated",
-                                    "diff",
-                                )
+                                for key in ("id", "line", "operator", "diff")
                             }
+                            | {"end_line": m.get("end_line", m["line"])}
                             for m in group
                         ],
                     },
@@ -256,26 +326,14 @@ def gate_items(
     return items
 
 
-def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, object]]:
-    """The failing evaluations, the intent items that name them and the diff."""
-    failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
-    said = "\n".join(
-        "\n".join([f.nodeid, *(f"    {line}" for line in f.crash)]) for f in failures
-    )
-    if not said:
-        said = "\n".join(runs.failure_kind(run))
-    few = [
-        row
-        for f in failures[:3]
-        for row in [f.nodeid, *(f"    {line}" for line in f.crash[:1])]
+def _evidence(
+    spec: RegenSpec, unit: str, run: runs.Run, about: dict, records: str
+) -> list[dict[str, object]]:
+    """What failed, the records that the model got and the rebuild against the original."""
+    shown = [
+        panels.what_failed(spec, unit, run),
+        panels.records_panel(records, **about),
     ]
-    if more := max(len(failures) - 3, 0):
-        few.append(f"and {more} more failed evaluation{'s' if more > 1 else ''}")
-    shown = [_shown("What failed", "text", said, short="\n".join(few))]
-    tests = {re.sub(r"\[.*\]$", "", f.nodeid).rsplit("::", 1)[-1] for f in failures}
-    named = [i for i in spec.units[unit].intent if tests & set(i.evaluations)]
-    if named:
-        shown.append(_demands(named))
     final = run.final
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
@@ -325,23 +383,6 @@ def _material(spec: RegenSpec, unit: str, run: runs.Run) -> dict[str, object]:
     }
 
 
-def _section(lines: list[str], at: int) -> tuple[int, int]:
-    """The first and the last line of the ``##`` or ``###`` section of a bundle that
-    holds the line `at`."""
-    heads = [n for n, x in enumerate(lines, 1) if x.startswith(("## ", "### "))]
-    start = max((n for n in heads if n <= at), default=1)
-    return start, min((n for n in heads if n > at), default=len(lines) + 1) - 1
-
-
-def _heading(lines: list[str], first: int) -> str:
-    """The nearest ``##`` or ``###`` heading above the line `first` of a bundle."""
-    for line in reversed(lines[:first]):
-        if line.startswith(("## ", "### ")):
-            said = line.lstrip("#").strip().split(" (")[0]
-            return said[0].lower() + said[1:] if said.startswith("Public") else said
-    return "the start of the bundle"
-
-
 def advised(
     item: Mapping[str, object], advice: Mapping[str, object]
 ) -> list[dict[str, object]]:
@@ -361,92 +402,71 @@ def advised(
         ```{python}
         from babregen.decide.items import advised
 
-        print(advised({"evidence": []}, {"reason": "..."}))
+        item = {"evidence": [], "material": {}, "place": "coding"}
+        print(advised(item, {"reason": "..."}))
         ```
     """
     ranges = {k: advice[k] for k in ("module", "original", "records") if k in advice}
     if "module" not in ranges:  # an original alone gives nothing to compare with
         ranges.pop("original", None)
-    if not ranges:
-        return item["evidence"]  # type: ignore[return-value]
     material: dict = item["material"]  # type: ignore[assignment]
     gate = item["place"] == "gate"
     changes = material.get("changes", [])
-    changed = {int(c["line"]) for c in changes}
 
     def named(key: str) -> range:
         first, last = ranges[key]  # type: ignore[misc]
         return range(int(first), int(last) + 1)
 
-    def code(key: str, title: str, what: str, file: str, path: str) -> dict:
+    def code(key: str, title: str, file: str, path: str) -> dict:
         source, lines = material[key][1], named(key)
-        marked, also = (changed, lines) if changed else (lines, ())
         try:
-            start, whole = excerpt(source, marked, also)
-            few = _window(source, start, whole, {*marked, *also})
+            start, whole = excerpt(source, lines)
+            few = _window(source, start, whole, set(lines))
         except SyntaxError:  # a rebuild that is no Python is shown as text
             rows = split_lines(source)
             low = max(lines[0] - AROUND, 1)
-            whole = numbered(rows, marked, 1, len(rows))
-            few = numbered(rows, marked, low, min(lines[-1] + AROUND, len(rows)))
+            whole = numbered(rows, lines, 1, len(rows))
+            few = numbered(rows, lines, low, min(lines[-1] + AROUND, len(rows)))
         more = {"path": path, "short": few, "unfold": "The whole function"}
-        return _shown(words.marks(title, what), "code", whole, file, lines[0], **more)
+        return _shown(
+            words.marks(title, "named"), "code", whole, file, lines[0], **more
+        )
 
-    shown = []
-    if "module" in ranges:
-        name = material["module"][0]
-        # of a gate the module of the project, of a coding the rebuild of the run
-        if gate:
-            shown.append(code("module", "The code", "changed", name, name))
-        else:
-            path = (list(material.get("paths", ()))[1:] or [""])[0]
-            title = f"The rebuild ({name})"
-            shown.append(code("module", title, "named", "", path))
+    kept: list[dict] = list(item["evidence"])  # type: ignore[call-overload]
+    said = str(advice.get("reason", ""))
+    about = material.get("about", {})
+    ids = [
+        i
+        for i in about.get("lines", {})
+        if re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", said)
+    ]
+    for at, piece in enumerate(kept):
+        if piece.get("kind") == "bundle":
+            lines = ranges.get("records")
+            kept[at] = panels.records_panel(material["records"], named=lines, **about)
+            hit = [s for s in kept[at]["sections"] if s["name"] == "Intent"]
+            ids += [
+                e["name"]
+                for s in hit
+                for e in s["entries"]
+                if "named by the advice" in e["mark"]
+            ]
+    kept = [
+        panels.name_groups(p, ids) if p.get("kind") == "failed" else p for p in kept
+    ]
+    if "module" not in ranges:
+        return kept
+    if gate:
+        name, source = material["module"]
+        lines = named("module")
+        return _code(source, name, changes, lines) + kept[1 + (len(kept) > 2) :]
+    name = material["module"][0]
+    path = (list(material.get("paths", ()))[1:] or [""])[0]
+    shown = [code("module", f"The rebuild ({name})", "", path)]
     if "original" in ranges:
         name = material["original"][0]
-        shown.append(code("original", "The original", "named", name, name))
-    if changes:
-        said = [
-            f"{c['id']}, line {c['line']}: "
-            + (
-                f"{' '.join(str(c['original']).split())} becomes "
-                f"{' '.join(str(c['mutated']).split())}"
-                if c["original"]
-                else " ".join(_changed(str(c["diff"])).split())
-            )
-            for c in changes
-        ]
-        if len(said) > 3:
-            said[2:] = [f"and {len(said) - 2} more"]
-        shown.append(_shown("The changes", "diff", "\n".join(said)))
-    if "records" in ranges:
-        rows = split_lines(material["records"])
-        lines = named("records")
-        start, end = _section(rows, lines[0])
-        end = max(end, lines[-1])
-        title = f"The records, {_heading(rows, lines[0])}"
-        bundle = (material.get("paths") or [""])[0]  # a gate has no file of them
-        low, high = max(lines[0] - AROUND, start), min(lines[-1] + AROUND, end)
-        shown.append(
-            _shown(
-                words.marks(title, "named"),
-                "code",
-                numbered(rows, lines, start, end),
-                "",
-                lines[0],
-                path=bundle,
-                short=numbered(rows, lines, low, high),
-                wrap=8,
-                unfold="The whole section of the records",
-            )
-        )
-    else:
-        shown += [e for e in item["evidence"] if e["title"] == "What the records demand"]  # type: ignore[attr-defined]
-    if failed := material.get("failed"):
-        name = re.sub(r"\[.*\]$", "", failed[0][0]).rsplit("::", 1)[-1]
-        more = f" and {len(failed) - 1} more" if len(failed) > 1 else ""
-        shown.append(_shown("What failed", "text", name + more, inline=True))
-    return shown
+        shown.append(code("original", "The original", name, name))
+    return [p for p in kept if p["title"] != "The rebuild against the original"] + shown
 
 
 def failure_kinds(
@@ -518,6 +538,10 @@ def coding_items(
         for kind, members in failure_kinds(mine)[:KINDS_ASKED]:
             seed, first, model = members[0]
             case = runs.read_run(first)
+            material = _material(spec, unit, case)
+            bundle = str((case.path / "bundle.md").relative_to(spec.root))
+            failed = panels.failed_ids(spec, unit, case)
+            about = _records(spec, unit, str(material["records"]), bundle, True, failed)
             items.append(
                 _item(
                     f"coding-{unit}-{seed}" + (f"-{model}" if model else ""),
@@ -529,9 +553,9 @@ def coding_items(
                     f"{model and f' of {model}'}; "
                     f"{len(members)} of {len(mine)} failed "
                     f"run{'s' if len(mine) > 1 else ''})",
-                    _evidence(spec, unit, case),
+                    _evidence(spec, unit, case, about, str(material["records"])),
                     words.CODING,
-                    _material(spec, unit, case),
+                    material | {"about": about},
                 )
                 | {"seed": seed, "model": model}
                 | {"ids": [i.id for i in spec.units[unit].intent]}

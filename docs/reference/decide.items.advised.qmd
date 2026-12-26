@@ -24,5 +24,6 @@ The evidence of a question whose advice names lines.
 ```{python}
 from babregen.decide.items import advised
 
-print(advised({"evidence": []}, {"reason": "..."}))
+item = {"evidence": [], "material": {}, "place": "coding"}
+print(advised(item, {"reason": "..."}))
 ```

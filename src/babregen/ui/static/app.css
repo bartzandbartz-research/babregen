@@ -101,6 +101,12 @@ pre {
 .hunk { color: var(--quiet); }
 
 summary { cursor: pointer; margin: 1rem 0; }
+details.group, details.row { margin: 0.3rem 0; }
+details.group > summary, details.row > summary { margin: 0.2rem 0; }
+details.group > :not(summary), details.row > :not(summary) { margin-left: 1rem; }
+.count { color: var(--quiet); font-size: 0.85em; }
+.marked { background: var(--mark); border-radius: 4px; padding: 0 0.3em; font-size: 0.85em; }
+.plain { display: block; margin-left: 1rem; font: 13px/1.45 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
 table { border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 0.3rem 1rem 0.3rem 0; }
 

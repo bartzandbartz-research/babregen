@@ -1,0 +1,12 @@
+{
+  "hash": "93481f3bd565e6515fb97f660fdf38bf",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.panels.failed_ids\n---\n\n\n\n```python\ndecide.panels.failed_ids(spec, unit, run)\n```\n\nThe intent items of which an evaluation failed in a run.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                             | Description                 | Default    |\n|--------|------------------------------------------------------------------|-----------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                           | The records of the project. | _required_ |\n| unit   | [str](`str`)                                                     | The unit.                   | _required_ |\n| run    | [runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`) | The failed run.             | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                       |\n|--------|--------------------------------|---------------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: Their ids in the order of the records. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                          |\n|--------|--------------------------------------------|--------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If the run directory cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#eca33701 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.panels import failed_ids\n\nprint(failed_ids.__name__)  # it reads the run of a study\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nfailed_ids\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.panels.failed_ids_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

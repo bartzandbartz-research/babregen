@@ -69,9 +69,94 @@ def _row(kind: str, line: str) -> str:
     mark = ""
     if kind == "code" and line.startswith(">"):
         mark = " mark"
+    elif kind == "change":
+        mark = {"+": " add", "-": " del"}.get(line[:1], "")
     elif kind == "diff" and not line.startswith(("--- ", "+++ ")):
         mark = {"+": " add", "-": " del", "@": " hunk"}.get(line[:1], "")
     return f'<span class="line{mark}">{escape(line)}</span>'
+
+
+def _fold(summary: str, body: str, opened: object, kind: str = "group") -> str:
+    state = " open" if opened else ""
+    return (
+        f'<details class="{kind}"{state}><summary>{summary}</summary>{body}</details>'
+    )
+
+
+def _mark(said: object) -> str:
+    return f' <span class="marked">{escape(str(said))}</span>' if said else ""
+
+
+def _failed(piece: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
+    """The failed evaluations, grouped by intent item; each row opens its details."""
+    groups = []
+    for group in piece["groups"]:
+        rows = []
+        for one in group["rows"]:
+            cases = ", ".join(one["cases"])
+            cases = f", {len(one['cases'])} cases: {cases}" if cases else ""
+            summary = (
+                f"{link(one['name'], one['test'])}{escape(cases)}"
+                f'<span class="plain">{escape(one["line"])}</span>'
+            )
+            links = [
+                link(f"the {what} at line {at.rsplit(':', 1)[1]}", at)
+                for what, at in (("test", one["test"]), ("rebuild", one["rebuild"]))
+                if at
+            ]
+            body = f"<p>Open {' or '.join(links)}.</p>" if links else ""
+            body += _body("code", one["code"], find, ids, tip) if one["code"] else ""
+            body += _body("", one["pytest"], find, ids, tip)
+            rows.append(_fold(summary, body, False, "row"))
+        head = inline(f"{group['id']} {group['sentence']}", find, ids, tip)
+        count = len(group["rows"])
+        head += f' <span class="count">{count} evaluation{"s" if count > 1 else ""} failed</span>'
+        head += _mark("the advice names it" if group["named"] else "")
+        groups.append(_fold(head, "".join(rows), group["open"]))
+    return (
+        f'<section class="piece"><h3>What failed</h3>{_p(piece["said"])}'
+        f"{_p(piece['start'], 'key')}{''.join(groups)}</section>"
+    )
+
+
+def _bundle(piece: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
+    """The records that a model was given, as sections that fold."""
+
+    def head(part: Mapping) -> str:
+        name = inline(part["name"], find, ids, tip)
+        return (
+            f'{name} <span class="count">{part["count"]} lines</span>'
+            f"{_mark(part['mark'])}"
+        )
+
+    def body(part: Mapping) -> str:
+        whole = f'<div class="prose">{rich(part["body"], find, ids, tip)}</div>'
+        if not part["window"]:
+            return whole
+        passage = _body("code", part["window"], find, ids, tip)
+        return passage + _fold("The whole section", whole, False)
+
+    def entry(part: Mapping) -> str:
+        fields = "".join(
+            f"<dt>{escape(label)}</dt><dd>{inline(value, find, ids, tip)}</dd>"
+            for label, value in part["fields"]
+        )
+        opened = link("Open this item", part["at"]) if part["at"] else ""
+        return _fold(head(part), f"<dl>{fields}</dl><p>{opened}</p>", part["open"])
+
+    shown = "".join(
+        _fold(
+            head(part),
+            "".join(map(entry, part["entries"])) if "entries" in part else body(part),
+            part["open"],
+        )
+        for part in piece["sections"]
+    )
+    path = str(piece["path"])
+    return (
+        f'<section class="piece"><h3>{escape(piece["title"])} <span class="file">'
+        f"({link(path, path)})</span></h3>{_p(piece['said'])}{shown}</section>"
+    )
 
 
 def _piece(
@@ -82,6 +167,9 @@ def _piece(
     tip: str = "",
 ) -> str:
     """One piece of evidence; its file is a link that opens it at its line."""
+    if piece.get("kind") in ("failed", "bundle"):
+        draw = _failed if piece["kind"] == "failed" else _bundle
+        return draw(piece, find, ids, tip)
     title = inline(str(piece["title"]), find)
     if piece.get("inline"):
         return f"<p><b>{title}:</b> {inline(text, find, ids, tip)}</p>"

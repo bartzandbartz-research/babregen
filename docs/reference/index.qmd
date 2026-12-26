@@ -105,6 +105,10 @@ Where a study stands and what comes next.
 | [ui.markup.link](ui.markup.link.qmd#babregen.ui.markup.link) | A link that opens the place `at` (``path:line``) in the editor. |
 | [ui.markup.finder](ui.markup.finder.qmd#babregen.ui.markup.finder) | What finds the file or the test that a word names in a project. |
 | [ui.markup.Find](ui.markup.Find.qmd#babregen.ui.markup.Find) | The place of a name as ``path:line``, or ``""`` if the name is no file and no test. |
+| [decide.panels.records_panel](decide.panels.records_panel.qmd#babregen.decide.panels.records_panel) | The records that a model was given, as sections that fold. |
+| [decide.panels.what_failed](decide.panels.what_failed.qmd#babregen.decide.panels.what_failed) | The failed evaluations of a run, grouped by the intent item that names them. |
+| [decide.panels.name_groups](decide.panels.name_groups.qmd#babregen.decide.panels.name_groups) | The piece of `what_failed` with the groups of the intent items `ids` marked as the |
+| [decide.panels.failed_ids](decide.panels.failed_ids.qmd#babregen.decide.panels.failed_ids) | The intent items of which an evaluation failed in a run. |
 | [walk.ids_said](walk.ids_said.qmd#babregen.walk.ids_said) | What the ids in the texts of a question are, or ``""`` if it has none. |
 | [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one block for each thing that was said. |
 | [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, the account of a finished |

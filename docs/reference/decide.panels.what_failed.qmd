@@ -1,0 +1,36 @@
+# decide.panels.what_failed { #babregen.decide.panels.what_failed }
+
+```python
+decide.panels.what_failed(spec, unit, run, named=())
+```
+
+The failed evaluations of a run, grouped by the intent item that names them.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                             | Description                                        | Default    |
+|--------|------------------------------------------------------------------|----------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                           | The records of the project.                        | _required_ |
+| unit   | [str](`str`)                                                     | The unit.                                          | _required_ |
+| run    | [runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`) | The failed run.                                    | _required_ |
+| named  | [Collection](`collections.abc.Collection`)\[[str](`str`)\]       | The ids of the intent items that the advice names. | `()`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                      |
+|--------|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The piece of kind ``failed``: ``said`` in one sentence, the ``groups`` in the order of the records, each with ``id``, ``sentence``, ``named``, ``open`` and ``rows``, and the same as ``short`` and ``text``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                          |
+|--------|--------------------------------------------|--------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the run directory cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.panels import what_failed
+
+print(what_failed.__name__)  # it reads the run of a study
+```

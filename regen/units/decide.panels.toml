@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The two lists of a judgement that fold: what failed in a rebuild, grouped by intent item, and
+the records that a model was given."""
+pace = "slow"
+public = ["failed_ids", "name_groups", "records_panel", "what_failed"]
+depends_on = ["babregen.decide.place", "babregen.decide.runs", "babregen.spec"]
+evaluations = ["tests/test_regen_eval_decide_panels.py"]
+unit_tests = []
+
+[[intent]]
+id = "PANEL-1"
+scope = "what_failed, failed_ids, name_groups"
+invariant = """
+The failed evaluations are grouped by the intent item that names them, in the order of the
+records, those of no item last. Each stands once, its parameter cases folded, with one plain
+line that says how it failed: the expected and the returned value, the error that was expected
+and not raised, or the error in the rebuild with its line. Its test, the failing line, the
+output of pytest and the line of the rebuild are its details. The first group is open, and a
+group that the advice names is marked."""
+reason = """
+A list of test names says nothing about why they failed, and a person who is new to the method
+cannot read the output of pytest to find out."""
+evaluations = [
+    "test_failures_are_grouped_by_intent_item_with_one_plain_line_each",
+    "test_a_plain_line_says_how_an_evaluation_failed",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "PANEL-2"
+scope = "records_panel"
+invariant = """
+The records are all the sections of the bundle that the model was given, each with its number
+of lines. Each intent item is its own entry with its fields and the place that opens it. A
+section or item that the advice names is open and marked, and an item whose evaluations failed
+says so. A heading inside fenced code starts no section."""
+reason = """
+A person cannot judge the records from the passage that a model picked out of them."""
+evaluations = ["test_the_records_are_the_whole_bundle_as_sections"]
+decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_panels.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

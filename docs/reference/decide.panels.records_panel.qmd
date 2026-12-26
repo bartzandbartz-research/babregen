@@ -1,0 +1,44 @@
+# decide.panels.records_panel { #babregen.decide.panels.records_panel }
+
+```python
+decide.panels.records_panel(
+    text,
+    *,
+    title,
+    said,
+    path,
+    lines,
+    named=None,
+    failed=(),
+)
+```
+
+The records that a model was given, as sections that fold.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                               | Description                                                  | Default    |
+|--------|--------------------------------------------------------------------|--------------------------------------------------------------|------------|
+| text   | [str](`str`)                                                       | The bundle.                                                  | _required_ |
+| title  | [str](`str`)                                                       | The title of the piece.                                      | _required_ |
+| said   | [str](`str`)                                                       | The sentence on top of it.                                   | _required_ |
+| path   | [str](`str`)                                                       | The file that an item is opened in, relative to the root.    | _required_ |
+| lines  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [int](`int`)\] | The line of each intent item in that file, by its id.        | _required_ |
+| named  | [tuple](`tuple`)\[[int](`int`), [int](`int`)\] \| None             | The first and last line of the bundle that the advice names. | `None`     |
+| failed | [Collection](`collections.abc.Collection`)\[[str](`str`)\]         | The ids of the intent items whose evaluations failed.        | `()`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                |
+|--------|----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The piece of kind ``bundle`` with ``sections``: ``name``, ``count`` of lines, ``open``, ``mark``, ``body``, and for Intent ``entries``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.panels import records_panel
+
+piece = records_panel("## Purpose\n\nAdds.\n", title="t", said="s", path="",
+                      lines={})
+print([s["name"] for s in piece["sections"]])
+```

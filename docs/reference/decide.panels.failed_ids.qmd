@@ -1,0 +1,35 @@
+# decide.panels.failed_ids { #babregen.decide.panels.failed_ids }
+
+```python
+decide.panels.failed_ids(spec, unit, run)
+```
+
+The intent items of which an evaluation failed in a run.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                             | Description                 | Default    |
+|--------|------------------------------------------------------------------|-----------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                           | The records of the project. | _required_ |
+| unit   | [str](`str`)                                                     | The unit.                   | _required_ |
+| run    | [runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`) | The failed run.             | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                       |
+|--------|--------------------------------|---------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: Their ids in the order of the records. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                          |
+|--------|--------------------------------------------|--------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the run directory cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.panels import failed_ids
+
+print(failed_ids.__name__)  # it reads the run of a study
+```

@@ -9,6 +9,7 @@ public = ["advised", "coding_items", "gate_items", "failure_kinds"]
 depends_on = [
     "babregen._tools",
     "babregen.context",
+    "babregen.decide.panels",
     "babregen.decide.place",
     "babregen.decide.runs",
     "babregen.decide.words",
@@ -26,7 +27,7 @@ gate_items gives one question for each place of a unit at which mutants survived
 of the place and each change, and one question for each change of a place that was answered one
 by one. coding_items gives one question for each of the three kinds of failure of a unit that have the
 most runs, the kind with the most first, shows the run with the
-smallest seed with its failing evaluations, the intent items that name them and the difference to
+smallest seed with what failed, the records and the difference to
 the original, and says how many runs the case stands for; the kinds are counted over all models,
 and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run
 directories and no plan. An item holds under material the whole texts that a model reads: the
@@ -47,11 +48,11 @@ scope = "gate_items, coding_items"
 invariant = """
 Each piece of evidence holds its full text, and a short form where the full text is long. Of
 the code the short form is the whole signature of the function and at most eight lines before the
-first and after the last changed line, every changed line marked, without an unchanged
-docstring. Of a change it is its removed and added lines alone, since the code stands above
-it. Of the failures it is at most three, each with its name and one line. Of the
-difference to the original it is at most 60 lines with eight lines around each change,
-without blank lines and spaces at line ends. A question of the gate shows the intent items
+first and after the last changed line, without an unchanged docstring. Each change stands at its
+line, the removed line marked with - and the added one with + and the id of the change; only if
+one of them does not fit there, every changed line is marked and the changes follow one after
+another. Of the difference to the original it is at most 60 lines with eight lines around each
+change, without blank lines and spaces at line ends. A question of the gate shows the records
 of its unit."""
 reason = """
 A person decides from the changed place in its function and from the sentences of the
@@ -59,7 +60,7 @@ records. A walked study cut off the changed lines of a function after its docstr
 another the passages were too short to decide."""
 evaluations = [
     "test_the_code_is_shown_around_the_changed_lines",
-    "test_a_change_is_shown_by_its_removed_and_added_lines",
+    "test_a_change_is_shown_at_its_place_in_the_code",
     "test_a_long_failed_case_has_a_short_form",
 ]
 decisions = ["walk-to-the-next-decision"]
@@ -69,13 +70,12 @@ id = "ITEM-1"
 scope = "advised"
 invariant = """
 advised shows the lines that an advice names, marked, with eight lines before and after them
-inside their function or their section of the records: the code of the module or of the
-rebuild, for a coding the original, which is shown only beside the rebuild, and the records
-under the heading that stands above them. Each of these pieces holds the whole function or
-section under text. The title says what the mark means. For a gate it shows the changes,
-the first two and the count of the rest, and for a coding the first failed evaluation and
-the count of the rest. A rebuild that is no Python is shown as text. An advice without a line
-range leaves the evidence of the item."""
+inside their function: the code of the module or of the rebuild, and for a coding the original,
+which is shown only beside the rebuild. Each of these pieces holds the whole function under
+text, and the title says what the mark means. In the records it marks and opens the sections and
+intent items that hold the named lines, and it marks the groups of failed evaluations whose
+intent item the advice names. A rebuild that is no Python is shown as text. An advice without a
+line range for the code leaves the code of the item."""
 reason = """
 A person who is new to the method cannot test an advice against three lines without what
 stands around them."""

@@ -86,6 +86,18 @@ name that has to be searched for."""
 evaluations = ["test_the_marks_of_a_text_are_rendered_and_names_are_links"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "RENDER-6"
+scope = "panel_html"
+invariant = """
+What failed is a list of groups that fold, one for each intent item, and each evaluation in it
+opens its details; the records are a list of their sections that fold. What the piece marks
+as open is open."""
+reason = """
+A person looks at one failure and one sentence at a time."""
+evaluations = ["test_what_failed_and_the_records_fold_into_groups"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/server.py"
 kind = "code"

@@ -1,0 +1,29 @@
+# decide.panels.name_groups { #babregen.decide.panels.name_groups }
+
+```python
+decide.panels.name_groups(piece, ids)
+```
+
+The piece of `what_failed` with the groups of the intent items `ids` marked as the
+ones that the advice names.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                       | Description                    | Default    |
+|--------|------------------------------------------------------------|--------------------------------|------------|
+| piece  | [Mapping](`collections.abc.Mapping`)                       | The piece.                     | _required_ |
+| ids    | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The ids that the advice names. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                     |
+|--------|----------------------------------------------------|---------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: A new piece. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.panels import name_groups
+
+print(name_groups({"said": "1 check failed.", "groups": []}, [])["text"])
+```

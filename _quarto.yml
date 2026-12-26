@@ -248,6 +248,14 @@ website:
                 file: docs/reference/ui.markup.link.qmd
               - text: "finder"
                 file: docs/reference/ui.markup.finder.qmd
+              - text: "records_panel"
+                file: docs/reference/decide.panels.records_panel.qmd
+              - text: "what_failed"
+                file: docs/reference/decide.panels.what_failed.qmd
+              - text: "name_groups"
+                file: docs/reference/decide.panels.name_groups.qmd
+              - text: "failed_ids"
+                file: docs/reference/decide.panels.failed_ids.qmd
               - text: "ids_said"
                 file: docs/reference/walk.ids_said.qmd
               - text: "talk_html"
@@ -756,6 +764,10 @@ quartodoc:
         - ui.markup.link
         - ui.markup.finder
         - ui.markup.Find
+        - decide.panels.records_panel
+        - decide.panels.what_failed
+        - decide.panels.name_groups
+        - decide.panels.failed_ids
         - walk.ids_said
         - ui.render.talk_html
         - ui.render.panel_html

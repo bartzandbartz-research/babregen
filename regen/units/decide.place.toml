@@ -62,3 +62,11 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/decide/advice.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/panels.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

@@ -164,7 +164,7 @@ def test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked(tmp_
     assert "(seed 1; 2 of 2 failed runs)" in item["question"]
     shown = {e["title"]: e["text"] for e in item["evidence"]}
     assert "test_add" in shown["What failed"]
-    assert "add(a, b) == a + b" in shown["What the records demand"]
+    assert shown["The records"].startswith("## Intent")
     assert "+    return a" in shown["The rebuild against the original"]
 
 

@@ -159,3 +159,11 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/panels.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_panels.py"
+kind = "test"

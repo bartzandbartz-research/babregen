@@ -190,3 +190,50 @@ def test_the_marks_of_a_text_are_rendered_and_names_are_links():
     assert "`" not in html and 'class="id"' in html
     panel = panel_html({"decision": asked}, 0.0)
     assert "PAR-1 is the first intent item of the unit calc" in panel
+
+
+def test_what_failed_and_the_records_fold_into_groups():
+    row = {
+        "name": "test_add",
+        "cases": ["1", "2"],
+        "line": "wrong value: expected <2>, got 3",
+        "test": "tests/t.py:5",
+        "code": "    5  def test_add():",
+        "pytest": "E assert 3 == 2",
+        "rebuild": "regen/runs/a/calc-1.py:4",
+    }
+    group = {
+        "id": "CAL-1",
+        "sentence": "Adds.",
+        "named": True,
+        "open": True,
+        "rows": [row],
+    }
+    failed = {"title": "What failed", "kind": "failed", "said": "s", "start": "t"}
+    records = {
+        "title": "The records",
+        "kind": "bundle",
+        "said": "All of it.",
+        "path": "r.md",
+        "sections": [
+            {
+                "name": "Purpose",
+                "count": 1,
+                "open": False,
+                "mark": "",
+                "body": "Adds `a`.",
+                "window": "",
+            }
+        ],
+    }
+    same = {"short": "s", "text": "s"}
+    made = question(evidence=[failed | same | {"groups": [group]}, records | same])
+    html = panel_html({"decision": made}, 0.0)
+    assert '<details class="group" open>' in html and '<details class="row">' in html
+    assert "the advice names it" in html and "2 cases: 1, 2" in html
+    assert "expected &lt;2&gt;" in html and 'data-at="regen/runs/a/calc-1.py:4"' in html
+    assert (
+        "Purpose" in html
+        and "Adds <code>a</code>." in html
+        and 'data-at="r.md"' in html
+    )
