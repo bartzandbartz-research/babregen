@@ -46,9 +46,7 @@ from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
 from babregen.decide.answers import FILE as ANSWERS
 from babregen.decide.answers import LOG, Answers, add_advice, add_decision
-from babregen.decide.answers import count as count_followed
 from babregen.decide.answers import read as read_answers
-from babregen.decide.answers import said as said_followed
 from babregen.decide.items import advised
 from babregen.decide.words import AGAIN_HINT, CASE_HINT, NOTED, ONE_BY_ONE
 from babregen.drivers import lms
@@ -298,12 +296,11 @@ def progress_said(running: Mapping, now: float) -> str:
     )
 
 
-def runs_said(units: list[dict], place: str) -> list[str]:
+def runs_said(units: list[dict]) -> list[str]:
     """The sentences around the runs of a study: what a run is, and what to do next.
 
     Args:
         units: The entries ``units`` of the results of the state document.
-        place: The place of the walk.
 
     Returns:
         list[str]: What a run is first, what to do now last, and between them the note
@@ -313,7 +310,7 @@ def runs_said(units: list[dict], place: str) -> list[str]:
         ```{python}
         from babregen.walk import runs_said
 
-        print(runs_said([{"stop": "open"}], "rebuilds")[-1])
+        print(runs_said([{"stop": "open"}])[-1])
         ```
     """
     said = [RUN_SAID]
@@ -322,15 +319,10 @@ def runs_said(units: list[dict], place: str) -> list[str]:
         said.append(TIME_NOTE)
     if "open" in stops:
         now = "nothing. The study goes on and asks you when it needs you."
-    elif place != "done":
+    else:
         now = (
             "answer the questions when they come, about changes of the code that no "
             "test noticed and about failed rebuilds."
-        )
-    else:
-        now = (
-            "where a rebuild failed or you said that a test is missing, improve the "
-            "records or the tests. A new study then shows whether fewer rebuilds fail."
         )
     return [*said, f"What to do now: {now}"]
 
@@ -1184,22 +1176,13 @@ class _Walk:
         account = write_account(spec, ui, facts)
         if changed := [f for f in account if not _git.is_committed_clean(self.root, f)]:
             _git.commit(self.root, changed, f"chore(study): the account, {ui.study}")
-        made = document(self.found)
-        units = made["results"]["units"]  # type: ignore[index]
-        about, *after = runs_said(units, "done")
-        lines = ["The study is complete.", about]
-        lines += [
-            f"  {short_name(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
-            for u in units
-        ]
-        stored = read_answers(self.root / ui.study_dir)
-        if counted := said_followed(count_followed(stored)):
-            lines.append(counted)
-        lines.append(
-            f"The results are in {ui.study_dir}. The written account of a study comes "
-            "in a later version of babregen."
+        said = (self.root / ui.study_dir / "account.md").read_text(encoding="utf-8")
+        self.tell(
+            "The study is complete, and this is its account. It is also in "
+            f"{ui.study_dir}: account.md holds the text, account.svg the chart and "
+            "account.json every number.",
+            account={"text": said},
         )
-        self.tell("\n".join([*lines, *after]))
         return False
 
     def fault(self) -> bool:

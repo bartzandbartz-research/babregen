@@ -303,3 +303,16 @@ kind = "doc"
 [[consumers]]
 ref = "tests/test_regen_eval_account.py"
 kind = "test"
+
+[[intent]]
+id = "WALK-15"
+scope = "walk, View"
+invariant = """
+At a finished study the walk writes and commits the account and says the headline that it is
+complete, with the text of the account in the state document. The terminal prints that text
+and names the files, and the page shows the chart and the text in its panel."""
+reason = """
+The person who started the study must see what it found and what to do next without opening a
+file."""
+evaluations = ["test_the_walk_ends_with_the_account"]
+decisions = ["account-in-place-of-the-report"]

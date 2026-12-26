@@ -255,18 +255,16 @@ Noted as a mistake of the model, so the records can stay, in
 regen/runs/study/decisions.toml; to change your answer, delete the block with id
 "coding-samplepkg.core.calc-2" there, and babregen asks you again.
 Your answers are committed.
-The study is complete.
-A run is one attempt of the model to write a unit anew from its records (a rebuild). It
-is accepted if the new module passes the tests.
+The study is complete, and this is its account. It is also in regen/runs/study:
+account.md holds the text, account.svg the chart and account.json every number.
+ The account of the study "study" of samplepkg
+...
+ 1 The rebuilds
+...
   core.calc: 5 of 6 runs failed. It stopped because a unit stops at 5 failed runs. About
      80% of rebuilds would fail; with 6 runs, the true share can lie anywhere between
      36% and 100%.
-You followed the advice in 2 of 2 questions. You asked for a second answer once, and it
-did not differ. These counts do not show whether the advice was right.
-The results are in regen/runs/study. The written account of a study comes in a later
-version of babregen.
-What to do now: where a rebuild failed or you said that a test is missing, improve the
-records or the tests. A new study then shows whether fewer rebuilds fail.
+...
 ```
 
 ## The advice
@@ -333,4 +331,19 @@ your answers.
 The file `regen/runs/state.json` says where the study stands, for a program that watches
 it; `babregen` writes it and never reads it to decide anything.
 
-The written account of a study is not yet part of this command.
+## The account
+
+When the last question is answered, `babregen` prints the account of the study, writes it into
+the study directory and commits it:
+
+| file | holds |
+|:--|:--|
+| `account.md` | the text that the terminal and the page show |
+| `account.svg` | the chart: one square for each run, one column for each seed, and the share of failing rebuilds on one scale |
+| `account.json` | every number, for other programs |
+
+The text has fixed headings and fixed sentences, and code computes every number in it. No
+model writes a word of it. It says for each unit how many rebuilds failed, how many planted
+faults your tests noticed, what you answered, what to do next and what the study cannot
+show. A new call of `babregen` changes nothing in it unless other files of the study have
+changed.

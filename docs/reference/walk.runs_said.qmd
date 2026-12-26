@@ -1,7 +1,7 @@
 # walk.runs_said { #babregen.walk.runs_said }
 
 ```python
-walk.runs_said(units, place)
+walk.runs_said(units)
 ```
 
 The sentences around the runs of a study: what a run is, and what to do next.
@@ -11,7 +11,6 @@ The sentences around the runs of a study: what a run is, and what to do next.
 | Name   | Type                             | Description                                                 | Default    |
 |--------|----------------------------------|-------------------------------------------------------------|------------|
 | units  | [list](`list`)\[[dict](`dict`)\] | The entries ``units`` of the results of the state document. | _required_ |
-| place  | [str](`str`)                     | The place of the walk.                                      | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -24,5 +23,5 @@ The sentences around the runs of a study: what a run is, and what to do next.
 ```{python}
 from babregen.walk import runs_said
 
-print(runs_said([{"stop": "open"}], "rebuilds")[-1])
+print(runs_said([{"stop": "open"}])[-1])
 ```

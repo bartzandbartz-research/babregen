@@ -84,7 +84,7 @@ def _share(unit: Mapping, x: float, y: float, width: float) -> str:
 def _svg(width: float, height: float, said: str, drawn: Sequence[str]) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:g}" height="{height:g}" '
-        f'role="img" aria-label="{escape(said)}">{"".join(drawn)}</svg>'
+        f'viewBox="0 0 {width:g} {height:g}" role="img" aria-label="{escape(said)}">{"".join(drawn)}</svg>'
     )
 
 
@@ -176,7 +176,9 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
         for seed, x in columns.items():
             if len({mine[seed] for mine in by_seed if mine.get(seed) is not None}) > 1:
                 differs = True
-                drawn.append(f'<path class="mark" d="M{x + 7:g} {y - 6:g}l5 7h-10z"/>')
+                drawn.append(
+                    f'<path class="differ" d="M{x + 7:g} {y - 6:g}l5 7h-10z"/>'
+                )
         y += 8
     for part, label in ((0, "0 %"), (0.5, "50 %"), (1, "100 %")):
         drawn.append(_text(share + part * _SCALE, y + 10, label, "middle"))

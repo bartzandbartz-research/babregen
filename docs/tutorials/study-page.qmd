@@ -43,7 +43,9 @@ record as its approver and commits both. Nothing is pushed.
 While the study runs, the panel shows the current rebuild with its time, and one row of
 squares for each unit, one square for each run. Sentences on
 the panel say what a run, a square and the line beside them are, why a unit stopped, what its
-failure rate and the range of the rate mean, and at the end what to do now.
+failure rate and the range of the rate mean, and what to do now. At the end the panel shows the
+account of the study with its chart. It is the text of `account.md` in the study directory,
+beside `account.svg` and `account.json`.
 
 You need not watch. When a question has waited for 60 seconds, the terminal rings its bell,
 and on macOS you get one notification. The title of the tab begins with `Needs you:`.

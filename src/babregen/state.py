@@ -284,6 +284,7 @@ def document(
     model: Mapping[str, object] | None = None,
     running: Mapping[str, object] | None = None,
     decision: Mapping[str, object] | None = None,
+    account: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     """The state of a study as one object, which JSON can hold.
 
@@ -294,11 +295,12 @@ def document(
         model: The loaded model.
         running: What runs now.
         decision: The question that waits for the person.
+        account: The account of a finished study, with its ``text``.
 
     Returns:
         dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``,
             ``study``, ``place``, ``headline``, ``pid``, ``steps``, ``model``,
-            ``running``, ``decision`` and ``results``.
+            ``running``, ``decision``, ``account`` and ``results``.
 
     Examples:
         ```{python}
@@ -339,6 +341,7 @@ def document(
         "model": model and dict(model),
         "running": running and dict(running),
         "decision": decision and dict(decision),
+        "account": account and dict(account),
         "results": _results(found),
     }
 

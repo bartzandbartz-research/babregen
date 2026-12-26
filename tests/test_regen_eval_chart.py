@@ -42,11 +42,11 @@ def test_a_column_is_a_seed_and_a_mark_says_where_two_rows_differ():
     ok, bad = places(svg, "ok"), places(svg, "bad")
     (failed,) = bad[:1]
     assert failed[0] == ok[1][0] > ok[0][0]  # seed 2 stands below seed 2
-    assert svg.count('class="mark"') == 1 and "triangle" in svg
+    assert svg.count('class="differ"') == 1 and "triangle" in svg
     assert "0 of 2 failed" in svg and "1 of 2 failed" in svg
     assert svg.count(">0 %</text>") == svg.count(">100 %</text>") == 1  # one scale
     same = figure([arm("a", True), arm("b", True)])
-    assert 'class="mark"' not in same and "<style>" not in same
+    assert 'class="differ"' not in same and "<style>" not in same
 
 
 def test_a_legend_stands_only_beside_two_kinds_of_runs():

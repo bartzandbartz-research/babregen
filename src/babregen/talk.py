@@ -138,11 +138,20 @@ class Terminal:
         if headline != self.headline:
             self.headline = headline
             self._print(_wrapped(headline))
+            if account := state.get("account"):
+                self._account(str(account["text"]))  # type: ignore[index]
         if running is not None and self.out.isatty():
             self.running = dict(running)  # type: ignore[call-overload]
             if self.ticker is None or not self.ticker.is_alive():
                 self.ticker = threading.Thread(target=self._tick, daemon=True)
                 self.ticker.start()
+
+    def _account(self, text: str) -> None:
+        """Print the account without the marks of its headings and lists."""
+        for line in text.rstrip("\n").split("\n"):
+            if line.startswith("- "):
+                line = "  " + line[2:]
+            self._print(_wrapped(line.lstrip("# ") if line[:1] == "#" else line))
 
     def open(self, path: Path, line: int = 0) -> bool:
         """Open the file in VS Code, if it is there."""

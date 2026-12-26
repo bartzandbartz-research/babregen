@@ -9,6 +9,7 @@ state.document(
     model=None,
     running=None,
     decision=None,
+    account=None,
 )
 ```
 
@@ -24,12 +25,13 @@ The state of a study as one object, which JSON can hold.
 | model    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The loaded model.                                      | `None`     |
 | running  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | What runs now.                                         | `None`     |
 | decision | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The question that waits for the person.                | `None`     |
+| account  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] \| None       | The account of a finished study, with its ``text``.    | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                               | Description                                                                                                                                                                             |
-|--------|----------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``, ``study``, ``place``, ``headline``, ``pid``, ``steps``, ``model``, ``running``, ``decision`` and ``results``. |
+| Name   | Type                                               | Description                                                                                                                                                                                          |
+|--------|----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``, ``study``, ``place``, ``headline``, ``pid``, ``steps``, ``model``, ``running``, ``decision``, ``account`` and ``results``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

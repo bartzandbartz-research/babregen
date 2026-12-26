@@ -9,6 +9,7 @@ A fake ``lms`` and a fake model server stand for LM Studio.
 from __future__ import annotations
 
 import fcntl
+import io
 import shutil
 import signal
 import threading
@@ -34,6 +35,8 @@ from babregen.studyplan import (
     model_tag,
     write_ui,
 )
+from babregen.talk import Terminal
+from babregen.ui.render import panel_html
 from babregen.walk import (
     Answer,
     advice_said,
@@ -68,7 +71,8 @@ class Person:
         return True
 
     def show(self, state):
-        self.lines.append(state["headline"])
+        said = state.get("account")
+        self.lines.append(state["headline"] + (f"\n{said['text']}" if said else ""))
 
     def ask(self, decision):
         self.asked.append(decision)
@@ -363,7 +367,8 @@ def test_a_study_of_one_model_does_not_name_it_in_its_runs(tmp_path, model):
     assert places(root) == ["core.calc-full-seed1-try1"]
     tag = model_tag(KEY)
     arms = [q["question"] for q in person.asked if q["id"] != "plan"]
-    ran = [line for line in person.lines if "calc" in line]
+    ran = [line for line in person.lines[:-1] if "calc" in line]
+    assert "\n- core.calc: " in person.lines[-1]  # the account names no arm
     assert arms and ran and not [text for text in arms + ran if tag in text]
     assert state.document(state.position(root))["results"]["units"][0]["model"] == ""
 
@@ -632,24 +637,35 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
 
 
 def test_the_runs_say_what_they_are_and_what_to_do_next(tmp_path, model):
+    for stop, start in (("open", "nothing."), ("runs", "answer the questions")):
+        said = runs_said([{"stop": stop}])
+        assert said[0].startswith("A run is one attempt")
+        assert said[-1].startswith(f"What to do now: {start}")
+    assert "description" in runs_said([{"stop": "time"}])[1]
+
+
+def test_the_walk_ends_with_the_account(tmp_path, model):
     root = project(tmp_path / "demo")
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
+    printed = io.StringIO()
+    view = Terminal(read=lambda _: "", out=printed, interactive=False)
     person = Person(plan="1", gate="gap", coding="generator")
+    states = []
+    person.show = states.append
     assert walk(root, person) == "done"
-    closing = person.lines[-1].splitlines()
-    assert closing[1].startswith("A run is one attempt")
-    assert "It stopped because a unit stops at 1 failed run." in closing[2]
-    assert "the true share can lie anywhere between" in closing[2]
-    assert closing[-1].startswith("What to do now: where a rebuild failed")
-    for stop, place, start in (
-        ("open", "rebuilds", "nothing."),
-        ("runs", "gate", "answer the questions"),
-    ):
-        assert runs_said([{"stop": stop}], place)[-1].startswith(
-            f"What to do now: {start}"
-        )
-    assert "description" in runs_said([{"stop": "time"}], "done")[1]
+    closing = states[-1]
+    assert closing["headline"].startswith("The study is complete, and this is its")
+    said = (root / "regen/runs/study/account.md").read_text()
+    assert closing["account"] == {"text": said}
+    assert all(state["account"] is None for state in states[:-1])
+    view.show(closing)
+    out = printed.getvalue()
+    assert 'The account of the study "study" of samplepkg' in out and "##" not in out
+    assert "1 The rebuilds" in out and "account.md holds the text" in out
+    html = panel_html(closing, 0.0)
+    assert "<svg" in html and "The account of the study" in html
+    assert "<h3>1 The rebuilds</h3>" in html and "<li>core.calc: " in html
 
 
 def test_the_protocol_names_the_person_who_started_the_study(tmp_path, model):

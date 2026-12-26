@@ -100,7 +100,7 @@ Where a study stands and what comes next.
 | [walk.runs_said](walk.runs_said.qmd#babregen.walk.runs_said) | The sentences around the runs of a study: what a run is, and what to do next. |
 | [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
 | [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one paragraph for each thing that was said. |
-| [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, or what runs and the runs. |
+| [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, the account of a finished |
 | [ui.render.ask_html](ui.render.ask_html.qmd#babregen.ui.render.ask_html) | The open question with its advice and its choices, or the model that is asked. |
 | [talk.Terminal](talk.Terminal.qmd#babregen.talk.Terminal) | The view of a walk in a terminal. |
 | [desk.open_in_code](desk.open_in_code.qmd#babregen.desk.open_in_code) | Open the file `path` in VS Code, at the line `line` if it is given. |

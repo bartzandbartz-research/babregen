@@ -139,7 +139,7 @@ def test_a_closed_tab_changes_nothing_and_the_end_is_a_question(
         end = client.asked("end")
         keys = [o["key"] for o in end["state"]["decision"]["options"]]
         assert keys == ["stop"]
-        assert "The study is complete." in end["html"]["talk"]
+        assert "The study is complete" in end["html"]["talk"]
         client.answer(end, "stop")
 
     assert drive(root, monkeypatch, answers) == 0

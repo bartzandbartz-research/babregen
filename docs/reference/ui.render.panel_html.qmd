@@ -4,7 +4,8 @@
 ui.render.panel_html(state, now)
 ```
 
-The panel: the evidence of the open question, the plan, or what runs and the runs.
+The panel: the evidence of the open question, the plan, the account of a finished
+study, or what runs and the runs.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

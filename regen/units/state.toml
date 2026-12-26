@@ -55,7 +55,7 @@ id = "STATE-3"
 scope = "document, write"
 invariant = """
 The document has the fields format, written_at, babregen, project, study, place, headline,
-pid, steps, model, running, decision and results, and JSON holds it. write replaces
+pid, steps, model, running, decision, account and results, and JSON holds it. write replaces
 regen/runs/state.json in one step and writes nothing in a folder without an architecture
 file."""
 reason = """

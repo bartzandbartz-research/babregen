@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from html import escape
 
-from babregen.chart import row, short_name
+from babregen.chart import figure, row, short_name
 from babregen.walk import (
     COMPARE_SAID,
     OPEN_SAID,
@@ -130,15 +130,36 @@ def _chart(state: Mapping) -> str:
         )
     if not rows:
         return ""
-    about, *after = runs_said(units, state.get("place", ""))
+    about, *after = runs_said(units)
     return (
         f"<h2>The runs</h2>{_p(about)}{_p(SQUARES_SAID, 'key')}{''.join(rows)}"
         f"{''.join(_p(said) for said in after)}"
     )
 
 
+def _account(text: str, units: list[dict]) -> str:
+    """The account: its headings, paragraphs and lists, with the chart below the title."""
+    drawn: list[str] = []
+    listed: list[str] = []
+    for line in [*text.split("\n"), ""]:
+        if line.startswith("- "):
+            listed.append(f"<li>{escape(line[2:])}</li>")
+            continue
+        if listed:
+            drawn.append(f"<ul>{''.join(listed)}</ul>")
+            listed = []
+        if line.startswith("# "):
+            drawn.append(f"<h2>{escape(line[2:])}</h2>{figure(units)}")
+        elif line.startswith("## "):
+            drawn.append(f"<h3>{escape(line[3:])}</h3>")
+        elif line:
+            drawn.append(_p(line))
+    return "".join(drawn)
+
+
 def panel_html(state: Mapping, now: float) -> str:
-    """The panel: the evidence of the open question, the plan, or what runs and the runs.
+    """The panel: the evidence of the open question, the plan, the account of a finished
+    study, or what runs and the runs.
 
     Args:
         state: The state document (`babregen.state.document`).
@@ -165,6 +186,8 @@ def panel_html(state: Mapping, now: float) -> str:
             for name, value in plan
         )
         return f"<h2>The plan</h2><table>{rows}</table>"
+    if account := state.get("account"):
+        return _account(account["text"], state["results"]["units"])
     running = state.get("running")
     shown = ""
     if running and running["what"] != "advice":

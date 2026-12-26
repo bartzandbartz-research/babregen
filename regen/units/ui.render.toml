@@ -75,3 +75,7 @@ decisions = ["walk-to-the-next-decision"]
 [[consumers]]
 ref = "src/babregen/ui/server.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
+kind = "test"

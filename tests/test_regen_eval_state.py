@@ -148,6 +148,7 @@ def test_the_document_holds_the_fields_and_is_never_read_for_the_place(tmp_path)
         "model",
         "running",
         "decision",
+        "account",
         "results",
     }
     assert (made["format"], made["project"], made["study"]) == (2, "samplepkg", "study")
