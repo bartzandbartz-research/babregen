@@ -42,6 +42,7 @@ __all__ = ["Page", "detach", "run"]
 
 _SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGUSR1)
 _STOP = "stop"
+_DONE = "The study is complete"  # the status of the walk then
 
 
 class Page:
@@ -124,7 +125,7 @@ class Page:
         with self._lock:
             if not once or line != self._headline:
                 self._lines = (*self._lines, line)
-                self._headline = line if once else self._headline
+                self._headline = line if once else ""
 
     def _log(self, line: str) -> None:
         """One line of the log in the terminal, with the time."""
@@ -135,14 +136,15 @@ class Page:
         """Log the status of the walk once, as long as no other one comes in between."""
         if status and status != self._status:
             self._status = status
-            if status == "The study is complete":
+            if status == _DONE:
                 status = f"{status}. Press Finish on the page, or Ctrl-C here."
             self._log(status)
 
     def show(self, state: dict[str, object]) -> None:
         """Take the state and add its headline to the conversation if it is new."""
         with self._lock:
-            self._state = dict(state)
+            old = self._state.get("account") if state.get("status") == _DONE else None
+            self._state = dict(state) | {"account": state.get("account") or old}
         self._stands(str(state.get("status", "")))
         self._say(str(state["headline"]), once=True)
 
@@ -193,7 +195,7 @@ class Page:
                 "decision": decision,
                 "running": None,
                 "headline": decision["question"],
-                "status": decision.get("status", ""),
+                "status": decision.get("status", self._state.get("status", "")),
                 "place": decision["place"],
             }
         self._stands(str(decision.get("status", "")))

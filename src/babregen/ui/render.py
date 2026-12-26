@@ -289,8 +289,8 @@ def panel_html(state: Mapping, now: float, find: Find = {}.get) -> str:
 
 
 def _choices(decision: Mapping, find: Find) -> str:
-    # the panel has the whole case, and the foot of the page has the button to stop
-    options = [o for o in decision["options"] if o["key"] not in ("case", "stop")]
+    hidden = ("case",) if decision.get("finish") else ("case", "stop")
+    options = [o for o in decision["options"] if o["key"] not in hidden]
     if decision.get("multiple"):
         boxes = "".join(
             f'<label><input type="checkbox" value="{escape(o["key"])}"> '

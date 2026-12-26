@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 bartzbeielstein
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Shows the parts that the program sends and sends back what the person presses.
-// The HTML is made and escaped by the program.
+// Shows the parts that the program makes and escapes, and sends back what is pressed.
 "use strict";
 
 const part = (name) => document.getElementById(name);

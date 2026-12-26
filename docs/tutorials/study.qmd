@@ -63,6 +63,7 @@ minutes.
 Loading mistralai/mistral-5-nano-preview@bf16
 Model loaded: mistral-5-nano.
 
+-- The plan of the study is proposed --
 I propose a study of 1 unit: core.calc.
 A rebuild writes a unit anew from its records alone. Each unit is rebuilt with seeds 1,
 2, 3, ... until 5 runs failed or 30 runs are done. A seed is the number that fixes the
@@ -73,8 +74,10 @@ model, so expect between 16 and 30 seeds for each unit.
 Before the rebuilds I test your evaluations, which takes some minutes. Keep this machine
 on and this terminal open.
 Afterwards I ask you about changes of the code that the evaluations did not notice, and
-about failed rebuilds, one case of each of the 3 most frequent kinds of a unit. Before I ask, the model reads each case
-and gives its advice, which takes about 1 to 3 minutes a case on top of the hours.
+about failed rebuilds, one case of each of the 3 most frequent kinds of a unit. At the
+end the model can suggest a test or a sentence for your answers, and you accept each or
+not. Before I ask, the model reads each case and gives its advice, which takes about 1
+to 3 minutes a case on top of the hours.
 If you start, I write the plan and the protocol record study-protocol, put your name
 (Ada) on it as the approver and commit both on a new branch babregen/study. Nothing is
 pushed.
@@ -114,36 +117,69 @@ Before I ask you, the model reads each case and gives its advice. This takes abo
 Advice 1 of 2: the changes of core.calc (M003, M004).
 Advice 2 of 2: the failed rebuild of core.calc, seed 2.
 The advice is written down and committed.
-Now I need you. First the changes of the code that no evaluation noticed.
+Now I need you: your judgement decides what the results mean.
+Done so far: I planted 4 small faults into copies of your modules, one at a time, and
+your evaluations (tests) noticed 2. Then the model wrote units anew from their records:
+1 of 6 rebuilds passed.
+A change that no evaluation noticed is a planted fault with which every test still
+passed.
+2 questions come: 1 about such changes, then 1 about failed rebuilds.
+Each question shows the code and the records above your choices.
+Your answers go into the account of the study. After it babregen can let a model suggest
+a test for an Evaluation gap and a sentence of the records for a Record gap. Nothing in
+your project changes until you accept a suggestion.
 
+-- Changes that no evaluation noticed are judged: 0 of 1 --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
-Advice: 3, no behaviour changes. Both changes alter what _helper returns. No public
-function calls _helper, and no record speaks about it, so no evaluation can tell them
-apart.
+Advice: Harmless change. Both changes alter what _helper returns. No public function
+calls _helper, and no record speaks about it, so no evaluation can tell them apart.
 
-The code; > marks the changed lines (src/samplepkg/core/calc.py):
+C-1 is the first intent item of the unit core.calc: one sentence of the records that
+says what the code must do.
+The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
          9  def _helper():
-    >   10      return 1
+    -   10      return 1
+    +           return None   # M003
+    +           return 2   # M004
     Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
-The changes:
-    M003, line 10: return 1 becomes return None
-    M004, line 10: 1 becomes 2
-What the records demand:
-    C-1: add(a, b) == a + b
+The records (regen/units/core.calc.toml):
+    These are the records of the unit, as a rebuild would get them (the bundle).
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/units/core.calc.toml
 
-  1  an evaluation is missing
-     A test (an evaluation) is missing: a program that calls this code would now get
-        another result or error. babregen keeps your answer. After the account, a model can suggest such a test, and you accept it or not.
-  2  only text changes that no record states
-     Only a message or wording differs, and the records (the files in regen/ that say
-        what the code must do) do not ask for that text. babregen keeps your answer; no
-        test is owed.
-  3  no behaviour changes
-     No program that calls this code could tell the two apart, so no test could fail.
-        babregen keeps your answer; no test is owed.
-  4  I cannot decide
-     What you see does not settle it. babregen keeps your answer and does not ask again.
+  1  Evaluation gap
+     A test is missing. Compare the original code and the code with the change, then
+        read the records (the files in regen/ that say what the code must do): they
+        demand the behaviour that the change alters, and no evaluation (test) checks it.
+        After the account, babregen can let a model suggest such a test, and you accept
+        it or not.
+     Example: The records say that an empty list raises ValueError; with the change it
+        returns 0, and every test still passes.
+  2  Record gap
+     The specification is missing. Compare the original code and the code with the
+        change with the records: the change alters something that no record states, so
+        no test could be owed yet. After the account, babregen can let a model suggest a
+        sentence for the records, and you accept it or not.
+     Example: The change returns two equal results in another order, and no record says
+        which order to return.
+  3  Harmless change
+     Compare the original code and the code with the change: both behave alike for every
+        call, or differ only in a detail that nobody needs fixed. babregen changes
+        nothing.
+     Example: `x < n + 1` becomes `x <= n` for a whole number x, or only the wording of
+        an error message changes.
+  4  Cannot decide
+     The code, the records and the evaluations do not settle it. babregen keeps your
+        answer and does not ask again.
   5  answer the changes one by one
      Choose it if the changes are not all of one kind. babregen then asks about each
         change by itself.
@@ -153,59 +189,107 @@ What the records demand:
   7  show the whole case in the editor
      Everything about this question goes into one text file that opens in your editor.
         The question stays open.
+Type w and press return to print the whole functions and records here.
 > 6
 Asking the model. This takes a few minutes.
 
+-- Changes that no evaluation noticed are judged: 0 of 1 --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
-Advice: 3, no behaviour changes. Both changes alter what _helper returns. No public
-function calls _helper, and no record speaks about it, so no evaluation can tell them
-apart.
+Advice: Harmless change. Both changes alter what _helper returns. No public function
+calls _helper, and no record speaks about it, so no evaluation can tell them apart.
 The second answer is the same. It comes from the same model, so this is weak support.
 
-The code; > marks the changed lines (src/samplepkg/core/calc.py):
+C-1 is the first intent item of the unit core.calc: one sentence of the records that
+says what the code must do.
+The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
          9  def _helper():
-    >   10      return 1
+    -   10      return 1
+    +           return None   # M003
+    +           return 2   # M004
     Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
-The changes:
-    M003, line 10: return 1 becomes return None
-    M004, line 10: 1 becomes 2
-What the records demand:
-    C-1: add(a, b) == a + b
+The records (regen/units/core.calc.toml):
+    These are the records of the unit, as a rebuild would get them (the bundle).
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/units/core.calc.toml
 
-  1  an evaluation is missing
-     A test (an evaluation) is missing: a program that calls this code would now get
-        another result or error. babregen keeps your answer. After the account, a model can suggest such a test, and you accept it or not.
-  2  only text changes that no record states
-     Only a message or wording differs, and the records (the files in regen/ that say
-        what the code must do) do not ask for that text. babregen keeps your answer; no
-        test is owed.
-  3  no behaviour changes
-     No program that calls this code could tell the two apart, so no test could fail.
-        babregen keeps your answer; no test is owed.
-  4  I cannot decide
-     What you see does not settle it. babregen keeps your answer and does not ask again.
+  1  Evaluation gap
+     A test is missing. Compare the original code and the code with the change, then
+        read the records (the files in regen/ that say what the code must do): they
+        demand the behaviour that the change alters, and no evaluation (test) checks it.
+        After the account, babregen can let a model suggest such a test, and you accept
+        it or not.
+     Example: The records say that an empty list raises ValueError; with the change it
+        returns 0, and every test still passes.
+  2  Record gap
+     The specification is missing. Compare the original code and the code with the
+        change with the records: the change alters something that no record states, so
+        no test could be owed yet. After the account, babregen can let a model suggest a
+        sentence for the records, and you accept it or not.
+     Example: The change returns two equal results in another order, and no record says
+        which order to return.
+  3  Harmless change
+     Compare the original code and the code with the change: both behave alike for every
+        call, or differ only in a detail that nobody needs fixed. babregen changes
+        nothing.
+     Example: `x < n + 1` becomes `x <= n` for a whole number x, or only the wording of
+        an error message changes.
+  4  Cannot decide
+     The code, the records and the evaluations do not settle it. babregen keeps your
+        answer and does not ask again.
   5  answer the changes one by one
      Choose it if the changes are not all of one kind. babregen then asks about each
         change by itself.
   6  show the whole case in the editor
      Everything about this question goes into one text file that opens in your editor.
         The question stays open.
+Type w and press return to print the whole functions and records here.
 > 3
 Why? One line: Nothing public reaches _helper.
-Noted as no change of behaviour, which needs no test, in
-regen/runs/study/decisions.toml; to change your answer, delete the block with id
-"gate-samplepkg.core.calc-10" there, and babregen asks you again.
+babregen stored your answer "Harmless change" in regen/runs/study/decisions.toml. To
+change it, you type c at the next question, or delete the block with id
+"gate-samplepkg.core.calc-10" in that file; babregen then asks you again.
 Your answers are committed.
 Now the failed rebuilds, one case of each frequent kind.
 
+-- Failed rebuilds are judged: 0 of 1 --
 Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
 The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another
 reason.
 
-Advice: 2, the records say it, the rebuild does not do it. The rebuild subtracts b where
-the module adds it, so add(2, 3) gives -1. Intent item C-1 says add(a, b) == a + b.
+Advice: Model gap. The rebuild subtracts b where the module adds it, so add(2, 3) gives
+-1. Intent item C-1 says add(a, b) == a + b.
 
+C-1 is the first intent item of the unit core.calc: one sentence of the records that
+says what the code must do.
+What failed:
+    1 check of 1 evaluation failed. They belong to 1 intent item of the records.
+    Start with the first group. Later failures often follow from an earlier one.
+    C-1 add(a, b) == a + b 1 evaluation failed (the advice names it).
+      test_add
+          wrong value: expected 5, got -1
+The records (regen/runs/study/core.calc-full-seed2-try1/bundle.md):
+    These are the records that the model got for this rebuild (the bundle). The
+       model saw nothing else of this unit.
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1  [named by the advice, its evaluations failed]
+          invariant: add(a, b) == a + b
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/bundle.md
 The rebuild (calc-3.py); > marks the lines that the advice names:
          4  def add(a: int, b: int) -> int:
             ...
@@ -216,32 +300,32 @@ The original; > marks the lines that the advice names (src/samplepkg/core/calc.p
             ...
     >    6      return a + b
     Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:6
-The records, C-1; > marks the lines that the advice names:
-        20  ### C-1
-        21
-        22  - scope: add
-    >   23  - invariant: add(a, b) == a + b
-        24  - reason: arithmetic
-        25  - evaluations: test_add
-        26  - decisions: why-add
-        27
-    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/bundle.md:23
-What failed: test_add
 Compare both in VS Code (command code needed): code --diff src/samplepkg/core/calc.py regen/runs/study/core.calc-full-seed2-try1/calc-3.py
 
-  1  the records are silent or unclear
-     The fault lies in the records (the files in regen/ that say what the code must do):
-        a careful reader could have written this rebuild (the module the model wrote
-        from them). babregen keeps your answer. After the account, a model can suggest a new sentence for the records, and you accept it or not.
-  2  the records say it, the rebuild does not do it
-     The fault lies in the model: the records say clearly what the rebuild does not do.
-        babregen keeps your answer and leaves the records as they are.
-  3  an evaluation demands what no record states
-     The fault lies in a test (an evaluation): it asks for something that no record
-        says. babregen keeps your answer and changes no test. After the account, a model can suggest a sentence for the records that states the demand, and you accept it or not.
-  4  I cannot decide
-     The lines do not settle it, or the failed runs of this kind have different causes.
-        babregen keeps your answer and does not ask again.
+  1  Record gap
+     The specification is missing. Compare the failed evaluations (tests) with the
+        records (the files in regen/ that say what the code must do): the records are
+        silent or unclear there, and a careful reader could have written this rebuild
+        (the module that the model wrote from them). After the account, babregen can let
+        a model suggest a sentence for the records, and you accept it or not.
+     Example: A test expects a tuple, and no record says which type the function
+        returns.
+  2  Model gap
+     The model did not do what is written. Compare the rebuild with the records: they
+        say it clearly, and the rebuild does not do it. babregen leaves the records as
+        they are.
+     Example: A record says that the weights sum to 1, and the rebuild returns weights
+        that sum to 2.
+  3  Overstrict evaluation
+     A test asks for too much. Compare the failed evaluations with the records: an
+        evaluation demands something that no record states. After the account, babregen
+        can let a model suggest a sentence that states the demand, or you loosen the
+        test yourself.
+     Example: A test expects one exact error message, and no record states its words.
+  4  Cannot decide
+     The records, the evaluations and the rebuild do not settle it, or the failed runs
+        of this kind have different causes. babregen keeps your answer and does not ask
+        again.
   5  ask the model a second time (about 1 min)
      The model answers this question once more, so that you can compare. You still
         decide.
@@ -249,22 +333,33 @@ Compare both in VS Code (command code needed): code --diff src/samplepkg/core/ca
      Everything about this question goes into one text file that opens in your editor.
         The question stays open.
 Type w and press return to print the whole functions and records here.
+Type c and press return to change an earlier answer.
 > 2
 Why? One line: The rebuild subtracts; C-1 says a + b.
-Noted as a mistake of the model, so the records can stay, in
-regen/runs/study/decisions.toml; to change your answer, delete the block with id
-"coding-samplepkg.core.calc-2" there, and babregen asks you again.
+babregen stored your answer "Model gap" in regen/runs/study/decisions.toml. To change
+it, you type c at the next question, or delete the block with id
+"coding-samplepkg.core.calc-2" in that file; babregen then asks you again.
 Your answers are committed.
 The study is complete, and this is its account. It is also in regen/runs/study:
 account.md holds the text, account.svg the chart and account.json every number.
- The account of the study "study" of samplepkg
+The account of the study "study" of samplepkg
 ...
- 1 The rebuilds
+5 What to do next
+
+The study is complete: 1 of 6 rebuilds were accepted.
+
+For 2 answers you chose Harmless change or Model gap: there is nothing to change for
+them.
+
+There is nothing left to do: your answers ask for no change of your records or tests.
+
 ...
-  core.calc: 5 of 6 runs failed. It stopped because a unit stops at 5 failed runs. About
-     80% of rebuilds would fail; with 6 runs, the true share can lie anywhere between
-     36% and 100%.
-...
+The study is complete: 1 of 6 rebuilds were accepted.
+
+For 2 answers you chose Harmless change or Model gap: there is nothing to change for
+them.
+
+There is nothing left to do: your answers ask for no change of your records or tests.
 ```
 
 ## The advice
@@ -274,7 +369,7 @@ gives its advice: an answer, a reason and the lines that show it. This takes abo
 minutes a case and needs nobody at the screen. The time comes on top of the hours of the
 study. A walk that is stopped goes on with the next case, and no case is asked about twice.
 
-The advice stands below the question and names the number of the choice that it would take.
+The advice stands below the question and names the verdict that it would take.
 Below it are the lines that it points at. It is a proposal, not a result: check it against
 the lines. A question whose case stands for several failed runs says so, because the
 advice is about one of them.
@@ -302,22 +397,28 @@ line that says why, also when you follow the advice. Below each choice stands a 
 and what babregen does with it. Press Ctrl-C to leave a question open.
 Without a terminal (in a script) `babregen` asks nothing and leaves the question open.
 
-A question shows the part of its case that usually decides it: the lines that the advice
-names, marked with `>`, with eight lines before and after them in their function or their
-section of the records, and the changes or the first failed evaluation. Type `w` to print
-the whole functions and sections. Without usable lines it shows the changed lines of a
-function with eight lines around them, the intent items, the first three failed evaluations
-and at most 60 lines of the difference. Lines of code that are wider than the terminal are
-cut with `…`. The last answer, *show the whole case in the editor*, writes everything to
-`case.txt` in the directory of the study, opens it with `code` if that command exists, and
-asks the question again. git ignores the file.
+A question shows the code and the records that it is judged by. A change that no evaluation
+noticed stands at its line: `-` is the line as it is, `+` the line with the change. A failed
+rebuild shows what failed, grouped by the intent item that names each evaluation, with one line
+for each, then the records that the model got, as a list of their sections, and the difference
+to the original or, with an advice, the lines that it names, marked with `>`. Type `w` to print
+the whole functions, the records and the details of what failed. Lines of code that are wider
+than the terminal are cut with `…`. The last answer, *show the whole case in the editor*, writes
+everything to `case.txt` in the directory of the study, opens it with `code` if that command
+exists, and asks the question again. git ignores the file.
 
-After each answer one sentence says what the answer is noted as, and how to change it: delete
-its block in `decisions.toml`, and `babregen` asks the question again.
+After each answer one sentence says what `babregen` stored, and how to change it. At a later
+question you type `c` and the number of the earlier answer: `babregen` removes it, with the
+suggestions that were made for it, and asks that question again. An answer whose suggestion
+you accepted cannot be changed this way.
 
 Below each piece of the case that has a file, a line gives the command that opens it in VS
 Code (`code --goto`), and where the rebuild can be compared with the original, the command
 for that (`code --diff`).
+
+A complete study ends with one statement: how many rebuilds were accepted, what is left to do
+with the file of each entry, what became of each suggestion, and how to go on. It is also the
+section *What to do next* of the account.
 
 The answers and the advice are kept in `decisions.toml` in the directory of the study, the
 requests to the model and its replies in `advice.jsonl`. Both are committed with the study.

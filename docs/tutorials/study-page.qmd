@@ -28,12 +28,13 @@ Model loaded: mistral-5-nano.
 A question waits on the page.
 ```
 
-The browser opens. The terminal prints one line for each step and reads nothing: you answer
-on the page. Only this machine can reach the page, and only with the address, which holds a
+The browser opens. The terminal keeps a short log, one line with the time for each step and
+for each question that needs you, and reads nothing: you answer on the page. Only this machine can reach the page, and only with the address, which holds a
 secret. Do not pass it on.
 
 On the left is the conversation, with the open question at its end. On the right is one
-panel. It shows what belongs to the question, or what runs now.
+panel. It shows what belongs to the question, or what runs now. A line at the top says what is
+done at this moment.
 
 The first question is the plan. The panel lists the units, the seeds, the stopping rule and
 the time limit. A *seed* is the number that fixes the random choices of the model. The
@@ -59,29 +60,30 @@ and on macOS you get one notification. The title of the tab begins with `Needs y
 
 After the rebuilds you say what two kinds of cases are. The first are changes of the code
 that no evaluation noticed, the second are failed rebuilds. Above the buttons stands the
-*advice* of the model. It is a proposal. Check it against the lines in the panel: the code
-and the records with eight lines before and after the lines that matter, marked with `>`,
-and the changes. Below each of them a fold shows the whole function or the whole section of
-the records, and the fold *The whole case* holds everything else.
+*advice* of the model. It is a proposal. Check it against the panel. A change stands in its
+function, `-` for the line as it is and `+` for the line with the change. A failed rebuild shows
+*What failed*, a list by intent item that opens each evaluation to its test and output. Below
+stand the records, as a list of their sections, in which the intent items that the advice names
+or whose evaluations failed are open.
 
-Each button says below its words what the choice means and what babregen does with it. No
-button is chosen for you. Click the answer that you find right. A judgement then asks
-why, in one line. Type it and press *Answer*. An answer that was taken cannot be changed on
-the page: the sentence that follows it says which block of `decisions.toml` to delete, so that
-the question is asked again. If several tabs are open, the first answer counts.
+Each button says below its words what the choice means, what to compare to choose it and an
+example. No button is chosen for you. Click the answer that you find right. A judgement then
+asks why, in one line. Type it and press *Answer*. To change an answer, open *Your answers so
+far* under a later question and press *Change this answer*: `babregen` asks that question
+again. If several tabs are open, the first answer counts.
 
 *ask the model a second time* lets you see whether the model says the same again. It takes a
 few minutes.
 
+A complete study shows one statement of what is left to do and the button *Finish*, which ends
+the program.
+
 ## Open a file in VS Code
 
-A line above the code says what the two buttons do. In the terminal a line below each piece of
-code gives the command instead.
-
-Each piece of code in the panel that has a file has the button *Open in VS Code*. It opens
-the file at the line. *Compare in VS Code* shows a rebuild beside the original. Both need
-the command `code` (in VS Code: *Shell Command: Install 'code' command in PATH*). Without it
-the page names the file.
+Every file name and test name in blue is a link. It opens in VS Code at its line. *Compare in
+VS Code* shows a rebuild beside the original. Both need the command `code` (in VS Code: *Shell
+Command: Install 'code' command in PATH*). Without it the page names the file. In the terminal
+of `babregen` a line below each piece of code gives the command instead.
 
 You edit in VS Code, not on the page. To change the plan, choose *open the plan in the
 editor*, save the file and click *go on*.
@@ -137,7 +139,7 @@ Press Ctrl-C to close the connection; the study goes on there.
 
 The first time, this starts babregen there; later it finds the running program. An ssh
 tunnel brings its page to your browser. The title names the machine. Notifications arrive
-here, and *Open in VS Code* opens the file of the other machine in your VS Code.
+here, and a link on the page opens the file of the other machine in your VS Code.
 
 Ctrl-C closes the connection only, and you may shut this machine down. Type the command
 again to see the study. If the connection breaks, the command opens it again by itself.

@@ -258,7 +258,8 @@ def answered(root: Path) -> list[dict[str, str]]:
             continue
         unit = short_name(str(block["unit"]))
         about = (
-            f"the changes {', '.join(block['names'])} of {unit}"  # type: ignore[arg-type]
+            f"the change{'s' if len(block['names']) > 1 else ''} "  # type: ignore[arg-type]
+            f"{', '.join(block['names'])} of {unit}"  # type: ignore[arg-type]
             if block["place"] == "gate"
             else f"the rebuild {block['members'][0]}"  # type: ignore[index]
         )

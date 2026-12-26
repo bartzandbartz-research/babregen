@@ -70,7 +70,7 @@ def _sections_of_output(text: str) -> dict[str, str]:
     for name, body in zip(parts[1::2], parts[2::2], strict=True):
         made[name.split(".")[-1]] = re.split(r"^={3,}", body, flags=re.MULTILINE)[
             0
-        ].rstrip()
+        ].strip("\n")
     return made
 
 

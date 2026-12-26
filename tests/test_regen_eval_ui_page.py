@@ -28,6 +28,7 @@ from babregen.limits import Limits
 from babregen.studyplan import StudyPlan, UiConfig, write_ui
 from babregen.talk import Terminal
 from babregen.ui import page
+from babregen.ui.render import ask_html
 from babregen.walk import walk
 
 pytestmark = [
@@ -244,6 +245,13 @@ def test_the_terminal_of_the_page_is_a_short_log(tmp_path):
         "More of it.",
         "The account.",
     )
+    view.show(
+        {"headline": "a", "status": "The study is complete", "account": {"text": "t"}}
+    )
+    view.show({"headline": "What is left.", "status": "The study is complete"})
+    assert view.snapshot()[0]["account"] == {"text": "t"}
     end = page._end("done")
     assert end["finish"] and [o["label"] for o in end["options"]] == ["Finish"]
+    html = ask_html({"decision": end}, 1, 0.0)
+    assert 'data-choice="stop"' in html and "Finish" in html
     assert not page._end("account")["finish"]
