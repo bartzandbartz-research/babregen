@@ -330,6 +330,8 @@ def advised(
         ```
     """
     ranges = {k: advice[k] for k in ("module", "original", "records") if k in advice}
+    if "module" not in ranges:  # an original alone gives nothing to compare with
+        ranges.pop("original", None)
     if not ranges:
         return item["evidence"]  # type: ignore[return-value]
     material: dict = item["material"]  # type: ignore[assignment]

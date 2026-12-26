@@ -171,3 +171,13 @@ def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     ]
     item = _case("gate") | {"evidence": ["the evidence of the item"]}
     assert advised(item, {"answer": "gap"}) == ["the evidence of the item"]
+
+
+def test_the_original_is_shown_only_beside_the_rebuild():
+    item = _case("coding")
+    shown = advised(item, {"original": [1, 6], "records": [6, 11]})
+    assert [p["title"] for p in shown] == [
+        "The records (UPD-4)",
+        "What failed",
+    ]
+    assert advised(item, {"original": [1, 6]}) == item["evidence"]

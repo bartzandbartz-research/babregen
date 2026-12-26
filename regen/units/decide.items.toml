@@ -64,7 +64,7 @@ id = "ITEM-1"
 scope = "advised"
 invariant = """
 advised shows the lines that an advice names: the code of the module or of the rebuild, for a
-coding the original, and the records under the heading that stands above them; for a gate the
+coding the original, which is shown only beside the rebuild, and the records under the heading that stands above them; for a gate the
 changes, the first two and the count of the rest, and for a coding the first failed evaluation
 and the count of the rest. A gate shows its passages whole. The lines of code and records of
 a coding are cut to 12, and a cut piece says how many lines it has. An advice without a line
@@ -75,6 +75,7 @@ A person decides on one screen, and the whole case stays one choice away. In a r
 to eight lines hid the one line of the rebuild that the advice was about."""
 evaluations = [
     "test_the_evidence_of_an_advice_shows_the_lines_it_names",
+    "test_the_original_is_shown_only_beside_the_rebuild",
     "test_a_question_with_advice_fits_on_one_screen",
 ]
 decisions = ["one-advice-counted"]
