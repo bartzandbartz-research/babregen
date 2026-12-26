@@ -356,3 +356,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/ui/remote.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"

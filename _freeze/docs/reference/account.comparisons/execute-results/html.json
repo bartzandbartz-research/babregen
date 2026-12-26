@@ -1,0 +1,12 @@
+{
+  "hash": "81507322ec21fe3735fa986435a47848",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: account.comparisons\n---\n\n\n\n```python\naccount.comparisons(units)\n```\n\nEvery two arms that differ in the bundle alone or in the model alone, unit by unit\nand, with two or more units, all units together.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                             | Description                        | Default    |\n|--------|----------------------------------|------------------------------------|------------|\n| units  | [list](`list`)\\[[dict](`dict`)\\] | The entries ``units`` of `counts`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                             | Description                                                                                                                                           |\n|--------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[dict](`dict`)\\] | list[dict]: For each pair the seeds that both accepted, that one alone accepted and that both rejected, with the p value of `babregen.limits.paired`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#bcbfcbd3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import comparisons\n\nprint(comparisons([]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "account.comparisons_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

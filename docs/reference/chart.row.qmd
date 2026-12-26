@@ -1,0 +1,29 @@
+# chart.row { #babregen.chart.row }
+
+```python
+chart.row(unit, running=False)
+```
+
+The runs of one arm in one line, with its failure rate once it has stopped.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                 | Description                                                       | Default    |
+|---------|--------------------------------------|-------------------------------------------------------------------|------------|
+| unit    | [Mapping](`collections.abc.Mapping`) | The entry of ``results.units`` of the state document.             | _required_ |
+| running | [bool](`bool`)                       | Whether a run of the arm is going on, which gets a dashed square. | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                     |
+|--------|--------------|-------------------------------------------------|
+| str    | [str](`str`) | The SVG element, whose classes the page styles. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.chart import row
+
+unit = {"outcomes": [True, False], "stop": "open", "sentence": "1 of 2."}
+print(row(unit).count("<rect"))
+```

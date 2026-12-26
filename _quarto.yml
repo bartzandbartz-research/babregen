@@ -580,8 +580,30 @@ website:
                     file: docs/reference/decide.items.gate_items.qmd
                   - text: "coding_items"
                     file: docs/reference/decide.items.coding_items.qmd
+                  - text: "failure_kinds"
+                    file: docs/reference/decide.items.failure_kinds.qmd
                   - text: "advised"
                     file: docs/reference/decide.items.advised.qmd
+          - section: "Account"
+            contents:
+              - text: "account.comparisons"
+                file: docs/reference/account.comparisons.qmd
+              - text: "account.counts"
+                file: docs/reference/account.counts.qmd
+              - text: "account.numbers"
+                file: docs/reference/account.numbers.qmd
+              - text: "account.text"
+                file: docs/reference/account.text.qmd
+              - text: "account.write_account"
+                file: docs/reference/account.write_account.qmd
+              - text: "account.RUN_SAID"
+                file: docs/reference/account.RUN_SAID.qmd
+              - text: "chart.figure"
+                file: docs/reference/chart.figure.qmd
+              - text: "chart.row"
+                file: docs/reference/chart.row.qmd
+              - text: "chart.short_name"
+                file: docs/reference/chart.short_name.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -666,6 +688,19 @@ quartodoc:
             - limits.paired
         - limits.sentence
         - limits.TIME_NOTE
+    - title: "Account"
+      desc: |
+        The numbers of a finished study, the text about them and the chart.
+      contents:
+        - account.RUN_SAID
+        - account.comparisons
+        - account.counts
+        - account.numbers
+        - account.text
+        - account.write_account
+        - chart.figure
+        - chart.row
+        - chart.short_name
     - title: "Walk"
       desc: |
         Where a study stands and what comes next.
@@ -909,6 +944,7 @@ quartodoc:
         - decide.place.numbered
         - decide.items.gate_items
         - decide.items.coding_items
+        - decide.items.failure_kinds
         - decide.items.advised
     - title: "Drivers"
       desc: |

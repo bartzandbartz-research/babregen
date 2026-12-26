@@ -82,3 +82,11 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_decide_answers.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_account.py"
+kind = "test"

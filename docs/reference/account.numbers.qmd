@@ -1,0 +1,35 @@
+# account.numbers { #babregen.account.numbers }
+
+```python
+account.numbers(spec, ui, facts)
+```
+
+Every number of a finished study, as ``account.json`` holds it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                           | Description                                   | Default    |
+|--------|------------------------------------------------|-----------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |
+| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |
+| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                           |
+|--------|----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: What `counts` gives, with the answers at each unit, the ``comparisons`` of arms, the ``failures`` of each unit and the ``checks``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                                               |
+|--------|--------------------------------------------|-----------------------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If a run directory or a file of the study cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.account import numbers
+
+print(numbers.__name__)  # it reads a study that a walk has finished
+```

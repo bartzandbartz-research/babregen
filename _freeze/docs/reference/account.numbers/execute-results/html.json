@@ -1,0 +1,12 @@
+{
+  "hash": "f140416cd2d4d36d181acb45ba09a36f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: account.numbers\n---\n\n\n\n```python\naccount.numbers(spec, ui, facts)\n```\n\nEvery number of a finished study, as ``account.json`` holds it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                                   | Default    |\n|--------|------------------------------------------------|-----------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |\n| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                                                                                                           |\n|--------|----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: What `counts` gives, with the answers at each unit, the ``comparisons`` of arms, the ``failures`` of each unit and the ``checks``. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                                               |\n|--------|--------------------------------------------|-----------------------------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If a run directory or a file of the study cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#9fed0ef3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import numbers\n\nprint(numbers.__name__)  # it reads a study that a walk has finished\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nnumbers\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "account.numbers_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

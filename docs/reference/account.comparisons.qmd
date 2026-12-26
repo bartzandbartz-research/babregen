@@ -1,0 +1,28 @@
+# account.comparisons { #babregen.account.comparisons }
+
+```python
+account.comparisons(units)
+```
+
+Every two arms that differ in the bundle alone or in the model alone, unit by unit
+and, with two or more units, all units together.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                             | Description                        | Default    |
+|--------|----------------------------------|------------------------------------|------------|
+| units  | [list](`list`)\[[dict](`dict`)\] | The entries ``units`` of `counts`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                             | Description                                                                                                                                           |
+|--------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\] | list[dict]: For each pair the seeds that both accepted, that one alone accepted and that both rejected, with the p value of `babregen.limits.paired`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.account import comparisons
+
+print(comparisons([]))
+```

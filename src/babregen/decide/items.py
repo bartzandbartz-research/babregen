@@ -27,7 +27,7 @@ from babregen.decide import runs, words
 from babregen.decide.place import AROUND, excerpt, numbered, place, split_lines
 from babregen.spec import IntentItem, RegenSpec
 
-__all__ = ["advised", "coding_items", "gate_items"]
+__all__ = ["advised", "coding_items", "failure_kinds", "gate_items"]
 
 
 def _item(
@@ -444,6 +444,36 @@ def advised(
     return shown
 
 
+def failure_kinds(
+    mine: Sequence[tuple[int, Path, str]],
+) -> list[tuple[tuple[str, ...], list[tuple[int, Path, str]]]]:
+    """The failed runs of a unit by their kind: runs that fail the same evaluations.
+
+    Args:
+        mine: The failed runs of one unit: seed, run directory and model, in the order
+            of the seeds.
+
+    Returns:
+        list[tuple[tuple[str, ...], list[tuple[int, Path, str]]]]: Each kind with its
+            runs, in the order of their first run.
+
+    Raises:
+        ConfigurationError: If a run directory cannot be read.
+
+    Examples:
+        ```{python}
+        from babregen.decide.items import failure_kinds
+
+        print(failure_kinds([]))
+        ```
+    """
+    kinds: dict[tuple[str, ...], list[tuple[int, Path, str]]] = {}
+    for seed, path, model in mine:
+        kind = runs.failure_kind(runs.read_run(path))
+        kinds.setdefault(kind, []).append((seed, path, model))
+    return list(kinds.items())
+
+
 def coding_items(
     spec: RegenSpec, failed: Mapping[str, Sequence[tuple[int, Path, str]]]
 ) -> list[dict[str, object]]:
@@ -478,11 +508,7 @@ def coding_items(
     """
     items = []
     for unit, mine in failed.items():
-        kinds: dict[tuple[str, ...], list[tuple[int, Path, str]]] = {}
-        for seed, path, model in mine:
-            kind = runs.failure_kind(runs.read_run(path))
-            kinds.setdefault(kind, []).append((seed, path, model))
-        for kind, members in kinds.items():
+        for kind, members in failure_kinds(mine):
             seed, first, model = members[0]
             case = runs.read_run(first)
             items.append(

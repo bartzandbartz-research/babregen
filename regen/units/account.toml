@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The account of a study: every number in account.json, the same numbers in fixed sentences in
+account.md and the chart in account.svg, written into the study directory once the last
+question is answered. No model has a part in it. The counts that the state document shows
+while a study runs come from the same function."""
+pace = "slow"
+public = ["RUN_SAID", "comparisons", "counts", "numbers", "text", "write_account"]
+depends_on = [
+    "babregen._tools",
+    "babregen.chart",
+    "babregen.decide.answers",
+    "babregen.decide.items",
+    "babregen.decide.words",
+    "babregen.limits",
+    "babregen.spec",
+    "babregen.studyfacts",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_account.py"]
+unit_tests = []
+
+[[intent]]
+id = "ACC-1"
+scope = "numbers, counts, text"
+invariant = """
+The account holds numbers that code computes from the files of the study, and fixed sentences
+built from these numbers: no request to a model and no words of a model. The runs of each arm
+with their failure rate and interval, the planted faults with the answers of the person, the
+failed runs by kind and answer, the counts of the advice and the checks of the study stand in
+account.json and in account.md, and the two agree."""
+reason = """
+A developer who is new to the method must be able to trust every number and to know what to do
+with it. A model's words can be wrong in ways that no check of numbers finds."""
+evaluations = ["test_the_account_has_the_numbers_of_the_files"]
+decisions = ["account-in-place-of-the-report"]
+
+[[intent]]
+id = "ACC-2"
+scope = "write_account"
+invariant = """
+The files hold no time of writing and are rewritten only if they differ; a walk that passes a
+finished study again changes no file, makes no commit and sends no request."""
+reason = """
+The account is committed with the study, and a file that changes by itself would make every
+walk a commit."""
+evaluations = [
+    "test_the_account_is_written_again_only_from_other_files",
+    "test_a_second_walk_leaves_the_account_as_it_is",
+]
+decisions = ["account-in-place-of-the-report"]
+
+[[intent]]
+id = "ACC-3"
+scope = "comparisons"
+invariant = """
+Two arms of a unit that differ in the bundle alone or in the model alone are compared on the
+seeds that both have, with the counts of the seeds that only one accepted and the exact sign
+test; with two or more units also all units together."""
+reason = """
+Two failure rates with wide ranges say little, the same seeds side by side say more."""
+evaluations = ["test_two_models_are_compared_on_the_seeds_that_both_have"]
+decisions = ["account-in-place-of-the-report"]
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+note = "counts"

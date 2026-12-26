@@ -1,0 +1,12 @@
+{
+  "hash": "7524317885fcd329bd3a7a19374c499e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: chart.short_name\n---\n\n\n\n```python\nchart.short_name(unit, bundle='full', model='')\n```\n\nThe name of an arm as a person reads it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                            | Default    |\n|--------|--------------|--------------------------------------------------------|------------|\n| unit   | [str](`str`) | The unit, with its package.                            | _required_ |\n| bundle | [str](`str`) | The bundle; it is named if it is not the full one.     | `'full'`   |\n| model  | [str](`str`) | The label of the model; empty in a study of one model. | `''`       |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                        |\n|--------|--------------|--------------------------------------------------------------------|\n| str    | [str](`str`) | The unit without the package, with what tells the arm from others. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8c988a52 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.chart import short_name\n\nprint(short_name(\"pkg.core.calc\", \"contract\", \"m\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ncore.calc (contract bundle, m)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "chart.short_name_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

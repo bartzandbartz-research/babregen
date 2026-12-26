@@ -24,6 +24,8 @@ public = [
 ]
 depends_on = [
     "babregen._git",
+    "babregen.account",
+    "babregen.chart",
     "babregen._tools",
     "babregen.commands.add_deviation",
     "babregen.decide.advice",
@@ -297,3 +299,7 @@ kind = "test"
 [[consumers]]
 ref = "CONTRIBUTING.md"
 kind = "doc"
+
+[[consumers]]
+ref = "tests/test_regen_eval_account.py"
+kind = "test"

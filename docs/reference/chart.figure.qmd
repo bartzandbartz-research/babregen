@@ -1,0 +1,34 @@
+# chart.figure { #babregen.chart.figure }
+
+```python
+chart.figure(units, *, alone=False)
+```
+
+All arms of a study in one picture.
+
+One row is one arm and one column one seed, so that the runs that share a seed stand
+below each other. A mark below a column says that the arms of a unit differ there.
+All failure rates stand on one scale from 0 to 100 %.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                           | Description                                                                                                                             | Default    |
+|--------|--------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|------------|
+| units  | [Sequence](`collections.abc.Sequence`)\[[Mapping](`collections.abc.Mapping`)\] | The entries ``results.units`` of the state document, in the order of the plan; each with ``seeds``, a list of ``seed`` and ``outcome``. | _required_ |
+| alone  | [bool](`bool`)                                                                 | Whether the picture is a file of its own, which holds its styles.                                                                       | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description      |
+|--------|--------------|------------------|
+| str    | [str](`str`) | The SVG element. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.chart import figure
+
+unit = {"unit": "p.calc", "bundle": "full", "model": "", "runs": 1, "failed": 0,
+        "seeds": [{"seed": 1, "outcome": True}], "rate": None}
+print("0 of 1 failed" in figure([unit]))
+```

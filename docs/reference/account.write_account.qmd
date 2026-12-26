@@ -1,0 +1,37 @@
+# account.write_account { #babregen.account.write_account }
+
+```python
+account.write_account(spec, ui, facts)
+```
+
+Write the three files of the account into the study directory.
+
+A file is rewritten only if its content differs.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                           | Description                                   | Default    |
+|--------|------------------------------------------------|-----------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |
+| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |
+| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                                  |
+|--------|---------------------------------------|--------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The files, as paths below the project root. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                            |
+|--------|--------------------------------------------|----------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If a file of the study cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.account import write_account
+
+print(write_account.__name__)  # it writes into a finished study
+```

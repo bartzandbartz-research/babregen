@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The runs of a study as SVG: one line of squares for each arm while a study runs, and one figure
+of all arms for the account, in which a column is a seed."""
+pace = "slow"
+public = ["figure", "row", "short_name"]
+depends_on = []
+evaluations = ["tests/test_regen_eval_chart.py"]
+unit_tests = []
+
+[[intent]]
+id = "CHART-1"
+scope = "figure"
+invariant = """
+The figure has one row for each arm and one column for each seed, a mark below a column at
+which the rows of a unit differ, and one scale from 0 to 100 percent for all failure rates.
+Text takes the colour of text, a legend stands only where two or more kinds of runs are drawn,
+and every name is escaped. A file of its own holds its styles."""
+reason = """
+The same seeds are compared, so they must stand below each other, and a picture with two
+scales or with coloured words is misread."""
+evaluations = [
+    "test_a_column_is_a_seed_and_a_mark_says_where_two_rows_differ",
+    "test_a_legend_stands_only_beside_two_kinds_of_runs",
+    "test_text_has_the_colour_of_text_and_is_escaped",
+]
+decisions = ["account-in-place-of-the-report"]
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/render.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+note = "short_name"

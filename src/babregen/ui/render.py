@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from html import escape
 
+from babregen.chart import row, short_name
 from babregen.walk import (
     COMPARE_SAID,
     OPEN_SAID,
@@ -23,9 +24,6 @@ from babregen.walk import (
 )
 
 __all__ = ["ask_html", "panel_html", "talk_html"]
-
-# The width of a square of the chart with its gap, and of the line of the failure rate.
-_STEP, _SCALE = 18, 120
 
 
 def _p(text: object, kind: str = "") -> str:
@@ -115,54 +113,20 @@ def _evidence(decision: Mapping) -> str:
     return "".join(shown)
 
 
-def _squares(unit: Mapping, running: bool) -> str:
-    """One square for each run of a unit: filled, crossed, left out or running now."""
-    states = [{True: "ok", False: "bad", None: "out"}[o] for o in unit["outcomes"]]
-    drawn = []
-    for number, state in enumerate(states + ["now"] * running):
-        x = number * _STEP + 1
-        drawn.append(
-            f'<rect class="{state}" x="{x}" y="1" width="14" height="14" rx="2"/>'
-        )
-        if state == "bad":
-            drawn.append(
-                f'<path class="cross" d="M{x + 3} 4l8 8M{x + 11} 4l-8 8"></path>'
-            )
-    width = len(states) * _STEP + running * _STEP + 2
-    if unit["stop"] != "open" and unit["rate"] is not None:
-        start = width + 16
-        low, rate, high = (start + _SCALE * unit[k] for k in ("low", "rate", "high"))
-        drawn.append(
-            f'<path class="scale" d="M{start} 8h{_SCALE}M{start} 4v8M{start + _SCALE} 4v8"/>'
-            f'<path class="interval" d="M{low:.1f} 8H{high:.1f}"/>'
-            f'<circle class="rate" cx="{rate:.1f}" cy="8" r="4"/>'
-            f'<text x="{start - 10}" y="12">0</text>'
-            f'<text x="{start + _SCALE + 4}" y="12">1</text>'
-        )
-        width = start + _SCALE + 14
-    return (
-        f'<svg width="{width}" height="16" role="img" '
-        f'aria-label="{escape(unit["sentence"])}">{"".join(drawn)}</svg>'
-    )
-
-
 def _chart(state: Mapping) -> str:
     units = state.get("results", {}).get("units", [])
     running = state.get("running") or {}
     rows = []
     for unit in units:
         model = unit.get("model", "")
-        told = [] if unit["bundle"] == "full" else [f"{unit['bundle']} bundle"]
-        told += [model] if model else []
-        name = unit["unit"].split(".", 1)[-1]
-        name += f" ({', '.join(told)})" if told else ""
+        name = short_name(unit["unit"], unit["bundle"], model)
         now = running.get("what") == "rebuild" and (
             running["unit"],
             running["bundle"],
             running.get("model", ""),
         ) == (unit["unit"], unit["bundle"], model)
         rows.append(
-            f"<h3>{escape(name)}</h3>" f"{_squares(unit, now)}{_p(unit['sentence'])}"
+            f"<h3>{escape(name)}</h3>" f"{row(unit, now)}{_p(unit['sentence'])}"
         )
     if not rows:
         return ""

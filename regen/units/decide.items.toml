@@ -5,7 +5,7 @@ summary = """
 The questions of a study with their evidence: one for each place of a unit at which mutants
 survived and one for each kind of failure of a unit."""
 pace = "slow"
-public = ["advised", "coding_items", "gate_items"]
+public = ["advised", "coding_items", "gate_items", "failure_kinds"]
 depends_on = [
     "babregen._tools",
     "babregen.context",
@@ -96,3 +96,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_decide_items.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"

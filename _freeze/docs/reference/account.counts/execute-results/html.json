@@ -1,0 +1,12 @@
+{
+  "hash": "796e5dc8e4f24dc820a6aa30d8e25dc6",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: account.counts\n---\n\n\n\n```python\naccount.counts(root, ui, facts)\n```\n\nThe numbers of a study that need no run directory to be read.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                                                         | Default    |\n|--------|------------------------------------------------|---------------------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`)                         | The project root.                                                   | _required_ |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study.                       | _required_ |\n| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds (`babregen.studyfacts.study_facts`). | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                                                                                     |\n|--------|----------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: ``controls``, ``mutation`` for each unit, ``units`` for each arm with its runs seed by seed, and ``advice``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7466425e .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.account import counts\nfrom babregen.studyfacts import Results, study_facts\nfrom babregen.studyplan import StudyPlan, UiConfig\n\nui = UiConfig(protocol=\"p\", study=\"study\", plan=StudyPlan())\nfacts = study_facts(Results(), ui.study_dir, ui.plan)\nprint(counts(Path(\".\"), ui, facts)[\"units\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "account.counts_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

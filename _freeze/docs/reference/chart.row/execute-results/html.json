@@ -1,0 +1,12 @@
+{
+  "hash": "d6bdc04921dbc08395dd5d46f523a0d5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: chart.row\n---\n\n\n\n```python\nchart.row(unit, running=False)\n```\n\nThe runs of one arm in one line, with its failure rate once it has stopped.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                 | Description                                                       | Default    |\n|---------|--------------------------------------|-------------------------------------------------------------------|------------|\n| unit    | [Mapping](`collections.abc.Mapping`) | The entry of ``results.units`` of the state document.             | _required_ |\n| running | [bool](`bool`)                       | Whether a run of the arm is going on, which gets a dashed square. | `False`    |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                     |\n|--------|--------------|-------------------------------------------------|\n| str    | [str](`str`) | The SVG element, whose classes the page styles. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8ddd5c2a .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.chart import row\n\nunit = {\"outcomes\": [True, False], \"stop\": \"open\", \"sentence\": \"1 of 2.\"}\nprint(row(unit).count(\"<rect\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n2\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "chart.row_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

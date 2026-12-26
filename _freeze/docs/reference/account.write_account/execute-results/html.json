@@ -1,0 +1,12 @@
+{
+  "hash": "4ee75da5f4f3cf870b9b121d8bfdb191",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: account.write_account\n---\n\n\n\n```python\naccount.write_account(spec, ui, facts)\n```\n\nWrite the three files of the account into the study directory.\n\nA file is rewritten only if its content differs.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                                   | Default    |\n|--------|------------------------------------------------|-----------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |\n| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                                  |\n|--------|---------------------------------------|--------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), ...\\] | tuple[str, ...]: The files, as paths below the project root. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                            |\n|--------|--------------------------------------------|----------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If a file of the study cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#4f1982c4 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import write_account\n\nprint(write_account.__name__)  # it writes into a finished study\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nwrite_account\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "account.write_account_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

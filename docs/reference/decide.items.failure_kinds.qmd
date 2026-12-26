@@ -1,0 +1,33 @@
+# decide.items.failure_kinds { #babregen.decide.items.failure_kinds }
+
+```python
+decide.items.failure_kinds(mine)
+```
+
+The failed runs of a unit by their kind: runs that fail the same evaluations.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                                                             | Description                                                                            | Default    |
+|--------|------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|------------|
+| mine   | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[int](`int`), [Path](`pathlib.Path`), [str](`str`)\]\] | The failed runs of one unit: seed, run directory and model, in the order of the seeds. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                                                                                                  | Description                                                                                                          |
+|--------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), ...\], [list](`list`)\[[tuple](`tuple`)\[[int](`int`), [Path](`pathlib.Path`), [str](`str`)\]\]\]\] | list[tuple[tuple[str, ...], list[tuple[int, Path, str]]]]: Each kind with its runs, in the order of their first run. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                        |
+|--------|------------------------------------------------------------|------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a run directory cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.items import failure_kinds
+
+print(failure_kinds([]))
+```

@@ -6,7 +6,7 @@ The three parts of the page as HTML: the conversation, the panel with the eviden
 the chart of the runs, and the open question."""
 pace = "slow"
 public = ["ask_html", "panel_html", "talk_html"]
-depends_on = ["babregen.walk"]
+depends_on = ["babregen.chart", "babregen.walk"]
 evaluations = ["tests/test_regen_eval_ui_render.py"]
 unit_tests = []
 

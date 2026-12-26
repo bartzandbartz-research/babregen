@@ -26,10 +26,12 @@ from babregen.limits import Limits, course
 from babregen.studyplan import Arm, StudyPlan, strict_keys
 
 __all__ = [
+    "ACCOUNT",
     "DEVIATIONS",
     "Results",
     "StudyFacts",
     "expected_verdict",
+    "failed_runs",
     "find_results",
     "hours_used",
     "in_order",
@@ -280,6 +282,57 @@ def past_stop(results: Mapping[int, bool | None], limits: Limits) -> frozenset[i
     return frozenset(seed for seed in results if last is not None and seed > last)
 
 
+def failed_runs(
+    study: Path, facts: StudyFacts, plan: StudyPlan
+) -> dict[str, list[tuple[int, Path, str]]]:
+    """The failed runs of the full bundle that a person can be asked about, by unit.
+
+    The records that a model never saw cannot be blamed, so a run of another bundle is
+    not among them; nor is a run after the stop of its arm.
+
+    Args:
+        study: The study directory.
+        facts: What it holds.
+        plan: The plan of the study.
+
+    Returns:
+        dict[str, list[tuple[int, Path, str]]]: The seed, the run directory and the label
+            of the model of each failed run, in the order of the seeds.
+
+    Raises:
+        ConfigurationError: If ``deviations.toml`` cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.studyfacts import Results, failed_runs, study_facts
+        from babregen.studyplan import StudyPlan
+
+        plan = StudyPlan()
+        print(failed_runs(Path("."), study_facts(Results(), "s", plan), plan))
+        ```
+    """
+    blocks = read_deviations(study / DEVIATIONS)
+    failed: dict[str, list[tuple[int, Path, str]]] = {}
+    for arm in plan.arms:
+        if arm.bundle != "full":
+            continue
+        seeds = facts.arms.get(arm, {})
+        results = outcomes(seeds, blocks, arm.unit, arm.bundle, plan.label(arm.model))
+        past = past_stop(results, plan.limits)
+        failed.setdefault(arm.unit, []).extend(
+            (seed, study / name, plan.label(arm.model))
+            for seed, tries in sorted(seeds.items())
+            if seed not in past and results.get(seed) is False
+            for name, record in tries
+            if record.get("accepted") is False
+        )
+    for mine in failed.values():
+        mine.sort(key=lambda run: run[0])
+    return failed
+
+
 def hours_used(records: Iterable[Mapping[str, object]]) -> float:
     """The machine hours of the runs of these records, from ``started`` to ``finished``.
 
@@ -336,6 +389,9 @@ def reproduction(run: Mapping[str, object], again: Mapping[str, object] | None) 
     )
     return "reproduced" if same else "differs"
 
+
+ACCOUNT = ("account.json", "account.md", "account.svg")
+"""The files of the account of a study, directly below the study directory."""
 
 DEVIATIONS = "deviations.toml"
 """The file of the deviations that a person recorded, directly below the study directory."""
@@ -472,8 +528,8 @@ def study_facts(
 def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
     """The files of the machine part of the study that are not committed as they are.
 
-    The machine part is everything below the study directory but the answers of a person
-    and the advice of the model, and a run directory that a stopped command left without a
+    The machine part is everything below the study directory but the answers of a person,
+    the advice of the model and the account, and a run directory that a stopped command left without a
     ``run.toml``, which is no result. A file counts if it is on disk and new or changed against ``HEAD``; a file that git
     ignores does not.
 
@@ -498,7 +554,7 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
         parts = Path(rel).relative_to(study).parts
         if {"sealed", "proposals"} & set(parts):
             continue
-        if len(parts) == 1 and parts[0] in ("decisions.toml", "advice.jsonl"):
+        if len(parts) == 1 and parts[0] in ("decisions.toml", "advice.jsonl", *ACCOUNT):
             continue  # written after the runs, and committed by themselves
         if (
             _RUN_NAME.search(parts[0])

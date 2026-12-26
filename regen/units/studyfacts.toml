@@ -25,6 +25,8 @@ public = [
     "survivor_count",
     "survivors",
     "verdict_of",
+    "ACCOUNT",
+    "failed_runs",
 ]
 depends_on = [
     "babregen._git",
@@ -151,3 +153,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_walk.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"

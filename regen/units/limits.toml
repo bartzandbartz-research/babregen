@@ -164,3 +164,11 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_ui_page.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/account.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_account.py"
+kind = "test"

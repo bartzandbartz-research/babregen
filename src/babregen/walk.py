@@ -40,6 +40,8 @@ from babregen._tools import (
     ExternalToolError,
     read_toml,
 )
+from babregen.account import RUN_SAID, write_account
+from babregen.chart import short_name
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
 from babregen.decide.answers import FILE as ANSWERS
@@ -314,12 +316,7 @@ def runs_said(units: list[dict], place: str) -> list[str]:
         print(runs_said([{"stop": "open"}], "rebuilds")[-1])
         ```
     """
-    said = [
-        (
-            "A run is one attempt of the model to write a unit anew from its records "
-            "(a rebuild). It is accepted if the new module passes the tests."
-        )
-    ]
+    said = [RUN_SAID]
     stops = {u["stop"] for u in units}
     if "time" in stops:
         said.append(TIME_NOTE)
@@ -356,15 +353,6 @@ def _question(
         "needs_reason": False,
         "members": [],
     }
-
-
-def _short(unit: str, bundle: str = "full", model: str = "") -> str:
-    """The unit without the package, with the bundle if it is not the full one and the
-    model if the study has several (`StudyPlan.label`)."""
-    name = unit.split(".", 1)[-1]
-    told = [] if bundle == "full" else [f"{bundle} bundle"]
-    told += [model] if model else []
-    return f"{name} ({', '.join(told)})" if told else name
 
 
 def _known(named: str) -> lms.Known:
@@ -691,7 +679,7 @@ class _Walk:
                 "git knows no name for you, and the protocol of a study names who "
                 'approved it: git config user.name "Your Name"'
             )
-        units = ", ".join(_short(u) for u in plan.units)
+        units = ", ".join(short_name(u) for u in plan.units)
         models = [label for m in plan.models if (label := plan.label(m.model))]
         by = (
             f"Each unit is rebuilt by each of {len(models)} models: "
@@ -773,7 +761,7 @@ class _Walk:
                 "units",
                 "plan",
                 "Which units?",
-                _numbered(*(_short(u) for u in every)),
+                _numbered(*(short_name(u) for u in every)),
             )
             picked = self.ask(many | {"multiple": True})
             if picked is None:
@@ -833,7 +821,7 @@ class _Walk:
         self.keep_awake()
         for unit in self.found.names:
             headline = (
-                f"Testing the evaluations of {_short(unit)}: I plant small faults into "
+                f"Testing the evaluations of {short_name(unit)}: I plant small faults into "
                 "a copy of the module, one at a time."
             )
             done = count(1)
@@ -855,7 +843,7 @@ class _Walk:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(score_toml(report), encoding="utf-8")
             self.tell(
-                f"{_short(unit)}: the evaluations noticed {report.killed} of "
+                f"{short_name(unit)}: the evaluations noticed {report.killed} of "
                 f"{report.planted} planted faults."
             )
         return True
@@ -936,7 +924,7 @@ class _Walk:
             "hours_limit": plan.limits.hours,
             "left_seconds": min(left, runs_left * mean) if mean else left,
         }
-        case = f"{_short(unit, bundle, label)}, seed {seed}"
+        case = f"{short_name(unit, bundle, label)}, seed {seed}"
         self.tell(
             f"{case}: rebuilding. So far {reached.runs} "
             f"run{'' if reached.runs == 1 else 's'}, {reached.failed} failed.",
@@ -1013,7 +1001,7 @@ class _Walk:
             "Before I ask you, the model reads each case and gives its advice. This takes "
             "about 1 to 3 minutes a case, and you need not wait at the screen.",
         )
-        unit = _short(item["unit"])
+        unit = short_name(item["unit"])
         if item["place"] == "gate":
             names = [str(name) for name in item["names"]]
             more = " and more" if len(names) > 2 else ""
@@ -1191,12 +1179,17 @@ class _Walk:
         ui = self.found.ui
         assert ui is not None
         self.commit_answers()
+        spec, facts = self.found.spec, self.found.facts
+        assert spec is not None and facts is not None
+        account = write_account(spec, ui, facts)
+        if changed := [f for f in account if not _git.is_committed_clean(self.root, f)]:
+            _git.commit(self.root, changed, f"chore(study): the account, {ui.study}")
         made = document(self.found)
         units = made["results"]["units"]  # type: ignore[index]
         about, *after = runs_said(units, "done")
         lines = ["The study is complete.", about]
         lines += [
-            f"  {_short(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
+            f"  {short_name(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
             for u in units
         ]
         stored = read_answers(self.root / ui.study_dir)

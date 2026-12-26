@@ -9,6 +9,7 @@ pace = "slow"
 public = ["PLACES", "Position", "document", "position", "write"]
 depends_on = [
     "babregen",
+    "babregen.account",
     "babregen._git",
     "babregen._tools",
     "babregen.decide.answers",
@@ -90,4 +91,8 @@ kind = "test"
 
 [[consumers]]
 ref = "tests/test_regen_eval_walk.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_account.py"
 kind = "test"

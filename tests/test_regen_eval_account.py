@@ -1,0 +1,149 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the account of a study (`babregen.account`).
+
+A fake ``lms`` and a fake model server stand for LM Studio.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+
+import pytest
+from conftest import BAD_CALC, GOOD_CALC, git_available
+from test_regen_eval_walk import Person, model, small
+from walk_project import control, git, mutation, planned, project, run
+
+from babregen import state
+from babregen.account import (
+    comparisons,
+    counts,
+    numbers,
+    text,
+    write_account,
+)
+from babregen.decide.answers import add_decision
+from babregen.limits import paired
+from babregen.walk import walk
+
+pytestmark = [
+    pytest.mark.regen,
+    pytest.mark.skipif(not git_available(), reason="git is not installed"),
+]
+
+_NEEDS_LSOF = pytest.mark.skipif(
+    shutil.which("lsof") is None, reason="lsof is not installed"
+)
+__all__ = ["model"]  # the fixture of the walk
+
+
+def finished(tmp_path):
+    """A study made by hand: 3 rebuilds, 2 of them failed in the same way, one planted
+    fault unnoticed, and the answers of a person."""
+    root = project(tmp_path / "demo")
+    planned(root, failures=2, runs=3)
+    control(root, "calc-positive", True)
+    control(root, "calc-negative", False)
+    mutation(root, 2)
+    names = [run(root, 1, True), run(root, 2, False), run(root, 3, False)]
+    study = root / "regen/runs/study"
+    who = {"decided_by": "Ada", "decided_at": "2026-01-01T00:00:00Z"}
+    gate = {
+        "id": "gate-calc-2",
+        "place": "gate",
+        "unit": "samplepkg.core.calc",
+        "names": ["M001"],
+        "members": ["M001"],
+    }
+    coding = gate | {
+        "id": "coding-calc-2",
+        "place": "coding",
+        "names": ["test_add"],
+        "members": names[1:],
+    }
+    add_decision(study, gate, "gap", "no test adds", **who)
+    add_decision(study, coding, "generator", "the records say it", **who)
+    return root
+
+
+def made(root):
+    found = state.position(root, advises=False)
+    return found, numbers(found.spec, found.ui, found.facts)
+
+
+def test_the_account_has_the_numbers_of_the_files(tmp_path):
+    found, n = made(finished(tmp_path))
+    (unit,) = n["units"]
+    assert (unit["runs"], unit["failed"], unit["stop"]) == (3, 2, "failures")
+    assert unit["outcomes"] == [True, False, False]
+    assert [s["minutes"] for s in unit["seeds"]] == [6.0, 6.0, 6.0]
+    (entry,) = n["mutation"]
+    assert entry["judged"] == {"gap": ["M001"]} and entry["places"] == 1
+    (failed,) = n["failures"]
+    assert (failed["failed"], failed["kinds"]) == (2, 1)
+    assert failed["answers"] == {"generator": {"kinds": 1, "runs": 2}}
+    said = text(n)
+    assert f"core.calc: {unit['sentence']}" in said
+    assert "did the 3 runs in 18 minutes" in said
+    assert "noticed 1 of 2 planted faults" in said
+    assert "for it, an evaluation is missing" in said
+    assert "2 failed runs of 1 kind. By your answers: for each of the 2 runs" in said
+    assert "where an evaluation is missing: core.calc M001" in said
+    assert (
+        "Change nothing for the failures that are a mistake of the model (core.calc)"
+        in said
+    )
+    assert "2 of 2 gave that result" in said
+    # the counts of the state document are the counts of the account
+    assert counts(found.root, found.ui, found.facts)["units"] == n["units"]
+
+
+def test_the_account_is_written_again_only_from_other_files(tmp_path):
+    root = finished(tmp_path)
+    found, n = made(root)
+    files = write_account(found.spec, found.ui, found.facts)
+    md, data, svg = (
+        root / f"regen/runs/study/account.{x}" for x in ("md", "json", "svg")
+    )
+    assert sorted(files) == sorted(str(p.relative_to(root)) for p in (md, data, svg))
+    assert md.read_text() == text(n) and json.loads(data.read_text()) == n
+    assert "<style>" in svg.read_text() and "2 of 3 failed" in svg.read_text()
+    before = [p.stat().st_mtime_ns for p in (md, data, svg)]
+    write_account(found.spec, found.ui, found.facts)
+    assert [p.stat().st_mtime_ns for p in (md, data, svg)] == before
+
+
+def test_two_models_are_compared_on_the_seeds_that_both_have(tmp_path):
+    one = {"unit": "p.calc", "bundle": "full"}
+    seeds = lambda *o: [{"seed": k, "outcome": x} for k, x in enumerate(o, 1)]
+    units = [
+        one | {"model": "a", "seeds": seeds(True, True, False)},
+        one | {"model": "b", "seeds": seeds(False, False, False)},
+    ]
+    (compared,) = comparisons(units)
+    assert (compared["first_only"], compared["second_only"]) == (2, 0)
+    assert compared["p"] == paired({1: True, 2: True}, {1: False, 2: False}).p == 0.5
+    _, n = made(finished(tmp_path))
+    said = text(n | {"comparisons": [compared]})
+    assert "calc: a against b, on 3 seeds." in said
+    assert "only the second at 0" in said and "50 of 100 studies" in said
+
+
+@_NEEDS_LSOF
+def test_a_second_walk_leaves_the_account_as_it_is(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done", person.lines[-3:]
+    study = root / "regen/runs/study"
+    for name in ("account.json", "account.md", "account.svg"):
+        assert git(root, "ls-files", f"regen/runs/study/{name}")
+    said, head = (study / "account.md").read_text(), git(root, "rev-parse", "HEAD")
+    asked = len(model.advised)
+    assert walk(root, Person()) == "done"
+    assert git(root, "rev-parse", "HEAD") == head and len(model.advised) == asked
+    assert (study / "account.md").read_text() == said
+    assert git(root, "status", "--porcelain") == ""

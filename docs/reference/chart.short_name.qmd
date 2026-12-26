@@ -1,0 +1,29 @@
+# chart.short_name { #babregen.chart.short_name }
+
+```python
+chart.short_name(unit, bundle='full', model='')
+```
+
+The name of an arm as a person reads it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                            | Default    |
+|--------|--------------|--------------------------------------------------------|------------|
+| unit   | [str](`str`) | The unit, with its package.                            | _required_ |
+| bundle | [str](`str`) | The bundle; it is named if it is not the full one.     | `'full'`   |
+| model  | [str](`str`) | The label of the model; empty in a study of one model. | `''`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                        |
+|--------|--------------|--------------------------------------------------------------------|
+| str    | [str](`str`) | The unit without the package, with what tells the arm from others. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.chart import short_name
+
+print(short_name("pkg.core.calc", "contract", "m"))
+```

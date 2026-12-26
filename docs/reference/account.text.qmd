@@ -1,0 +1,27 @@
+# account.text { #babregen.account.text }
+
+```python
+account.text(n)
+```
+
+The account as a person reads it: fixed headings and sentences with the numbers.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                 | Description                           | Default    |
+|--------|--------------------------------------|---------------------------------------|------------|
+| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                 |
+|--------|--------------|-----------------------------|
+| str    | [str](`str`) | The text of ``account.md``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.account import text
+
+print(text.__name__)  # it says the numbers of a finished study
+```

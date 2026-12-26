@@ -1,0 +1,12 @@
+{
+  "hash": "e88e6d42e41ed226ba1a58431fa88daa",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: chart.figure\n---\n\n\n\n```python\nchart.figure(units, *, alone=False)\n```\n\nAll arms of a study in one picture.\n\nOne row is one arm and one column one seed, so that the runs that share a seed stand\nbelow each other. A mark below a column says that the arms of a unit differ there.\nAll failure rates stand on one scale from 0 to 100 %.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                           | Description                                                                                                                             | Default    |\n|--------|--------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|------------|\n| units  | [Sequence](`collections.abc.Sequence`)\\[[Mapping](`collections.abc.Mapping`)\\] | The entries ``results.units`` of the state document, in the order of the plan; each with ``seeds``, a list of ``seed`` and ``outcome``. | _required_ |\n| alone  | [bool](`bool`)                                                                 | Whether the picture is a file of its own, which holds its styles.                                                                       | `False`    |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description      |\n|--------|--------------|------------------|\n| str    | [str](`str`) | The SVG element. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#db2b0b68 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.chart import figure\n\nunit = {\"unit\": \"p.calc\", \"bundle\": \"full\", \"model\": \"\", \"runs\": 1, \"failed\": 0,\n        \"seeds\": [{\"seed\": 1, \"outcome\": True}], \"rate\": None}\nprint(\"0 of 1 failed\" in figure([unit]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "chart.figure_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

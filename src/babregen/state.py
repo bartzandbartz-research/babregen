@@ -26,17 +26,18 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
-from babregen.decide.answers import count, read
+from babregen.account import counts
+from babregen.decide.answers import read
 from babregen.decide.items import coding_items, gate_items
-from babregen.limits import Course, course, estimate, next_run, sentence
+from babregen.limits import next_run
 from babregen.spec import RegenSpec, SpecError, load_spec
 from babregen.start import next_step
 from babregen.studyfacts import (
     DEVIATIONS,
     StudyFacts,
+    failed_runs,
     find_results,
     outcomes,
-    past_stop,
     read_deviations,
     study_changes,
     study_facts,
@@ -112,29 +113,10 @@ def _items(
     spec: RegenSpec, study: Path, facts: StudyFacts, plan: StudyPlan, answers: Mapping
 ) -> tuple[tuple[str, list[dict[str, object]]], ...]:
     """The questions of the gate and of the coding, answered or not."""
-    blocks = read_deviations(study / DEVIATIONS)
     reports = {u: read_toml(spec.root / facts.reports[u]) for u in plan.units}
-    failed: dict[str, list[tuple[int, Path, str]]] = {}
-    for arm in plan.arms:
-        # the records that the model never saw cannot be blamed
-        if arm.bundle != "full":
-            continue
-        seeds = facts.arms.get(arm, {})
-        label = plan.label(arm.model)
-        results = outcomes(seeds, blocks, arm.unit, arm.bundle, label)
-        past = past_stop(results, plan.limits)
-        failed.setdefault(arm.unit, []).extend(
-            (seed, study / name, label)
-            for seed, tries in sorted(seeds.items())
-            if seed not in past and results.get(seed) is False
-            for name, record in tries
-            if record.get("accepted") is False
-        )
-    for mine in failed.values():
-        mine.sort(key=lambda run: run[0])
     return (
         ("gate", gate_items(spec, reports, answers)),
-        ("coding", coding_items(spec, failed)),
+        ("coding", coding_items(spec, failed_runs(study, facts, plan))),
     )
 
 
@@ -289,56 +271,9 @@ def position(root: Path, *, advises: bool = True) -> Position:
 def _results(found: Position) -> dict[str, object]:
     """The counts of the study as the document shows them."""
     facts, ui = found.facts, found.ui
-    empty: dict[str, object] = {
-        "controls": None,
-        "mutation": [],
-        "units": [],
-        "advice": None,
-    }
     if facts is None or ui is None or ui.plan is None:
-        return empty
-    plan, study = ui.plan, found.root / ui.study_dir
-    blocks = read_deviations(study / DEVIATIONS)
-    mutation = []
-    for unit in plan.units:
-        if unit not in facts.reports:
-            continue
-        report = read_toml(found.root / facts.reports[unit])
-        mutation.append(
-            {
-                "unit": unit,
-                "planted": report.get("planted"),
-                "killed": report.get("killed"),
-                "survivors": facts.mutated[unit],
-            }
-        )
-    units = []
-    for arm in plan.arms:
-        results = _outcomes(facts, blocks, plan, arm)
-        reached: Course = course(results, plan.limits, facts.hours >= plan.limits.hours)
-        rate = estimate(reached) if reached.stop != "open" else None
-        units.append(
-            {
-                "unit": arm.unit,
-                "bundle": arm.bundle,
-                "model": plan.label(arm.model),
-                "outcomes": [results[seed] for seed in sorted(results)],
-                "runs": reached.runs,
-                "failed": reached.failed,
-                "stop": reached.stop,
-                "rate": rate and rate.rate,
-                "low": rate and rate.low,
-                "high": rate and rate.high,
-                "sentence": sentence(reached),
-            }
-        )
-    right = len(facts.controls) - len(facts.wrong)
-    return {
-        "controls": {"right": right, "planned": len(plan.controls)},
-        "mutation": mutation,
-        "units": units,
-        "advice": count(read(study)),
-    }
+        return {"controls": None, "mutation": [], "units": [], "advice": None}
+    return counts(found.root, ui, facts)
 
 
 def document(

@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-26, with the build of stage 4 of babregen 4.0, from the design of
+# that stage and the answer of the owner on that day. The owner approved that his name stands on
+# the records of this stage; he has not read this text.
+
+title = "The account of a study replaces the report, with numbers and fixed sentences only"
+date = 2026-12-26
+status = "active"
+driver = """
+babregen report wrote a second text about a study, which a person had to ask for, and took 5,370
+lines. A developer who is new to the method did not learn from it what a number means and what to
+do next."""
+decision = """
+(1) babregen report is deleted. The walk writes the account when the last question is answered;
+there is no new command. (2) account.json holds every number, account.md the text that the person
+reads, made from the numbers, and account.svg the chart with its styles inside. All three lie in
+the study directory and are committed. The numbers are computed again whenever the walk passes,
+and the files are rewritten only if they differ. (3) The account has numbers and fixed sentences
+only: no request to a model and no words of a model."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
+evidence = ["file:src/babregen/account.py"]
+
+[[alternatives]]
+option = "keep babregen report beside the account"
+rejected_because = "two texts about one study, and 5,370 lines"
+
+[[alternatives]]
+option = "a part in the words of a model, with a check of its numbers"
+rejected_because = "in 2 of 10 tries a reply held a wrong statement that no check of numbers can see, and the texts mostly repeated the lines above them"
+
+[[alternatives]]
+option = "a shorter version of the recommendations of the report"
+rejected_because = "the suggestions replace them"
