@@ -1,0 +1,12 @@
+{
+  "hash": "5d4b34d1a8df5fefed14b912d163000d",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.markup.number_links\n---\n\n\n\n```python\nui.markup.number_links(html, places)\n```\n\nThe rendered text `html` with its line numbers as links.\n\nThe last word before a number says which file it counts in: the records, the original\nmodule or the rebuild. A number of a test stays plain, and so does one whose file\nis not known.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                               | Description                                                                     | Default    |\n|--------|--------------------------------------------------------------------|---------------------------------------------------------------------------------|------------|\n| html   | [str](`str`)                                                       | The rendered text.                                                              | _required_ |\n| places | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [str](`str`)\\] | The files, under ``records``, ``original`` and, for every other number, ``\"\"``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The HTML.     |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#c3deb9f1 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.markup import number_links\n\nprint(number_links(\"original line 3\", {\"\": \"new.py\", \"original\": \"old.py\"}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\noriginal line <a href=\"#\" data-at=\"old.py:3\">3</a>\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.markup.number_links_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

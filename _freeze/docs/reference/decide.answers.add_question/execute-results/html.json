@@ -1,0 +1,12 @@
+{
+  "hash": "6f262c05221cdcf7ff6d1a4b9e790c2a",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.add_question\n---\n\n\n\n```python\ndecide.answers.add_question(study, block)\n```\n\nAppend one question that a person asked a model, with the answer.\n\nA question without an answer, because the person stopped it or the server failed, is\nkept too: its ``problem`` says why.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                     | Description                                                                                                 | Default    |\n|--------|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|------------|\n| study  | [Path](`pathlib.Path`)                                                   | The study directory.                                                                                        | _required_ |\n| block  | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\] | ``id`` of the question of the study, ``n``, ``question``, ``answer``, ``problem`` and what the request was. | _required_ |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                              |\n|--------|--------------------------------------------|------------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#549d84a0 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.answers import add_question, read\n\nwith TemporaryDirectory() as tmp:\n    block = {\"id\": \"a\", \"n\": 1, \"question\": \"Why?\", \"answer\": \"\", \"problem\": \"stopped\"}\n    add_question(Path(tmp), block)\n    print(read(Path(tmp)).asked(\"a\")[0][\"problem\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nstopped\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.add_question_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

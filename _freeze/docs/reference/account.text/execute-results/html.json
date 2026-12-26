@@ -1,10 +1,10 @@
 {
-  "hash": "905793f7881eebf0b03c4d58ead976f8",
+  "hash": "67410f8136558cd0a3fc1871f020bb18",
   "result": {
     "engine": "jupyter",
-    "markdown": "---\ntitle: account.text\n---\n\n\n\n```python\naccount.text(n)\n```\n\nThe account as a person reads it: fixed headings and sentences with the numbers.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                 | Description                           | Default    |\n|--------|--------------------------------------|---------------------------------------|------------|\n| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                 |\n|--------|--------------|-----------------------------|\n| str    | [str](`str`) | The text of ``account.md``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d7390a01 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import text\n\nprint(text.__name__)  # it says the numbers of a finished study\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ntext\n```\n:::\n:::\n\n\n",
+    "markdown": "---\ntitle: account.text\n---\n\n\n\n```python\naccount.text(n, todo=True)\n```\n\nThe account as a person reads it: fixed headings and sentences with the numbers.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                 | Description                                                                                   | Default    |\n|--------|--------------------------------------|-----------------------------------------------------------------------------------------------|------------|\n| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them.                                                         | _required_ |\n| todo   | [bool](`bool`)                       | Whether it holds what to do next. The walk says that once, on its own, at the end of a study. | `True`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                 |\n|--------|--------------|-----------------------------|\n| str    | [str](`str`) | The text of ``account.md``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#cea8a805 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import text\n\nprint(text.__name__)  # it says the numbers of a finished study\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ntext\n```\n:::\n:::\n\n\n",
     "supporting": [
-      "account.text_files"
+      "account.text_files/figure-html"
     ],
     "filters": [],
     "includes": {}
