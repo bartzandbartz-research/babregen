@@ -43,6 +43,17 @@ evaluations = [
 decisions = ["regen-tool-babregen"]
 
 [[intent]]
+id = "CLI-20"
+scope = "babregen.commands"
+invariant = """
+check in the text format says in one sentence after its summary that files in
+regen/suggestions/ are no longer read, and nothing where there are none."""
+reason = """
+A project of babregen 3 may hold such files, and a person would think that they still
+count."""
+evaluations = ["test_check_says_that_suggestion_files_are_no_longer_read"]
+
+[[intent]]
 id = "CLI-2"
 scope = "build_parser"
 invariant = """

@@ -769,3 +769,13 @@ def test_babregen_page_serves_the_project_and_needs_no_records(tmp_path, monkeyp
     monkeypatch.setattr(page, "run", lambda root: served.append(root) or 130)
     assert main(["--root", str(tmp_path), "page"]) == 130
     assert served == [tmp_path]
+
+
+def test_check_says_that_suggestion_files_are_no_longer_read(tmp_path, capsys):
+    root = make_sample_repo(tmp_path / "demo")
+    assert main(["--root", str(root), "check"]) == 0
+    assert "regen/suggestions/" not in capsys.readouterr().out
+    (root / "regen" / "suggestions").mkdir()
+    (root / "regen" / "suggestions" / "one.toml").write_text("x = 1\n")
+    assert main(["--root", str(root), "check"]) == 0
+    assert capsys.readouterr().out.count("regen/suggestions/") == 1

@@ -37,6 +37,11 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         for finding in findings:
             print(finding.format())
         print(summary_line(spec, findings))
+        if any((spec.root / "regen" / "suggestions").glob("*")):
+            print(
+                "The files in regen/suggestions/ were read by babregen 3 and are no "
+                "longer read; you can delete them."
+            )
         if args.compact:
             candidates = compaction_report(spec)
             print("\ncompaction candidates:")
