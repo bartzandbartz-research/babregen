@@ -388,3 +388,17 @@ def test_a_change_asked_singly_can_get_an_advice_of_its_own(tmp_path, model):
     # one by one is no answer, and only the change with an advice of its own counts
     assert "You followed the advice in 0 of 2 questions" in closing
     assert "answered otherwise in 1 and could not decide in 1." in closing
+
+
+def test_one_run_is_written_in_the_singular_and_a_split_asks_no_reason(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=1)
+    person = Person()
+    walk(root, person)
+    assert "until 1 run failed or 1 run is done." in person.asked[0]["question"]
+    assert walk(root, Person(plan="1")) == "gate"
+    model.advised.clear()
+    person = Person()
+    walk(root, person)
+    (split,) = [o for o in person.asked[0]["options"] if o["key"] == "one by one"]
+    assert split["reason"] is False

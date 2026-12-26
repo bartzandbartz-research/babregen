@@ -216,6 +216,7 @@ def gate_items(
                             "key": words.ONE_BY_ONE,
                             "label": "answer the changes one by one",
                             "hint": "",
+                            "reason": False,
                         }
                     )
                 items.append(item)

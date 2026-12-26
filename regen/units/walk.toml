@@ -82,11 +82,15 @@ decisions = ["walk-to-the-next-decision"]
 id = "WALK-4"
 scope = "walk"
 invariant = """
-The text of the plan says in one sentence what a seed is, writes one hour in the singular, and
-says that the advice of the model takes time on top of the hours."""
+The text of the plan says in one sentence what a seed is, writes one hour and one run in the
+singular, says that the advice of the model takes time on top of the hours. Choosing to answer the changes one by one
+asks for no reason."""
 reason = """
 The person approves the plan from this text and need not know the method."""
-evaluations = ["test_the_plan_explains_the_seed_and_counts_one_hour"]
+evaluations = [
+    "test_the_plan_explains_the_seed_and_counts_one_hour",
+    "test_one_run_is_written_in_the_singular_and_a_split_asks_no_reason",
+]
 decisions = ["walk-to-the-next-decision"]
 
 [[intent]]

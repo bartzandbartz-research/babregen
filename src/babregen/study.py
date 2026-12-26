@@ -2827,13 +2827,15 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "study",
-                f"{len(unjudged)} surviving mutants have no verdict",
+                _n(len(unjudged), "surviving mutant has", "surviving mutants have")
+                + " no verdict",
                 "give every survivor a verdict; until then the mutation score says "
                 "nothing about unguarded promises",
                 "babregen",
                 check="`babregen` asks no question on a surviving mutant",
                 rule="gate-open",
-                short=f"{len(unjudged)} survivors have no verdict",
+                short=_n(len(unjudged), "survivor has", "survivors have")
+                + " no verdict",
                 todo="finish the gate",
             )
         )
@@ -2847,7 +2849,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
             found.append(
                 Recommendation(
                     action.place,
-                    f"verdict {word} for {len(ids)} mutants of {unit} "
+                    f"verdict {word} for {_n(len(ids), 'mutant', 'mutants')} of {unit} "
                     f"({', '.join(ids)}): {action.says}",
                     action.action
                     + ". Each mutant is a test case: an evaluation that fails with the "
@@ -2869,13 +2871,15 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "study",
-                f"{len(uncoded)} rejected runs have no category",
+                _n(len(uncoded), "rejected run has", "rejected runs have")
+                + " no category",
                 "code every rejected run; a rejection without a category does not "
                 "say where a change is due",
                 "babregen",
                 check="`babregen` asks no question on a failed run",
                 rule="coding-open",
-                short=f"{len(uncoded)} rejected runs have no category",
+                short=_n(len(uncoded), "rejected run has", "rejected runs have")
+                + " no category",
                 todo="finish the coding",
             )
         )
@@ -2925,7 +2929,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
             found.append(
                 Recommendation(
                     action.place,
-                    f"category {word} for {len(names)} rejected runs of "
+                    f"category {word} for {_n(len(names), 'rejected run', 'rejected runs')} of "
                     f"{unit or 'an unknown unit'} ({', '.join(names)}): {action.says}",
                     action.action,
                     _unit_files(spec, unit, action.place),
@@ -2966,10 +2970,10 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "code",
-                f"verdict equivalent for {len(ids)} surviving mutants of {unit} "
+                f"verdict equivalent for {_n(len(ids), 'surviving mutant', 'surviving mutants')} of {unit} "
                 f"({', '.join(ids)})"
                 + (
-                    f", on {len(lines)} lines of {module} "
+                    f", on {_n(len(lines), 'line', 'lines')} of {module} "
                     f"({', '.join(str(n) for n in lines)})"
                     if lines
                     else ""
@@ -4274,7 +4278,8 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             ],
             *(
                 [
-                    f"{len(unjudged)} surviving mutants have no verdict yet. Type `babregen` to answer."
+                    _n(len(unjudged), "surviving mutant has", "surviving mutants have")
+                    + " no verdict yet. Type `babregen` to answer."
                 ]
                 if unjudged
                 else []
@@ -4284,7 +4289,8 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
         gate = [
             "Not done: no surviving mutant has a verdict. "
             + (
-                f"{len(unjudged)} surviving mutants wait for one."
+                _n(len(unjudged), "surviving mutant waits", "surviving mutants wait")
+                + " for one."
                 if unjudged
                 else "No mutation file names a survivor."
             )
@@ -4317,14 +4323,16 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             *figure("categories", "Categories of the coding, by unit."),
             *(
                 [
-                    f"{len(uncoded)} rejected runs have no category yet. Type `babregen` to answer."
+                    _n(len(uncoded), "rejected run has", "rejected runs have")
+                    + " no category yet. Type `babregen` to answer."
                 ]
                 if uncoded
                 else []
             ),
         ]
     elif uncoded:
-        coding = [f"Not done: {len(uncoded)} rejected runs wait for a category."]
+        waiting = _n(len(uncoded), "rejected run waits", "rejected runs wait")
+        coding = [f"Not done: {waiting} for a category."]
     elif rejected:
         coding = [
             (

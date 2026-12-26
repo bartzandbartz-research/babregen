@@ -319,7 +319,7 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
         ("study", "babregen"),
     ]
     assert "2 surviving mutants have no verdict" in left.recommendations[1].finding
-    assert "1 rejected runs have no category" in left.recommendations[2].finding
+    assert "1 rejected run has no category" in left.recommendations[2].finding
     # one answer opens the gate, and only the survivor without one is left
     (study_dir / "decisions.toml").write_text(
         answered("gate", "gate-I1", ("M002",), "gap", "no evaluation adds")
@@ -327,7 +327,7 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     open_ = read(repo)
     assert (open_.gate, open_.coding) == ("open", "not done")
     (left_open,) = [r for r in open_.recommendations if r.rule == "gate-open"]
-    assert left_open.finding.startswith("1 surviving mutants have no verdict")
+    assert left_open.finding.startswith("1 surviving mutant has no verdict")
 
 
 def test_an_answer_one_by_one_is_no_verdict(repo):
@@ -375,14 +375,14 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
         ("code", "low", "src/samplepkg/core/calc.py"),
     ]
     gap, missing, code = study.recommendations
-    assert gap.finding.startswith(f"verdict gap for 1 mutants of {UNIT} (M002)")
+    assert gap.finding.startswith(f"verdict gap for 1 mutant of {UNIT} (M002)")
     assert "add a durable evaluation" in gap.action
     assert gap.evidence == (
         "M002, line 6: `a + b` becomes `a - b`. Reason of the rater: no evaluation adds",
     )
     assert gap.check == f"`babregen mutate {UNIT}` again: M002 are killed"
     assert missing.finding.startswith(
-        f"category records for 1 rejected runs of {UNIT} (calc-seed3-try1)"
+        f"category records for 1 rejected run of {UNIT} (calc-seed3-try1)"
     )
     assert (
         "extend or reword the intent item" in missing.action
@@ -390,7 +390,7 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
     )
     # an equivalent mutant asks for nothing and names the line that it changes
     assert code.finding == (
-        f"verdict equivalent for 1 surviving mutants of {UNIT} (M003), on 1 lines of "
+        f"verdict equivalent for 1 surviving mutant of {UNIT} (M003), on 1 line of "
         "src/samplepkg/core/calc.py (9)"
     )
     assert code.action.startswith("Nothing is required")
@@ -733,7 +733,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     for wanted in (
         f"| R1 | high | specification | regen/units/core.calc.toml, {EVALUATIONS} |",
         "| R5 | low | code | src/samplepkg/core/calc.py |",
-        "R2, priority high: category records for 1 rejected runs",
+        "R2, priority high: category records for 1 rejected run",
         (
             "- Evidence: M002, line 6: `a + b` becomes `a - b`. Reason of the rater: no "
             "evaluation adds."
