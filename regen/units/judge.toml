@@ -524,11 +524,6 @@ evaluations = [
 decisions = ["git-calls-have-a-time-limit"]
 
 [[consumers]]
-ref = "src/babregen/redraft.py"
-kind = "code"
-note = "opens the throw-away worktree of the commit with scratch_worktree"
-
-[[consumers]]
 ref = "src/babregen/commands/records.py"
 kind = "code"
 note = "counts the evaluations for `babregen records --collect`"

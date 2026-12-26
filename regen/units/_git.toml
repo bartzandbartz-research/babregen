@@ -222,11 +222,6 @@ evaluations = [
 decisions = ["git-calls-have-a-time-limit"]
 
 [[consumers]]
-ref = "src/babregen/redraft.py"
-kind = "code"
-note = "resolves the commit with commit_of and reads the architecture of it with blob"
-
-[[consumers]]
 ref = "src/babregen/state.py"
 kind = "code"
 

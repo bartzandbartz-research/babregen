@@ -488,8 +488,6 @@ stability contract below.
   `evaluation_lines`, `intent_coverage`, `specification_lines` and `ratio`, in this order.
   `pace` is an empty string for a unit without a pace and null for the total, whose `unit`
   is `total`. The coverage and the ratio of the total are the shares of the sums.
-* `babregen redraft --format json` has the keys `format`, `commit` and `units`, and for
-  each unit the fields of `babregen.redraft.DraftComparison`.
 
 ## Exit codes and summary lines
 
@@ -498,7 +496,6 @@ stability contract below.
 | `check` | no error (with `--strict`: no finding) | an error, or a warning with `--strict` | spec or argument error |
 | `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
 | `why`, `unit`, `init`, `help` | success | | spec, unit or argument error |
-| `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
 | `score`, `run` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
 

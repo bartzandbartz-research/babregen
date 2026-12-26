@@ -5,7 +5,7 @@ title = """
 The tool compares the draft of a unit record with the record, and the report of a study names
 the research question that a section answers"""
 date = 2026-12-16
-status = "active"
+status = "expired"
 driver = """
 The comparison of the drafts of new-unit with the unit records was code of one article and ran
 while that article rendered. A second study had no way to repeat it, and the report of a study
@@ -26,7 +26,6 @@ study answers the same four questions in the same places, and the answer to RQ1 
 tool and not from the code of a reader."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
 evidence = [
-    "file:tests/test_regen_eval_redraft.py",
     "file:tests/test_regen_eval_measures.py",
 ]
 assumes = [

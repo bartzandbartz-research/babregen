@@ -294,9 +294,9 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     # compact and measures are sections of check
     assert {"unit", "run", "why"} <= set(names)
     assert not {"context", "compact", "measures", "new-unit", "local"} & set(names)
-    # init, help, add, rescore, redraft, graph, stale, trace,
+    # init, help, add, rescore, graph, stale, trace,
     # and from 0.30.0 records and runs, from 0.32.0 observe, from 4.0.0 page; `report` is gone
-    assert len(names) == 19 and "report" not in names
+    assert len(names) == 18 and "report" not in names
 
 
 def test_the_options_that_the_report_asserts_exist():

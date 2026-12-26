@@ -10,7 +10,7 @@ package = "babregen"
 source_dir = "src"
 
 # Provenance of this file.
-decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report", "report-shares-the-study-rules", "git-has-one-starter", "git-calls-have-a-time-limit", "drafts-are-compared-in-the-report", "report-checks-the-archive", "no-backward-compatibility"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report", "report-shares-the-study-rules", "git-has-one-starter", "git-calls-have-a-time-limit", "report-checks-the-archive", "no-backward-compatibility"]
 
 # Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
 # _site/ and _freeze/ are skipped automatically.
@@ -86,7 +86,6 @@ graph = ["context", "spec"]
 context = ["scan", "spec"]
 compact = ["checks", "spec"]
 measures = ["scan", "spec"]
-redraft = ["_git", "_tools", "checks", "judge", "spec", "write"]
 judge = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "graph", "spec"]
 mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
@@ -97,7 +96,7 @@ walk = ["_git", "_tools", "commands", "decide", "drivers", "freeze", "judge", "l
 desk = []
 ui = ["_tools", "desk", "walk"]
 talk = ["desk", "walk"]
-commands = ["_tools", "checks", "compact", "context", "decide", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
+commands = ["_tools", "checks", "compact", "context", "decide", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "reports", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "judge", "spec", "studyplan"]

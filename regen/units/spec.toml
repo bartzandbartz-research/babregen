@@ -524,21 +524,6 @@ make regen-score reads the units and their module paths to score each unit again
 module"""
 
 [[consumers]]
-ref = "src/babregen/redraft.py"
-kind = "code"
-note = "loads the spec of the worktree and finds a unit with resolve_unit"
-
-[[consumers]]
-ref = "src/babregen/commands/redraft.py"
-kind = "code"
-note = "finds the root with find_repo_root and takes no spec of the working tree"
-
-[[consumers]]
-ref = "tests/test_regen_eval_redraft.py"
-kind = "test"
-note = "expects SpecError for an unknown unit"
-
-[[consumers]]
 ref = "src/babregen/graph.py"
 kind = "code"
 note = "reads units, decisions and the architecture to build the record graph"

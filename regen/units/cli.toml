@@ -134,7 +134,7 @@ id = "CLI-7"
 scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: init, check, page, deletion-test,
-mutate, score, unit, run, help, add, rescore, redraft, graph, why, stale, trace, records, runs
+mutate, score, unit, run, help, add, rescore, graph, why, stale, trace, records, runs
 and observe. A command sets its place with the number register.position, commands.order
 sorts by it (then by module and name), and a command without a position comes last."""
 reason = """
@@ -276,16 +276,6 @@ evaluations = [
     "test_a_file_that_cannot_be_written_is_an_error_of_the_input",
 ]
 decisions = ["regen-tool-babregen"]
-
-[[consumers]]
-ref = "tests/test_redraft.py"
-kind = "test"
-note = "parses the arguments of the command through build_parser"
-
-[[consumers]]
-ref = "tests/test_regen_eval_redraft.py"
-kind = "test"
-note = "runs the command through main and reads its exit code and its output"
 
 [[intent]]
 id = "CLI-12"

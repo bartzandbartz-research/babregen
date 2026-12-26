@@ -815,19 +815,6 @@ quartodoc:
         - mutation.ScoreReport
         - mutation.MutantResult
         - mutation.Mutant
-    - title: "Redraft"
-      desc: |
-        The draft of `babregen new-unit` against the unit record of a commit, field by
-        field (`babregen redraft`; reads a throw-away worktree, calls no model).
-      contents:
-        - redraft.redraft
-        - redraft.redraft_commit
-        - redraft.compare_draft
-        - redraft.redraft_table
-        - redraft.redraft_cells
-        - redraft.redraft_lines
-        - redraft.redraft_document
-        - redraft.DraftComparison
     - title: "Judge"
       desc: |
         Judge a candidate module by the acceptance rule `accept/1` and record the run

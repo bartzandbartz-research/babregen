@@ -26,7 +26,6 @@ Subcommands, in the order of ``--help``::
     babregen add consumer UNIT REF [--kind K] [--note T]
     babregen add deviation DIR --clause N --text T [--id ID]
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
-    babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]
                                           # the draft of unit against the records of a commit
     babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]
     babregen why UNIT [--since RUN] [--bundle [--section HEADING] [-o FILE]]

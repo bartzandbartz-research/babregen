@@ -209,23 +209,6 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | [mutation.MutantResult](mutation.MutantResult.qmd#babregen.mutation.MutantResult) | The outcome of running the evaluations against one mutant. |
 | [mutation.Mutant](mutation.Mutant.qmd#babregen.mutation.Mutant) | One planted change of a module. |
 
-## Redraft
-
-The draft of `babregen new-unit` against the unit record of a commit, field by
-field (`babregen redraft`; reads a throw-away worktree, calls no model).
-
-
-| | |
-| --- | --- |
-| [redraft.redraft](redraft.redraft.qmd#babregen.redraft.redraft) | Draft the record of each unit again and compare it with the record of a commit. |
-| [redraft.redraft_commit](redraft.redraft_commit.qmd#babregen.redraft.redraft_commit) | The full hash of the commit that `commit` names. |
-| [redraft.compare_draft](redraft.compare_draft.qmd#babregen.redraft.compare_draft) | Compare the draft of a unit with its record, field by field. |
-| [redraft.redraft_table](redraft.redraft_table.qmd#babregen.redraft.redraft_table) | The comparison as a Markdown table, with a line of check IDs for each unit. |
-| [redraft.redraft_cells](redraft.redraft_cells.qmd#babregen.redraft.redraft_cells) | The cells of the comparison table: a header row, then one row for each unit. |
-| [redraft.redraft_lines](redraft.redraft_lines.qmd#babregen.redraft.redraft_lines) | The line of each unit under the table: its check IDs and its gaps. |
-| [redraft.redraft_document](redraft.redraft_document.qmd#babregen.redraft.redraft_document) | The comparison as the document of ``babregen redraft --format json``. |
-| [redraft.DraftComparison](redraft.DraftComparison.qmd#babregen.redraft.DraftComparison) | The draft of one unit against its record. |
-
 ## Judge
 
 Judge a candidate module by the acceptance rule `accept/1` and record the run

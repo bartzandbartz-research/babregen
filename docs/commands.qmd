@@ -28,7 +28,6 @@ refused).
 | [`runs`](#runs) | the run records below a directory with their attempts, as one JSON document | no | no |
 | [`observe`](#observe) | observations of the software that runs: run the durable evaluations against the installed package, list the evidence records, promote or dismiss one | yes | evidence records |
 | [`unit`](#unit) | draft the record of a module and a first evaluation file | yes | a new record, a new test file |
-| [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
 | [`help`](#help) | explain a check ID, or print an example or the JSON Schema of a record kind | no | with `-o` |
 | [`add`](#add) | add a decision record, an intent item, a consumer, a deviation, an observation or a suggestion | yes | the record |
 | [`run`](#run) | regenerate a unit with a local model | yes | a run directory |
@@ -513,41 +512,6 @@ changed. See [Draft a unit](tutorials/unit.qmd).
 ```{python}
 babregen("unit", "app.main", "--pace", "fast", "--dry-run", keep=lambda x: not x.startswith("# Drafted"), head=12)
 ```
-
-## redraft {#redraft}
-
-`babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]` asks how much of a unit
-record the tool can derive from the tree. For each unit it drafts the record again, as
-`unit` does with the pace of the record, and compares the draft with the record that
-the commit holds. Without a unit name every unit of the commit is compared. A unit is named
-by its full name or a unique suffix. `--at` names the commit and defaults to `HEAD`.
-
-The command does not change the working tree. It checks the commit out into a temporary
-worktree, deletes the record of one unit there, writes the draft in its place, runs the
-static check on that tree and puts the record back before the next unit. No model runs. It
-needs a git repository, and it reads the records of the commit, not those of the working
-tree. A run takes a few seconds for each unit, because the check runs once for every draft.
-
-```{python}
-babregen("redraft", "core.calc")
-```
-
-The table gives the unit, whether the draft and the record hold the same public names and
-the same dependencies, and then what the draft holds out of what the record holds:
-dependent files (consumers inside the repository, unit tests and evaluation files), test
-files, consumer notes, intent items and lines. Under the table every unit has one line with
-the check IDs of its draft by level, for example `errors INTENT01. Warnings COMPACT05 (3).`,
-and where there are any, the files that the draft misses or lists without the record.
-`--format json` prints one document with the keys `format`, `commit` and
-`units`, and for each unit every value that the table is made of, among them the missed
-and undeclared names, the error IDs and the number of warnings for each ID.
-
-```{python}
-babregen("redraft", "core.calc", "--format", "json", head=14)
-```
-
-The exit code is 0 when the comparison could be made. An unknown unit, a commit that does
-not exist and a project outside a git repository exit with 2.
 
 ## help {#help}
 

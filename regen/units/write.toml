@@ -332,11 +332,6 @@ kind = "doc"
 note = "names `scaffold_unit`, `write_unit` and the module that replaced `scaffold`"
 
 [[consumers]]
-ref = "src/babregen/redraft.py"
-kind = "code"
-note = "drafts the record of a unit with scaffold_unit"
-
-[[consumers]]
 ref = "src/babregen/commands/unit.py"
 kind = "code"
 

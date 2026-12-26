@@ -67,7 +67,7 @@ def test_every_command_of_the_parser_has_a_handler_and_says_whether_it_needs_the
     without_a_tree = {
         n for n, p in (commands | kinds).items() if not p._defaults["needs_spec"]
     }
-    assert without_a_tree == {"init", "help", "page", "redraft", "trace", "runs"}
+    assert without_a_tree == {"init", "help", "page", "trace", "runs"}
 
 
 def test_a_module_of_the_commands_package_is_registered_without_a_list():
@@ -589,7 +589,6 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "help",
         "add",
         "rescore",
-        "redraft",
         "graph",
         "why",
         "stale",
