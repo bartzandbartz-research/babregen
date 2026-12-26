@@ -252,6 +252,8 @@ website:
                 file: docs/reference/ui.markup.rich.qmd
               - text: "link"
                 file: docs/reference/ui.markup.link.qmd
+              - text: "number_links"
+                file: docs/reference/ui.markup.number_links.qmd
               - text: "finder"
                 file: docs/reference/ui.markup.finder.qmd
               - text: "records_panel"
@@ -532,6 +534,8 @@ website:
                     file: docs/reference/decide.advice.Advice.qmd
                   - text: "request"
                     file: docs/reference/decide.advice.request.qmd
+                  - text: "question_request"
+                    file: docs/reference/decide.advice.question_request.qmd
                   - text: "read"
                     file: docs/reference/decide.advice.read.qmd
               - section: "decide.answers"
@@ -793,6 +797,7 @@ quartodoc:
         - ui.markup.inline
         - ui.markup.rich
         - ui.markup.link
+        - ui.markup.number_links
         - ui.markup.finder
         - ui.markup.Find
         - decide.panels.records_panel
@@ -976,6 +981,7 @@ quartodoc:
       contents:
         - decide.advice.Advice
         - decide.advice.request
+        - decide.advice.question_request
         - decide.advice.read
         - decide.answers.remove
         - decide.answers.FILE
@@ -983,6 +989,7 @@ quartodoc:
         - decide.answers.read
         - decide.answers.add_decision
         - decide.answers.add_advice
+        - decide.answers.add_question
         - decide.answers.add_suggestion
         - decide.answers.count
         - decide.answers.said

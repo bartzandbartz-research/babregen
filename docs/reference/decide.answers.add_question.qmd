@@ -1,0 +1,37 @@
+# decide.answers.add_question { #babregen.decide.answers.add_question }
+
+```python
+decide.answers.add_question(study, block)
+```
+
+Append one question that a person asked a model, with the answer.
+
+A question without an answer, because the person stopped it or the server failed, is
+kept too: its ``problem`` says why.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                                                                                                 | Default    |
+|--------|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|------------|
+| study  | [Path](`pathlib.Path`)                                                   | The study directory.                                                                                        | _required_ |
+| block  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | ``id`` of the question of the study, ``n``, ``question``, ``answer``, ``problem`` and what the request was. | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                              |
+|--------|--------------------------------------------|------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.answers import add_question, read
+
+with TemporaryDirectory() as tmp:
+    block = {"id": "a", "n": 1, "question": "Why?", "answer": "", "problem": "stopped"}
+    add_question(Path(tmp), block)
+    print(read(Path(tmp)).asked("a")[0]["problem"])
+```

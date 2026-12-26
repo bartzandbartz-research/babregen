@@ -1,0 +1,35 @@
+# decide.advice.question_request { #babregen.decide.advice.question_request }
+
+```python
+decide.advice.question_request(item, asked, question)
+```
+
+The request for a question that a person asks about the case of `item`.
+
+The first user message is that of `request`, unchanged, with the first question of the
+person below it; then the answers and the later questions follow in turn.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                                     | Description                                                     | Default    |
+|----------|------------------------------------------------------------------------------------------|-----------------------------------------------------------------|------------|
+| item     | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]                 | The question of the study, as `babregen.decide.items` gives it. | _required_ |
+| asked    | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\] | The earlier questions of the person with their answers.         | _required_ |
+| question | [str](`str`)                                                                             | The new question.                                               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                           | Description                                                                                    |
+|--------|--------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), [str](`str`), [list](`list`)\[[str](`str`)\]\] | tuple[str, str, list[str]]: The system message, the first user message and the turns after it. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.advice import question_request
+
+material = {"records": "## Intent\n", "module": ("calc.py", "X = 1\n"),
+            "changes": [{"id": "M001", "diff": "-X = 1\n+X = 2"}]}
+item = {"place": "gate", "material": material}
+print(question_request(item, [], "What changes?")[1])
+```

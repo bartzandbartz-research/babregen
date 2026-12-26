@@ -1,0 +1,32 @@
+# ui.markup.number_links { #babregen.ui.markup.number_links }
+
+```python
+ui.markup.number_links(html, places)
+```
+
+The rendered text `html` with its line numbers as links.
+
+The last word before a number says which file it counts in: the records, the original
+module or the rebuild. A number of a test stays plain, and so does one whose file
+is not known.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                               | Description                                                                     | Default    |
+|--------|--------------------------------------------------------------------|---------------------------------------------------------------------------------|------------|
+| html   | [str](`str`)                                                       | The rendered text.                                                              | _required_ |
+| places | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | The files, under ``records``, ``original`` and, for every other number, ``""``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The HTML.     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.markup import number_links
+
+print(number_links("original line 3", {"": "new.py", "original": "old.py"}))
+```
