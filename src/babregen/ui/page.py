@@ -74,6 +74,10 @@ class Page:
 
     go_on = 'choose "go on"'
     stay_open = "babregen running"
+    sides = (
+        "The left side of this page has the question and your choices, the right side "
+        "what to judge it by."
+    )
 
     def __init__(
         self, root: Path, out: TextIO | None = None, machine: str = ""
@@ -164,6 +168,7 @@ class Page:
                 "decision": decision,
                 "running": None,
                 "headline": decision["question"],
+                "status": decision.get("status", ""),
                 "place": decision["place"],
             }
         with contextlib.suppress(OSError):

@@ -60,6 +60,7 @@ class Person:
 
     go_on = "type babregen again"
     stay_open = "this terminal open"
+    sides = "Above your choices."
 
     def __init__(self, **answers: str) -> None:
         self.answers = answers
@@ -101,6 +102,26 @@ def small(root, **limits):
 
 def places(root):
     return sorted(p.name for p in (root / "regen/runs/study").glob("*-try*"))
+
+
+def test_the_first_judgement_is_introduced_and_every_place_has_its_status(
+    tmp_path, model
+):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="evaluation-gap", coding="model-gap")
+    assert walk(root, person) == "account"
+    (opening,) = [x for x in person.lines if x.startswith("Now I need you")]
+    assert "planted 4 small faults" in opening and "noticed 2." in opening
+    assert "1 of 2 rebuilds passed." in opening
+    assert "2 questions come: 1 about such changes, then 1 about failed" in opening
+    assert "A change that no evaluation noticed is a planted fault" in opening
+    assert "Above your choices." in opening and "a Record gap" in opening
+    gate, coding = questions(person)
+    assert gate["status"] == "Changes that no evaluation noticed are judged: 0 of 1"
+    assert coding["status"] == "Failed rebuilds are judged: 0 of 1"
+    assert person.asked[0]["status"] == "The plan of the study is proposed"
 
 
 def test_the_walk_goes_to_the_first_question_and_a_second_call_goes_on(tmp_path, model):
@@ -508,6 +529,7 @@ def test_the_view_opens_the_files_and_says_how_to_go_on(tmp_path, model):
     class Page(Person):
         go_on = "choose go on"
         stay_open = "babregen running"
+        sides = "On the right."
 
     person = Page(plan="3")
     assert walk(root, person) == "plan"

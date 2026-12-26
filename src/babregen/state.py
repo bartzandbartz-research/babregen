@@ -92,6 +92,7 @@ class Position:
         names (tuple[str, ...]): The controls, units or files that wait at this place.
         run (tuple[Arm, int] | None): The arm and the seed of the next rebuild.
         items (tuple[dict[str, object], ...]): The open questions of a stop.
+        queued (int): The open judgements that come after those of `items`.
 
     Examples:
         ```{python}
@@ -112,6 +113,7 @@ class Position:
     names: tuple[str, ...] = ()
     run: tuple[Arm, int] | None = None
     items: tuple[dict[str, object], ...] = ()
+    queued: int = 0
 
 
 def _items(
@@ -270,7 +272,9 @@ def position(root: Path, *, advises: bool = True) -> Position:
         )
     for place, waiting in groups:
         if waiting:
-            return at(place, f"{len(waiting)} questions wait for you.", items=waiting)
+            queued = sum(len(w) for p, w in groups if p != place)
+            said = f"{len(waiting)} questions wait for you."
+            return at(place, said, items=waiting, queued=queued)
     listed = {str(i["id"]): i for _, items in every for i in items}
     if found := _suggesting(stored, listed, advises):
         place, headline, items = found
@@ -322,6 +326,7 @@ def document(
     running: Mapping[str, object] | None = None,
     decision: Mapping[str, object] | None = None,
     account: Mapping[str, str] | None = None,
+    status: str = "",
 ) -> dict[str, object]:
     """The state of a study as one object, which JSON can hold.
 
@@ -333,10 +338,11 @@ def document(
         running: What runs now.
         decision: The question that waits for the person.
         account: The account of a finished study, with its ``text``.
+        status: One sentence that says what is done at this place of the walk.
 
     Returns:
         dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``,
-            ``study``, ``place``, ``headline``, ``pid``, ``steps``, ``model``,
+            ``study``, ``place``, ``headline``, ``status``, ``pid``, ``steps``, ``model``,
             ``running``, ``decision``, ``account`` and ``results``.
 
     Examples:
@@ -363,6 +369,7 @@ def document(
         "study": found.ui.study if found.ui and found.facts else "",
         "place": place,
         "headline": headline or found.headline,
+        "status": status,
         "pid": os.getpid(),
         "steps": [
             {

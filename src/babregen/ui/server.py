@@ -161,8 +161,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _reply(self, status: int, **said: object) -> None:
-        self._send(status, "application/json", json.dumps(said).encode())
+    def _reply(self, code: int, /, **said: object) -> None:
+        self._send(code, "application/json", json.dumps(said).encode())
 
     def _name(self) -> str | None:
         """The part of the path behind the token, or None after a refusal."""

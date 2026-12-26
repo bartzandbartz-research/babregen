@@ -346,6 +346,20 @@ evaluations = [
 decisions = ["suggestions-close-the-loop"]
 
 [[intent]]
+id = "WALK-18"
+scope = "walk"
+invariant = """
+Before the first judgement of a walk babregen says what was done, what a change that no
+evaluation noticed is, how many questions come, what the screen shows and what an answer is used
+for. Every question carries one sentence that says what is done at this place of the walk, such
+as "Failed rebuilds are judged: 1 of 4", and the state document holds it too."""
+reason = """
+A person who is new to the method does not know where the study stands, how long the questions
+go on or what an answer changes."""
+evaluations = ["test_the_first_judgement_is_introduced_and_every_place_has_its_status"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
 id = "WALK-17"
 scope = "walk"
 invariant = """

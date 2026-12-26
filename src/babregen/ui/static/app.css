@@ -32,6 +32,7 @@ header, footer { padding: 0.6rem 1.2rem; background: var(--soft); }
 header { border-bottom: 1px solid var(--line); }
 footer { border-top: 1px solid var(--line); }
 h1 { margin: 0; font-size: 1.1rem; }
+#status { margin: 0; color: var(--accent); font-weight: 600; }
 h2 { font-size: 1.05rem; }
 h3 { font-size: 0.95rem; margin: 1.1rem 0 0.3rem; }
 .file, .key { color: var(--quiet); font-weight: normal; }

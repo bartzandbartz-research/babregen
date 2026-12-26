@@ -10,6 +10,7 @@ state.document(
     running=None,
     decision=None,
     account=None,
+    status='',
 )
 ```
 
@@ -17,21 +18,22 @@ The state of a study as one object, which JSON can hold.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name     | Type                                                                             | Description                                            | Default    |
-|----------|----------------------------------------------------------------------------------|--------------------------------------------------------|------------|
-| found    | [Position](`babregen.state.Position`)                                            | Where the study stands.                                | _required_ |
-| headline | [str](`str`)                                                                     | The sentence for the person; that of `found` if empty. | `''`       |
-| place    | [str](`str`)                                                                     | The place; that of `found` if empty.                   | `''`       |
-| model    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The loaded model.                                      | `None`     |
-| running  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | What runs now.                                         | `None`     |
-| decision | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The question that waits for the person.                | `None`     |
-| account  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] \| None       | The account of a finished study, with its ``text``.    | `None`     |
+| Name     | Type                                                                             | Description                                                    | Default    |
+|----------|----------------------------------------------------------------------------------|----------------------------------------------------------------|------------|
+| found    | [Position](`babregen.state.Position`)                                            | Where the study stands.                                        | _required_ |
+| headline | [str](`str`)                                                                     | The sentence for the person; that of `found` if empty.         | `''`       |
+| place    | [str](`str`)                                                                     | The place; that of `found` if empty.                           | `''`       |
+| model    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The loaded model.                                              | `None`     |
+| running  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | What runs now.                                                 | `None`     |
+| decision | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] \| None | The question that waits for the person.                        | `None`     |
+| account  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] \| None       | The account of a finished study, with its ``text``.            | `None`     |
+| status   | [str](`str`)                                                                     | One sentence that says what is done at this place of the walk. | `''`       |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                               | Description                                                                                                                                                                                          |
-|--------|----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``, ``study``, ``place``, ``headline``, ``pid``, ``steps``, ``model``, ``running``, ``decision``, ``account`` and ``results``. |
+| Name   | Type                                               | Description                                                                                                                                                                                                      |
+|--------|----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format``, ``written_at``, ``babregen``, ``project``, ``study``, ``place``, ``headline``, ``status``, ``pid``, ``steps``, ``model``, ``running``, ``decision``, ``account`` and ``results``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

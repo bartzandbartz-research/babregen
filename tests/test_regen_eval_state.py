@@ -183,6 +183,7 @@ def test_the_document_holds_the_fields_and_is_never_read_for_the_place(tmp_path)
         "study",
         "place",
         "headline",
+        "status",
         "pid",
         "steps",
         "model",

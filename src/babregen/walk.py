@@ -42,7 +42,7 @@ from babregen._tools import (
     ExternalToolError,
     read_toml,
 )
-from babregen.account import RUN_SAID, write_account
+from babregen.account import RUN_SAID, counts, write_account
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
@@ -138,7 +138,8 @@ class View(Protocol):
     """What shows a study, asks its questions and opens its files.
 
     ``go_on`` says in the middle of a sentence how the person goes on after the walk has
-    ended, and ``stay_open`` what has to stay open while it runs.
+    ended, ``stay_open`` what has to stay open while it runs, and ``sides`` where a
+    question shows what it is judged by.
 
     Examples:
         ```{python}
@@ -147,6 +148,7 @@ class View(Protocol):
         class Silent:
             go_on = "call walk again"
             stay_open = "this program running"
+            sides = "Each question stands below what it is about."
 
             def show(self, state: dict[str, object]) -> None: ...
             def ask(self, decision: dict[str, object]) -> Answer | None: ...
@@ -159,6 +161,7 @@ class View(Protocol):
 
     go_on: str
     stay_open: str
+    sides: str
 
     def show(self, state: dict[str, object]) -> None:
         """Show the state document (`babregen.state.document`)."""
@@ -485,6 +488,7 @@ class _Walk:
         self.chosen: tuple[str, ...] = ()
         self.awake: subprocess.Popen[bytes] | None = None
         self.said: set[str] = set()
+        self.status = ""  # what is done at this place, said above every view
         self.advises = lms.holds(lms.KNOWN[lms.DEFAULT_MODEL])
 
     # -- what is shown and asked -------------------------------------------------
@@ -501,6 +505,7 @@ class _Walk:
                 "context_length": self.loaded.context_length,
                 "reasons": self.loaded.model.reasons,
             },
+            status=self.status,
             **more,  # type: ignore[arg-type]
         )
         write(self.root, made)
@@ -515,6 +520,7 @@ class _Walk:
             self.tell(headline)
 
     def ask(self, decision: dict[str, object]) -> Answer | None:
+        decision = decision | {"status": self.status}
         self._document(
             str(decision["question"]), decision=decision, place=decision["place"]
         )
@@ -533,6 +539,7 @@ class _Walk:
         if known.name in self.models:
             self.loaded = self.models[known.name]
             return self.loaded
+        before, self.status = self.status, "The model is made ready"
         self.tell(
             f"Getting the model {known.name} ready in LM Studio. The first time, this "
             "takes a few minutes.",
@@ -563,6 +570,7 @@ class _Walk:
             self.models.clear()
         self.loaded = self.models[known.name] = found
         self.tell(f"Model loaded: {found.model.name}.", place="model")
+        self.status = before
         return found
 
     def model(self, plan: StudyPlan | None, named: str = "") -> lms.Loaded | None:
@@ -647,6 +655,7 @@ class _Walk:
     def plan(self) -> bool:
         root, ui, spec = self.root, self.found.ui, self.found.spec
         assert ui is not None and spec is not None
+        self.status = "The plan of the study is proposed"
         record = f"regen/decisions/{ui.protocol}.toml"
         mine = {"regen/ui.toml", "regen/runs/.gitignore", record}
         if (root / record).is_file():
@@ -798,6 +807,7 @@ class _Walk:
     def controls(self) -> bool:
         ui, spec = self.found.ui, self.found.spec
         assert ui is not None and ui.plan is not None and spec is not None
+        self.status = "Controls are run: your evaluations are tried on known modules"
         self.once(
             "controls",
             "First a test of your evaluations: each module as it is must pass, and its "
@@ -835,6 +845,7 @@ class _Walk:
         assert ui is not None and ui.plan is not None and spec is not None
         self.keep_awake()
         for unit in self.found.names:
+            self.status = f"Faults are planted and tried: unit {short_name(unit)}"
             headline = (
                 f"Testing the evaluations of {short_name(unit)}: I plant small faults into "
                 "a copy of the module, one at a time."
@@ -940,6 +951,10 @@ class _Walk:
             "left_seconds": min(left, runs_left * mean) if mean else left,
         }
         case = f"{short_name(unit, bundle, label)}, seed {seed}"
+        self.status = (
+            f"Rebuilds run: unit {short_name(unit, bundle, label)}, seed {seed} (at most "
+            f"{_count(plan.limits.runs, 'run')})"
+        )
         self.tell(
             f"{case}: rebuilding. So far {reached.runs} "
             f"run{'' if reached.runs == 1 else 's'}, {reached.failed} failed.",
@@ -984,6 +999,7 @@ class _Walk:
     def rescore(self) -> bool:
         ui, spec = self.found.ui, self.found.spec
         assert ui is not None and spec is not None
+        self.status = "Rebuilt modules are scored again"
         self.tell("Scoring every rebuilt module again, to see that each verdict holds.")
         directory = self.root / ui.study_dir
         with contextlib.redirect_stdout(io.StringIO()):
@@ -993,6 +1009,7 @@ class _Walk:
     def archive(self) -> bool:
         ui = self.found.ui
         assert ui is not None
+        self.status = "The results are committed"
         _git.commit(
             self.root,
             list(self.found.names),
@@ -1007,6 +1024,7 @@ class _Walk:
         item: dict = self.found.items[0]  # type: ignore[assignment]
         done = len(read_answers(self.root / ui.study_dir).advice)
         total = done + len(self.found.items)
+        self.status = f"The model reads the cases: {done} of {total} read"
         loaded = self.adviser()
         if loaded is None:
             return False
@@ -1033,14 +1051,57 @@ class _Walk:
             )
         return True
 
+    def _opening(self) -> str:
+        """What a person reads before the first judgement of a walk: what was done, what
+        is asked, what the screen shows and what an answer is used for."""
+        ui, facts = self.found.ui, self.found.facts
+        assert ui is not None and facts is not None
+        made = counts(self.root, ui, facts)
+        planted = sum(m["planted"] or 0 for m in made["mutation"])  # type: ignore[attr-defined]
+        noticed = sum(m["killed"] or 0 for m in made["mutation"])  # type: ignore[attr-defined]
+        outcomes_ = [o for u in made["units"] for o in u["outcomes"] if o is not None]  # type: ignore[attr-defined]
+        here, later = len(self.found.items), self.found.queued
+        gate = here if self.found.place == "gate" else 0
+        lines = [
+            "Now I need you: your judgement decides what the results mean.",
+            (
+                f"Done so far: I planted {_count(planted, 'small fault')} into copies of your "
+                f"modules, one at a time, and your evaluations (tests) noticed {noticed}. "
+                "Then the model wrote units anew from their records: "
+                f"{sum(outcomes_)} of {_count(len(outcomes_), 'rebuild')} passed."
+            ),
+        ]
+        parts = []
+        if gate:
+            lines.append(
+                "A change that no evaluation noticed is a planted fault with which every "
+                "test still passed."
+            )
+            parts.append(f"{gate} about such changes")
+        if coding := here + later - gate:
+            parts.append(f"{coding} about failed rebuilds")
+        lines += [
+            (
+                f"{_count(here + later, 'question')} come{'s' if here + later == 1 else ''}: "
+                f"{', then '.join(parts)}."
+            ),
+            self.view.sides,
+            (
+                "Your answers go into the account of the study. After it babregen can let a "
+                "model suggest a test for an Evaluation gap and a sentence of the records for "
+                "a Record gap. Nothing in your project changes until you accept a suggestion."
+            ),
+        ]
+        return "\n".join(lines)
+
     def gate(self) -> bool:
-        self.once(
-            "gate",
-            "Now I need you. First the changes of the code that no evaluation noticed.",
-        )
+        if "opening" not in self.said:
+            self.once("opening", self._opening())
         return self.question()
 
     def coding(self) -> bool:
+        if "opening" not in self.said:
+            self.once("opening", self._opening())
         self.once("coding", "Now the failed rebuilds, one case of each frequent kind.")
         return self.question()
 
@@ -1057,6 +1118,12 @@ class _Walk:
             for b in stored.decisions.values()
         )
         place = {"position": done + 1, "total": done + len(self.found.items)}
+        what = (
+            "Changes that no evaluation noticed are judged"
+            if item["place"] == "gate"
+            else "Failed rebuilds are judged"
+        )
+        self.status = f"{what}: {done} of {place['total']}"
         asked = self._asked(item, stored) | place
         while (answer := self.ask(asked)) and answer.choice in ("case", "again"):
             if answer.choice == "case":
@@ -1210,6 +1277,7 @@ class _Walk:
         assert ui is not None and ui.plan is not None and spec is not None
         study = self.root / ui.study_dir
         stored = read_answers(study)
+        self.status = "Accepted rebuilds are scored again"
         self.tell(
             "Scoring every accepted rebuild of the units that got a new test once more, "
             "to see whether it still passes."
@@ -1246,6 +1314,7 @@ class _Walk:
         return True
 
     def done(self) -> bool:
+        self.status = "The study is complete"
         self._account("The study is complete, and this is its account.")
         ui = self.found.ui
         assert ui is not None
@@ -1258,6 +1327,7 @@ class _Walk:
         """Show the account, and ask whether the model shall suggest changes."""
         ui = self.found.ui
         assert ui is not None
+        self.status = "The account is written"
         self._account("This is the account of your study.")
         study = self.root / ui.study_dir
         count_ = len(self.found.items)
@@ -1350,6 +1420,10 @@ class _Walk:
         assert ui is not None and spec is not None
         study = self.root / ui.study_dir
         stored = read_answers(study)
+        written = sum(not b["problem"] for b in stored.suggestions.values())
+        self.status = (
+            f"Suggestions are written: {written} of {written + len(self.found.items)}"
+        )
         items: tuple[dict, ...] = self.found.items  # type: ignore[assignment]
         for item in items:
             decision = stored.decisions[item["id"]]
@@ -1444,6 +1518,7 @@ class _Walk:
         block = self.found.items[0]
         asked_of = [b for b in stored.suggestions.values() if not b["problem"]]
         number = len(asked_of) - len(self.found.items) + 1
+        self.status = f"Suggestions are judged: {number - 1} of {len(asked_of)}"
         asked = self._suggested(block, number, len(asked_of), _minutes(stored))
         while (answer := self.ask(asked)) and answer.choice == "case":
             pieces = [f"{p['title']}:\n{p['text']}" for p in asked["evidence"]]  # type: ignore[attr-defined]
@@ -1574,6 +1649,7 @@ class _Walk:
 
     def fault(self) -> bool:
         found = self.found
+        self.status = "babregen cannot go on"
         if found.run is None:
             self.tell(f"{found.headline}\nThen {self.view.go_on}.")
             return False
@@ -1625,6 +1701,7 @@ class _Walk:
                 if not handler():
                     return self.stopped or self.found.place
             except (SpecError, ConfigurationError, ExternalToolError, OSError) as exc:
+                self.status = "babregen cannot go on"
                 self.tell(
                     f"I cannot go on: {exc}\nWhen this is repaired, {self.view.go_on}.",
                     place="fault",

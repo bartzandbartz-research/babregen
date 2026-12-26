@@ -89,6 +89,7 @@ events.addEventListener("state", (event) => {
   const project = state.project && machine ? `${state.project} on ${machine}` : state.project;
   const name = project ? `${project} - babregen` : "babregen";
   part("name").textContent = name;
+  part("status").textContent = state.status || "";
   document.title = (can_answer && state.decision ? "Needs you: " : "") + name;
 });
 events.onopen = () => {

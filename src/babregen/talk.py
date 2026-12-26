@@ -88,6 +88,7 @@ class Terminal:
 
     go_on = "type babregen again"
     stay_open = "this terminal open"
+    sides = "Each question shows the code and the records above your choices."
 
     def __init__(
         self,
@@ -164,6 +165,8 @@ class Terminal:
         total = int(decision.get("total", 1))  # type: ignore[call-overload]
         number = f"Question {decision['position']} of {total}. " if total > 1 else ""
         self._print()
+        if status := decision.get("status"):
+            self._print(f"-- {status} --")
         self._print(_wrapped(number + str(decision["question"])))
         if "advice" in decision:
             self._print()
