@@ -100,3 +100,24 @@ def test_lines_that_are_not_in_the_file_are_dropped_and_the_advice_stays(lines):
 def test_a_long_passage_or_a_list_of_lines_is_cut_after_six_lines(lines, shown):
     reply = json.dumps({"answer": "gap", "reason": "r", "module": lines})
     assert read(reply, GATE).ranges == {"module": shown}
+
+
+def test_the_reply_form_fits_the_place_and_evaluation_names_state_nothing():
+    material = {
+        "records": "r",
+        "module": ("m.py", "x = 1"),
+        "changes": [],
+        "original": ("m.py", "x = 1"),
+        "failed": [],
+    }
+    gate, _ = request({"place": "gate", "material": material})
+    coding, _ = request({"place": "coding", "material": material})
+    assert (
+        "original" not in gate.partition("Reply with one JSON")[2].split("answer:")[0]
+    )
+    assert "\noriginal: " not in gate and "\noriginal: " in coding
+    assert '"original": [20, 22]' in coding and "{{" not in gate + coding
+    for system in (gate, coding):
+        assert "`evaluations:` of an intent item only lists the names" in " ".join(
+            system.split()
+        )

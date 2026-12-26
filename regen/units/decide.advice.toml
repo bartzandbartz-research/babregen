@@ -22,7 +22,8 @@ id = "ADV-1"
 scope = "request"
 invariant = """
 request gives a system message of the common text, the role of the place and the form of the
-reply, and a user message with the records, then for a gate the module and each change with its
+reply, which shows a passage of an original for a coding only. The common text says that the
+line evaluations: of an intent item only lists names of tests. It gives a user message with the records, then for a gate the module and each change with its
 diff, and for a coding the original module, the rebuild (or that no module was written) and the
 failed evaluations with their error lines. Every line of the records and of a module carries
 its number."""
@@ -30,6 +31,7 @@ reason = """
 The model is asked to name lines. It copies a printed number better than it counts."""
 evaluations = [
     "test_the_request_holds_the_role_and_every_line_with_its_number",
+    "test_the_reply_form_fits_the_place_and_evaluation_names_state_nothing",
     "test_a_run_without_a_module_has_no_rebuild_to_show",
 ]
 decisions = ["one-advice-counted"]

@@ -30,7 +30,8 @@ developer decides. You give one piece of advice and the lines that support it.
 
 A unit of the package is described by its records: purpose, intent items, decisions, and
 the public contract, which is the signatures and docstrings. Evaluations are the tests
-that check the unit. They are printed with the records but are not records themselves."""
+that check the unit. They are printed with the records but are not records themselves. The
+line `evaluations:` of an intent item only lists the names of tests and states nothing itself."""
 
 _ROLES = {
     "gate": """\
@@ -59,17 +60,26 @@ First find the difference that makes the evaluations fail. Ignore names, layout 
 
 _REPLY = """\
 Reply with one JSON object and nothing else:
-{"answer": "...", "reason": "...", "module": [12, 14], "original": [20, 22], "records": [31, 33]}
+{{"answer": "...", "reason": "...", "module": [12, 14], {key}"records": [31, 33]}}
 
 answer: one of the words above.
 reason: one to three plain sentences for a developer who has not read the code. Say what
 is different and which record speaks about it.
-module: two numbers, the first and the last line of the one passage of the module (or of
-the rebuild) that shows it best. A passage has at most 6 lines.
-original: the same passage in the original module. Leave it out if there is no rebuild.
-records: the one passage of the records that speaks about it, also two numbers and at
+module: two numbers, the first and the last line of the one passage of the {shown}
+that shows it best. A passage has at most 6 lines.
+{original}records: the one passage of the records that speaks about it, also two numbers and at
 most 6 lines. Leave it out if none does.
 Use the line numbers that are printed in front of the lines."""
+
+# A gate has no rebuild, so its reply has no passage of an original.
+_FORMS = {
+    "gate": _REPLY.format(key="", shown="module", original=""),
+    "coding": _REPLY.format(
+        key='"original": [20, 22], ',
+        shown="rebuild",
+        original="original: the same passage in the original module.\n",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -127,7 +137,7 @@ def request(item: Mapping[str, object]) -> tuple[str, str]:
     """
     place = str(item["place"])
     material: dict = item["material"]  # type: ignore[assignment]
-    system = "\n\n".join((_COMMON, _ROLES[place], _REPLY))
+    system = "\n\n".join((_COMMON, _ROLES[place], _FORMS[place]))
     parts = [f"## The records\n\n{_text(material['records'])}"]
     if place == "gate":
         name, source = material["module"]
