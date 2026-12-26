@@ -536,20 +536,6 @@ website:
                     file: docs/reference/decide.words.VERDICTS.qmd
                   - text: "GATE"
                     file: docs/reference/decide.words.GATE.qmd
-                  - text: "Action"
-                    file: docs/reference/decide.words.Action.qmd
-                  - text: "VERDICT_ACTIONS"
-                    file: docs/reference/decide.words.VERDICT_ACTIONS.qmd
-                  - text: "CATEGORY_ACTIONS"
-                    file: docs/reference/decide.words.CATEGORY_ACTIONS.qmd
-                  - text: "PLACES"
-                    file: docs/reference/decide.words.PLACES.qmd
-                  - text: "UNKNOWN_SAYS"
-                    file: docs/reference/decide.words.UNKNOWN_SAYS.qmd
-                  - text: "UNKNOWN_ACTION"
-                    file: docs/reference/decide.words.UNKNOWN_ACTION.qmd
-                  - text: "CODING_UNKNOWN_ACTION"
-                    file: docs/reference/decide.words.CODING_UNKNOWN_ACTION.qmd
               - section: "decide.runs"
                 contents:
                   - text: "SUMMARY"
@@ -598,42 +584,6 @@ website:
                     file: docs/reference/decide.items.coding_items.qmd
                   - text: "advised"
                     file: docs/reference/decide.items.advised.qmd
-          - section: "Study report"
-            contents:
-              - text: "read_study"
-                file: docs/reference/study.read_study.qmd
-              - text: "Study"
-                file: docs/reference/study.Study.qmd
-              - text: "Recommendation"
-                file: docs/reference/study.Recommendation.qmd
-              - text: "report_markdown"
-                file: docs/reference/study.report_markdown.qmd
-              - text: "report_html"
-                file: docs/reference/study.report_html.qmd
-              - text: "report_document"
-                file: docs/reference/study.report_document.qmd
-              - text: "RESEARCH_QUESTIONS"
-                file: docs/reference/study.RESEARCH_QUESTIONS.qmd
-              - text: "study_charts"
-                file: docs/reference/study.study_charts.qmd
-              - text: "model_summary"
-                file: docs/reference/study.model_summary.qmd
-              - text: "ModelSummary"
-                file: docs/reference/study.ModelSummary.qmd
-              - text: "Chart"
-                file: docs/reference/figures.Chart.qmd
-              - text: "Series"
-                file: docs/reference/figures.Series.qmd
-              - text: "Grid"
-                file: docs/reference/figures.Grid.qmd
-              - text: "Strip"
-                file: docs/reference/figures.Strip.qmd
-              - text: "Spans"
-                file: docs/reference/figures.Spans.qmd
-              - text: "chart_svg"
-                file: docs/reference/figures.chart_svg.qmd
-              - text: "chart_pdf"
-                file: docs/reference/figures.chart_pdf.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -642,10 +592,6 @@ website:
                 file: docs/reference/drivers.chat.qmd
               - text: "drivers.lms"
                 file: docs/reference/drivers.lms.qmd
-              - text: "summarise"
-                file: docs/reference/drivers.summary.summarise.qmd
-              - text: "INSTRUCTION"
-                file: docs/reference/drivers.summary.INSTRUCTION.qmd
 
 quartodoc:
   package: babregen
@@ -951,13 +897,6 @@ quartodoc:
         - decide.words.CODING
         - decide.words.VERDICTS
         - decide.words.GATE
-        - decide.words.Action
-        - decide.words.VERDICT_ACTIONS
-        - decide.words.CATEGORY_ACTIONS
-        - decide.words.PLACES
-        - decide.words.UNKNOWN_SAYS
-        - decide.words.UNKNOWN_ACTION
-        - decide.words.CODING_UNKNOWN_ACTION
         - decide.runs.SUMMARY
         - decide.runs.Run
         - decide.runs.Attempt
@@ -979,35 +918,11 @@ quartodoc:
         - decide.items.gate_items
         - decide.items.coding_items
         - decide.items.advised
-    - title: "Study report"
-      desc: |
-        `babregen report`: what a study directory holds, the deviations that its files show,
-        recommendations from fixed rules, and the charts as SVG and PDF. Deterministic.
-      contents:
-        - study.read_study
-        - study.Study
-        - study.Recommendation
-        - study.report_markdown
-        - study.report_html
-        - study.report_document
-        - study.RESEARCH_QUESTIONS
-        - study.study_charts
-        - study.model_summary
-        - study.ModelSummary
-        - figures.Chart
-        - figures.Series
-        - figures.Grid
-        - figures.Strip
-        - figures.Spans
-        - figures.chart_svg
-        - figures.chart_pdf
     - title: "Drivers"
       desc: |
-        Regeneration with a local model, and the summary of a study report by one.
+        Regeneration with a local model.
         Non-deterministic: never part of `make guard`.
       contents:
         - drivers.local
         - drivers.chat
         - drivers.lms
-        - drivers.summary.summarise
-        - drivers.summary.INSTRUCTION

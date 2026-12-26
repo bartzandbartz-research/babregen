@@ -1,6 +1,0 @@
-# decide.words.VERDICT_ACTIONS { #babregen.decide.words.VERDICT_ACTIONS }
-
-`decide.words.VERDICT_ACTIONS`
-
-The consequence of each verdict of a gate, by the words of `VERDICTS`. The rating
-``unknown`` is no verdict and has no entry: see `UNKNOWN_ACTION`.

@@ -24,7 +24,7 @@ A mutation file whose two counts differ from the survivors it lists is a deviati
 report. The decision protects this: a number of the report and the same number on a page of the
 interface come from one function."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
-evidence = ["file:tests/test_regen_eval_study.py", "file:tests/test_regen_eval_studyfacts.py"]
+evidence = ["file:tests/test_regen_eval_studyfacts.py"]
 assumes = [
     """
     a study has at most one plan, that of regen/ui.toml, and an archived study of another name

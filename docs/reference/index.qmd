@@ -318,13 +318,6 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failure pattern: a category, or ``unknown``. |
 | [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what a proposal can be. |
 | [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``unknown``. |
-| [decide.words.Action](decide.words.Action.qmd#babregen.decide.words.Action) | What follows from one answer of a human step. |
-| [decide.words.VERDICT_ACTIONS](decide.words.VERDICT_ACTIONS.qmd#babregen.decide.words.VERDICT_ACTIONS) | The consequence of each verdict of a gate, by the words of `VERDICTS`. The rating |
-| [decide.words.CATEGORY_ACTIONS](decide.words.CATEGORY_ACTIONS.qmd#babregen.decide.words.CATEGORY_ACTIONS) | The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`. |
-| [decide.words.PLACES](decide.words.PLACES.qmd#babregen.decide.words.PLACES) | Where a change is due after an answer: in the specification (the records and the durable |
-| [decide.words.UNKNOWN_SAYS](decide.words.UNKNOWN_SAYS.qmd#babregen.decide.words.UNKNOWN_SAYS) | What the rating ``unknown`` states. |
-| [decide.words.UNKNOWN_ACTION](decide.words.UNKNOWN_ACTION.qmd#babregen.decide.words.UNKNOWN_ACTION) | What follows from the rating ``unknown``. |
-| [decide.words.CODING_UNKNOWN_ACTION](decide.words.CODING_UNKNOWN_ACTION.qmd#babregen.decide.words.CODING_UNKNOWN_ACTION) | What follows from the answer ``unknown`` of a coding. |
 | [decide.runs.SUMMARY](decide.runs.SUMMARY.qmd#babregen.decide.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
 | [decide.runs.Run](decide.runs.Run.qmd#babregen.decide.runs.Run) | A run directory, read. |
 | [decide.runs.Attempt](decide.runs.Attempt.qmd#babregen.decide.runs.Attempt) | One ``[[attempt]]`` of ``run.toml``. |
@@ -347,35 +340,9 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each kind of failure of a unit. |
 | [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The short evidence of a question whose advice names lines. |
 
-## Study report
-
-`babregen report`: what a study directory holds, the deviations that its files show,
-recommendations from fixed rules, and the charts as SVG and PDF. Deterministic.
-
-
-| | |
-| --- | --- |
-| [study.read_study](study.read_study.qmd#babregen.study.read_study) | Read a study directory (see the module text for the places of the files). |
-| [study.Study](study.Study.qmd#babregen.study.Study) | The numbers of a study directory, as `read_study` found them. |
-| [study.Recommendation](study.Recommendation.qmd#babregen.study.Recommendation) | One thing to do after a study, and the finding it rests on. |
-| [study.report_markdown](study.report_markdown.qmd#babregen.study.report_markdown) | The report of a study as Markdown. |
-| [study.report_html](study.report_html.qmd#babregen.study.report_html) | The report of a study as one HTML page with the charts inside. |
-| [study.report_document](study.report_document.qmd#babregen.study.report_document) | The report of a study as the document of ``babregen report --format json``. |
-| [study.RESEARCH_QUESTIONS](study.RESEARCH_QUESTIONS.qmd#babregen.study.RESEARCH_QUESTIONS) | The five research questions of a study, by id. |
-| [study.study_charts](study.study_charts.qmd#babregen.study.study_charts) | The charts of a study, by the name of their file. |
-| [study.model_summary](study.model_summary.qmd#babregen.study.model_summary) | Wrap the summary that a model wrote from `report`. |
-| [study.ModelSummary](study.ModelSummary.qmd#babregen.study.ModelSummary) | A summary of a report that a language model wrote, with what a reader must know. |
-| [figures.Chart](figures.Chart.qmd#babregen.figures.Chart) | A bar chart of counts: categories, and series that are stacked in each category. |
-| [figures.Series](figures.Series.qmd#babregen.figures.Series) | The counts of one shade of a chart, one for each category. |
-| [figures.Grid](figures.Grid.qmd#babregen.figures.Grid) | A table of marks: one cell for each row and column, with the states of the cell. |
-| [figures.Strip](figures.Strip.qmd#babregen.figures.Strip) | Values on one axis: a row of ticks for each name, one tick for each value. |
-| [figures.Spans](figures.Spans.qmd#babregen.figures.Spans) | Intervals on one axis: for each name one bar from its start to its end. |
-| [figures.chart_svg](figures.chart_svg.qmd#babregen.figures.chart_svg) | Draw `chart` as one SVG element. |
-| [figures.chart_pdf](figures.chart_pdf.qmd#babregen.figures.chart_pdf) | Draw `chart` as a PDF file of one page, for a figure of a paper. |
-
 ## Drivers
 
-Regeneration with a local model, and the summary of a study report by one.
+Regeneration with a local model.
 Non-deterministic: never part of `make guard`.
 
 
@@ -384,5 +351,3 @@ Non-deterministic: never part of `make guard`.
 | [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen run``). |
 | [drivers.chat](drivers.chat.qmd#babregen.drivers.chat) | The chat interface of the model server: the HTTP exchange and one chat request. |
 | [drivers.lms](drivers.lms.qmd#babregen.drivers.lms) | The model of a run: found in LM Studio, loaded, hashed and checked. |
-| [drivers.summary.summarise](drivers.summary.summarise.qmd#babregen.drivers.summary.summarise) | Ask a local model for the summary of `report` (``POST /v1/chat/completions``). |
-| [drivers.summary.INSTRUCTION](drivers.summary.INSTRUCTION.qmd#babregen.drivers.summary.INSTRUCTION) | The system message of the request: what the summary holds and what it must not do. |

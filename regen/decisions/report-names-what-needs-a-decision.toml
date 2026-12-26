@@ -7,7 +7,7 @@ title = """
 The report of a study opens with what needs a decision, counts the unit tests of the project,
 and names regenerated modules to read"""
 date = 2026-12-22
-status = "active"
+status = "expired"
 driver = """
 The report of the study on mathregen of 2026-12-22 called every part clear. A table of the
 section on the runs said that 5 of the 20 accepted runs of mathregen.primes fail the unit tests

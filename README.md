@@ -90,8 +90,6 @@ babregen run UNIT --protocol ID      # regenerate a unit with a local model, whi
                                      # found and loaded in LM Studio
 babregen trace RUN                   # the steps of one run as a tree, with their seconds
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
-babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
-                                     # what a study directory holds, with recommendations
 babregen add deviation DIR --clause N --text T [--id ID]
                                      # one block of deviations.toml of a study
 babregen redraft [UNIT ...] [--at COMMIT] [--format json]

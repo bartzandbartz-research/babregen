@@ -1,5 +1,0 @@
-# decide.words.CATEGORY_ACTIONS { #babregen.decide.words.CATEGORY_ACTIONS }
-
-`decide.words.CATEGORY_ACTIONS`
-
-The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`.

@@ -32,12 +32,7 @@ it got, and lists every number that the report does not hold. Without the option
 called. (7) cli registers the command, as it does for mutate and local, because only cli may
 import a driver."""
 approved_by = "approved by the maintainer on 2026-12-04 (plan of babregen report, in the session that built it)"
-evidence = [
-    "file:src/babregen/study.py",
-    "file:src/babregen/figures.py",
-    "file:src/babregen/drivers/summary.py",
-    "file:regen/architecture.toml",
-]
+evidence = ["file:regen/architecture.toml"]
 
 [[alternatives]]
 option = "a script in the tutorial"

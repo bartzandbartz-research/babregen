@@ -4,7 +4,7 @@
 title = """
 The changes of a study are made before its report, and the report is written once"""
 date = 2026-12-24
-status = "active"
+status = "expired"
 driver = """
 A study wrote its report after the coding, made the changes of its plan and wrote the report a
 second time. The first report said not done for the fifth research question, and a study held
@@ -18,7 +18,6 @@ change. babregen report still reads a study at any moment and says not done for 
 missing. If a change of the plan is not made, it recommends the changes that are left as a step
 of the study and says that the report is then written again."""
 approved_by = "the maintainer decided this order on 2026-12-24, for release 3.1.0"
-evidence = ["file:src/babregen/study.py"]
 
 [[alternatives]]
 option = "The changes come before the gate and the coding"

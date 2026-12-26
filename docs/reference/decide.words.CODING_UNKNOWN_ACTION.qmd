@@ -1,5 +1,0 @@
-# decide.words.CODING_UNKNOWN_ACTION { #babregen.decide.words.CODING_UNKNOWN_ACTION }
-
-`decide.words.CODING_UNKNOWN_ACTION`
-
-What follows from the answer ``unknown`` of a coding.

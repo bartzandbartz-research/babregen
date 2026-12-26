@@ -509,14 +509,6 @@ kind = "code"
 note = "takes the loaded spec as the argument of its handler"
 
 [[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_study.py"
-kind = "test"
-
-[[consumers]]
 ref = "src/babregen/studyplan.py"
 kind = "code"
 

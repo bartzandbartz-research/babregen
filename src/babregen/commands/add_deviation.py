@@ -8,9 +8,8 @@ block of ``<study>/deviations.toml`` with an id, the number of the clause and wh
 happened. The command writes the block from its options, so no line of the file is typed
 in an editor or pasted into a here-document. It appends: an earlier block stays byte for
 byte as it is. A block that repeats the clause and the text of an earlier block is
-refused. The file is read by `babregen.studyfacts.read_deviations`, and ``babregen
-report`` lists its blocks apart from the deviations that the run records show: the file
-holds what only the person knows.
+refused. The file is read by `babregen.studyfacts.read_deviations` and holds what only
+the person knows.
 """
 
 from __future__ import annotations
@@ -139,8 +138,7 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         help="append one deviation from the protocol to deviations.toml of a study",
         description="Append one [[deviation]] block to DIR/deviations.toml: an id, the "
         "number of the clause and what happened. An earlier block stays as it is, and a "
-        "block that repeats the clause and the text of an earlier one is refused. "
-        "babregen report lists the blocks apart from the deviations that the files show.",
+        "block that repeats the clause and the text of an earlier one is refused.",
     )
     command.add_argument("dir", type=Path, metavar="DIR", help="the study directory")
     command.add_argument(

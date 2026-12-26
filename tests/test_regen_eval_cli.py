@@ -589,7 +589,6 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "help",
         "add",
         "rescore",
-        "report",
         "redraft",
         "graph",
         "why",
@@ -657,101 +656,11 @@ def test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_new
     assert b"\r" not in wanted
 
 
-def test_report_links_a_module_to_read_from_the_place_of_the_report(tmp_path):
-    root = make_sample_repo(tmp_path / "demo")
-    study = root / "regen" / "runs" / "study"
-    run = study / "calc-seed1-try1"
-    run.mkdir(parents=True)
-    (run / "calc-1.py").write_text("x = 1\n")
-    (run / "run.toml").write_text(
-        'unit = "calc"\nprotocol = "regeneration"\nstatus = "completed"\n'
-        "accepted = true\n[generator]\nseed = 1\n"
-        '[final]\nattempt = 1\nsha256 = "aa"\n[[attempt]]\nn = 1\n'
-    )
-    shown = "`regen/runs/study/calc-seed1-try1/calc-1.py`"
-    assert main(["--root", str(root), "report", str(study), "--html"]) == 0
-    assert f"[{shown}](calc-seed1-try1/calc-1.py)" in (study / "REPORT.md").read_text()
-    page = (study / "REPORT.html").read_text()
-    assert '<a href="calc-seed1-try1/calc-1.py"><code>regen/runs/study/' in page
-    # a report at another place leads to the file through the study directory
-    other = root / "regen" / "runs" / "out" / "r.md"
-    code = main(
-        ["--root", str(root), "report", str(study), "--html", "--out", str(other)]
-    )
-    assert code == 0
-    assert f"[{shown}](../study/calc-seed1-try1/calc-1.py)" in other.read_text()
-    href = "../study/calc-seed1-try1/calc-1.py"
-    assert f'<a href="{href}">' in other.with_suffix(".html").read_text()
-    assert (other.parent / href).is_file()
-
-
-def test_report_writes_the_report_the_page_and_the_figures_and_reads_only(
-    tmp_path, capsys
-):
-    root = make_sample_repo(tmp_path / "demo")
-    study = root / "regen" / "runs" / "study"
-    (study / "mutation").mkdir(parents=True)
-    (study / "mutation" / "calc.toml").write_text(
-        'unit = "samplepkg.core.calc"\nplanted = 2\nkilled = 1\n'
-        '[[mutant]]\nid = "M001"\nkilled = true\n'
-        '[[mutant]]\nid = "M002"\nkilled = false\n'
-    )
-    before = sorted(p for p in root.rglob("*") if p.is_file())
-    assert main(["--root", str(root), "report", str(study)]) == 0
-    out = capsys.readouterr().out.splitlines()
-    assert out == [
-        f"wrote {study / 'REPORT.md'}",
-        "report: 0 runs, 0 deviations, 1 recommendations",
-    ]
-    first = (study / "REPORT.md").read_bytes()
-    survivor = b"[M002](#mut-samplepkg.core.calc-M002)"
-    assert b"| samplepkg.core.calc | 2 | 1 | 1 | 50.0% | " + survivor + b" |" in first
-    after = sorted(p for p in root.rglob("*") if p.is_file())
-    assert after == sorted([*before, study / "REPORT.md"])
-    figures = study / "figures"
-    figures.mkdir()
-    (figures / "runs.svg").write_text("<svg/>")  # a chart of an earlier layout
-    (figures / "notes.txt").write_text("kept")
-    code = main(
-        ["--root", str(root), "report", str(study), "--html", "--figures", str(figures)]
-    )
-    assert code == 0
-    # only the chart of the part that is done, and no chart of an earlier layout
-    names = sorted(p.name for p in figures.iterdir())
-    assert names == ["mutation.pdf", "mutation.svg", "notes.txt"]
-    assert (figures / "mutation.pdf").read_bytes().startswith(b"%PDF-1.4")
-    text = (study / "REPORT.md").read_text()
-    assert "](figures/mutation.svg)" in text
-    assert (
-        text.replace(
-            "![Mutants of each unit: killed, and surviving by the verdict of the gate.]"
-            "(figures/mutation.svg)\n\n",
-            "",
-        )
-        == first.decode()
-    )
-    # the page shows the chart of the one part that is done
-    assert (study / "REPORT.html").read_text().count("<figure>") == 1
-    # another place for the report, and figures that do not lie below it
-    other = tmp_path / "out" / "r.md"
-    code = main(
-        ["--root", str(root), "report", str(study), "--out", str(other),
-         "--figures", str(figures)]
-    )  # fmt: skip
-    assert code == 0 and other.read_bytes() == first
-    capsys.readouterr()
-    assert main(["--root", str(root), "report", str(root / "nope")]) == 2
-    assert "is not a directory" in capsys.readouterr().err
-
-
-def test_building_the_parser_and_a_plain_report_import_no_driver(tmp_path):
-    root = make_sample_repo(tmp_path / "demo")
-    (root / "regen" / "runs" / "study").mkdir(parents=True)
+def test_building_the_parser_imports_no_driver():
     code = (
         "import sys\n"
-        "from babregen.cli import main\n"
-        f"assert main(['--root', {str(root)!r}, 'report', "
-        f"{str(root / 'regen' / 'runs' / 'study')!r}]) == 0\n"
+        "from babregen.cli import build_parser\n"
+        "build_parser().format_help()\n"
         "assert not [m for m in sys.modules if m.startswith('babregen.drivers.')]\n"
         "assert 'babregen.mutation' not in sys.modules\n"
     )
@@ -822,19 +731,7 @@ def test_a_file_that_cannot_be_written_is_an_error_of_the_input(tmp_path, capsys
     assert "cannot write the file" in capsys.readouterr().err
 
 
-# --- CLI-12: measures and report print one document -------------------------------------------
-
-
-def _small_study(tmp_path: Path) -> tuple[Path, Path]:
-    root = make_sample_repo(tmp_path / "demo")
-    study = root / "regen" / "runs" / "study"
-    (study / "mutation").mkdir(parents=True)
-    (study / "mutation" / "calc.toml").write_text(
-        'unit = "samplepkg.core.calc"\nplanted = 2\nkilled = 1\n'
-        '[[mutant]]\nid = "M001"\nkilled = true\n'
-        '[[mutant]]\nid = "M002"\nkilled = false\n'
-    )
-    return root, study
+# --- CLI-12: measures print one document ------------------------------------------------------
 
 
 def test_measures_prints_the_document_with_format_json_and_the_table_without(
@@ -866,60 +763,6 @@ def test_measures_prints_the_document_with_format_json_and_the_table_without(
     argv = ["--root", str(tmp_path), "check", "--measures", "--format", "json"]
     assert main(argv) == 2
     assert list(json.loads(capsys.readouterr().out)) == ["format", "error"]
-
-
-def test_report_with_format_json_prints_the_document_and_writes_no_file(
-    tmp_path, capsys
-):
-    from babregen import load_spec
-    from babregen.study import read_study, report_document
-
-    root, study = _small_study(tmp_path)
-    before = sorted(p for p in root.rglob("*") if p.is_file())
-    capsys.readouterr()
-    assert main(["--root", str(root), "report", str(study), "--format", "json"]) == 0
-    out = capsys.readouterr().out
-    document = json.loads(out)
-    assert document == report_document(read_study(load_spec(root), study))
-    assert out == json.dumps(document, indent=2) + "\n"
-    assert sorted(p for p in root.rglob("*") if p.is_file()) == before
-
-
-@pytest.mark.parametrize(
-    "option",
-    [
-        ["--out", "r.md"],
-        ["--html"],
-        ["--figures", "figs"],
-        ["--summary-model", "local/m"],
-    ],
-)
-def test_report_with_format_json_refuses_every_option_that_writes_or_asks_a_model(
-    tmp_path, capsys, option
-):
-    root, study = _small_study(tmp_path)
-    before = sorted(p for p in tmp_path.rglob("*"))
-    code = main(
-        ["--root", str(root), "report", str(study), "--format", "json", *option]
-    )
-    assert code == 2
-    out = capsys.readouterr().out
-    message = json.loads(out)["error"]["message"]
-    assert "--format json" in message and option[0] in message
-    assert sorted(p for p in tmp_path.rglob("*")) == before  # nothing was written
-    # the same options are fine for the text format: the refusal is of the combination
-    assert main(["--root", str(root), "report", str(study), "--format", "text"]) == 0
-
-
-def test_report_with_format_json_names_every_refused_option(tmp_path, capsys):
-    root, study = _small_study(tmp_path)
-    args = ["--out", "r.md", "--html", "--figures", "f"]
-    assert (
-        main(["--root", str(root), "report", str(study), "--format", "json", *args])
-        == 2
-    )
-    message = json.loads(capsys.readouterr().out)["error"]["message"]
-    assert "--out, --html, --figures" in message
 
 
 def test_babregen_page_serves_the_project_and_needs_no_records(tmp_path, monkeypatch):

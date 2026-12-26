@@ -579,7 +579,7 @@ def _plain(value: object) -> object:
 def runs_document(directory: Path, *, replies: bool = False) -> dict[str, object]:
     """The run directories below `directory` as the document of ``babregen runs``.
 
-    A report reads the document in place of the files of the runs. It holds each run
+    A program reads the document in place of the files of the runs. It holds each run
     record as it is written and what follows from the files next to it.
 
     Args:

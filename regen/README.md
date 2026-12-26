@@ -36,9 +36,7 @@ and the modules of `commands` have none, as `drivers` and `mutation` have none.
 | `units/review.coding.toml` | `babregen.review.coding`, the coding of failures | `tests/test_regen_eval_review_coding.py`, `tests/test_regen_eval_review_coding_cli.py` | none |
 | `units/review.gate.toml` | `babregen.review.gate`, the gate on surviving mutants | `tests/test_regen_eval_review_gate.py`, `tests/test_regen_eval_review_gate_check.py`, `tests/test_regen_eval_review_gate_git.py` | `tests/test_cli_gate.py` |
 | `units/_git.toml` | `babregen._git`, the one function that starts git and its time limits | `tests/test_regen_eval__git.py` | none |
-| `units/figures.toml` | `babregen.figures`, bar charts of counts as SVG and as PDF | `tests/test_regen_eval_figures.py` | none |
 | `units/redraft.toml` | `babregen.redraft`, the draft of `unit` against the unit record of a commit | `tests/test_regen_eval_redraft.py` | `tests/test_redraft.py` |
-| `units/study.toml` | `babregen.study`, the reader of a study directory and the writer of its report | `tests/test_regen_eval_study.py` | none |
 | `units/studyfacts.toml` | `babregen.studyfacts`, the facts of a study, counted against its plan | `tests/test_regen_eval_studyfacts.py` | none |
 | `units/studyplan.toml` | `babregen.studyplan`, the tracked file of a study, `regen/ui.toml` | `tests/test_regen_eval_studyplan.py` | none |
 
@@ -77,7 +75,8 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 
 ## Decisions
 
-28 decision records, all active.
+The records that the table names, by subject. The status of a record says whether it is active,
+superseded or expired.
 
 | Record | What it records |
 |---|---|
@@ -99,7 +98,7 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 | `bundle-names-keys` | the bundle and the prompts call every object by one name |
 | `cite-edits-one-line` | `add decision --cite` may add one id to the one-line list `decisions` of the architecture |
 | `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |
-| `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | `babregen report` reads a study directory, recomputes the hashes of the archive and counts with the rules of `studyfacts` |
+| `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | the records of `babregen report`, which is deleted until the account of a study replaces it |
 | `drafts-are-compared-in-the-report` | the tool compares the draft of a unit record with the record |
 | `one-step-coding` | the coding of the rejected runs: one page, one question for each cause, planted suggestions |
 | `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | superseded by `one-step-coding` |

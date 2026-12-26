@@ -6,10 +6,8 @@
 `find_results` finds the results by name, and `study_facts` counts them against the plan of
 ``regen/ui.toml``: the controls, the mutation analyses, the runs and their
 reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_count` are the
-rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
-the report and the walk cannot count differently. `study_changes` lists the files of the
-machine part that are not committed. Nothing below ``sealed/`` is
-opened.
+rules of one record. `study_changes` lists the files of the machine part that are not
+committed. Nothing below ``sealed/`` is opened.
 """
 
 from __future__ import annotations
@@ -29,7 +27,6 @@ from babregen.studyplan import StudyPlan, strict_keys
 
 __all__ = [
     "DEVIATIONS",
-    "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
@@ -133,10 +130,6 @@ def verdict_of(run: dict) -> str:
     return "rejected" if accepted is False else str(run.get("status", "found"))
 
 
-NOT_MACHINE = ("figures",)
-"""The directories of a study that are no part of its machine part: the figures belong to
-the report."""
-
 _RUN_NAME = re.compile(r"-try[0-9]+$")
 
 
@@ -155,15 +148,14 @@ def expected_verdict(name: str, plan: StudyPlan | None = None) -> str:
 
 @dataclass(frozen=True)
 class StudyFacts:
-    """What the study directory holds, counted for the stages and for the guards of the
-    steps. Every name is the name of a directory or file of the study.
+    """What the study directory holds, counted for the walk. Every name is the name of a
+    directory or file of the study.
 
     Attributes:
         controls (dict[str, str]): The verdict of each scored control.
         wrong (tuple[str, ...]): One sentence for each control against its expectation.
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
         reports (dict[str, str]): That report of each unit, as a path below the root.
-        protocols (tuple[str, ...]): The protocol records that the runs name, sorted.
         arms (dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]): The run
             directories with a record, by arm (unit and bundle) and then by seed,
             each list in the order of its tries.
@@ -171,28 +163,17 @@ class StudyFacts:
         verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
         kept (tuple[str, ...]): Those of them that have a rescored copy.
         differ (tuple[str, ...]): Those whose rescored copy gives another result.
-        begun (bool): Whether the reproduction has begun: a rescored copy exists.
-        closed (bool): Whether every run with a verdict has its rescored copy.
-        rejected (tuple[str, ...]): The completed runs that were rejected.
-        empty (tuple[str, ...]): Directories of the study that hold a run of no record.
-        bases (tuple[str, ...]): The base commits that the results name.
     """
 
     controls: dict[str, str]
     wrong: tuple[str, ...]
     mutated: dict[str, int]
     reports: dict[str, str]
-    protocols: tuple[str, ...]
     arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]
     hours: float
     verdicts: tuple[str, ...]
     kept: tuple[str, ...]
     differ: tuple[str, ...]
-    begun: bool
-    closed: bool
-    rejected: tuple[str, ...]
-    empty: tuple[str, ...]
-    bases: tuple[str, ...]
 
 
 def left_out_id(unit: str, bundle: str, seed: int | str) -> str:
@@ -421,10 +402,9 @@ def _planned(unit: str, plan: StudyPlan | None) -> str:
 
 
 def study_facts(
-    found: Results, study: str, root: Path | None = None, plan: StudyPlan | None = None
+    found: Results, study: str, plan: StudyPlan | None = None
 ) -> StudyFacts:
-    """Count what the study directory `study` holds, from `found`. With `root` the
-    directories of the study that hold files but no record are named as well."""
+    """Count what the study directory `study` holds, from `found`."""
     here: dict[str, dict[str, dict]] = {"run": {}, "control": {}, "rescore": {}}
     parts = {
         study: "run",
@@ -443,7 +423,6 @@ def study_facts(
     )
     mutated: dict[str, int] = {}
     reports: dict[str, str] = {}
-    bases: list[str] = []
     for rel, data in found.mutations:
         if not rel.startswith(f"{study}/mutation/"):
             continue
@@ -451,7 +430,6 @@ def study_facts(
         if count is not None:
             mutated[str(data.get("unit", ""))] = count
             reports[str(data.get("unit", ""))] = rel
-        bases.append(str(data.get("base", "")))
     arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]] = {}
     runs: dict[str, dict] = {}
     for name, data in sorted(here["run"].items()):
@@ -465,34 +443,13 @@ def study_facts(
         bundle = inputs.get("bundle", "full") if isinstance(inputs, dict) else "full"
         arm = (_planned(str(data.get("unit", "")), plan), str(bundle))
         arms.setdefault(arm, {}).setdefault(seed, []).append((name, data))
-    for data in (*here["control"].values(), *runs.values()):
-        base = data.get("base")
-        bases.append(str(base.get("commit", "")) if isinstance(base, dict) else "")
     verdicts = tuple(name for name, data in runs.items() if _has_verdict(data))
     kept = tuple(name for name in verdicts if name in here["rescore"])
-    empty: list[str] = []
-    if root is not None and (root / study).is_dir():
-        for path in sorted((root / study).iterdir()):
-            if (
-                path.is_dir()
-                and not (path / "run.toml").exists()
-                and _RUN_NAME.search(path.name)
-            ):
-                empty.append(path.name)
     return StudyFacts(
         controls=controls,
         wrong=wrong,
         mutated=mutated,
         reports=reports,
-        protocols=tuple(
-            sorted(
-                {
-                    str(data["protocol_record"])
-                    for data in runs.values()
-                    if data.get("protocol_record")
-                }
-            )
-        ),
         arms=arms,
         hours=hours_used(runs.values()),
         verdicts=verdicts,
@@ -502,26 +459,15 @@ def study_facts(
             for name in kept
             if reproduction(runs[name], here["rescore"][name]) == "differs"
         ),
-        begun=bool(here["rescore"]),
-        closed=bool(verdicts) and len(kept) == len(verdicts),
-        rejected=tuple(
-            name
-            for name, data in runs.items()
-            if data.get("status") == "completed" and data.get("accepted") is False
-        ),
-        empty=tuple(empty),
-        bases=tuple(sorted({b for b in bases if b})),
     )
 
 
 def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
     """The files of the machine part of the study that are not committed as they are.
 
-    The machine part is everything below the study directory but what `NOT_MACHINE`
-    names (the figures of the report), the answers of a person and the advice of the model,
-    the report ``REPORT.*`` and a run
-    directory that a stopped command left without a ``run.toml``, which is no result. A
-    file counts if it is on disk and new or changed against ``HEAD``; a file that git
+    The machine part is everything below the study directory but the answers of a person
+    and the advice of the model, and a run directory that a stopped command left without a
+    ``run.toml``, which is no result. A file counts if it is on disk and new or changed against ``HEAD``; a file that git
     ignores does not.
 
     Args:
@@ -543,12 +489,9 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
             continue
         rel = listed[len(where) :]
         parts = Path(rel).relative_to(study).parts
-        if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
+        if {"sealed", "proposals"} & set(parts):
             continue
-        if len(parts) == 1 and (
-            parts[0].startswith("REPORT.")
-            or parts[0] in ("decisions.toml", "advice.jsonl")
-        ):
+        if len(parts) == 1 and parts[0] in ("decisions.toml", "advice.jsonl"):
             continue  # written after the runs, and committed by themselves
         if (
             _RUN_NAME.search(parts[0])

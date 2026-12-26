@@ -40,8 +40,8 @@ session_replies gives the replies of sessions.jsonl in the order of the log, the
 completion or the content of a chat message, and leaves out a line that is no session with a
 reply. A path that is no directory is refused."""
 reason = """
-A report on a study reads the attempts, the failing evaluations and the replies of every run.
-Read from the files by the report, the rules for a passing attempt and for the block of failing
+An account of a study reads the attempts, the failing evaluations and the replies of every run.
+Read from the files by each reader itself, the rules for a passing attempt and for the block of failing
 evaluations exist twice (records-and-runs-as-json)."""
 evaluations = [
     "test_the_runs_document_lists_the_runs_of_a_directory",
@@ -127,13 +127,6 @@ evaluations = [
     "test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error",
 ]
 decisions = ["one-mechanism-for-judgements"]
-
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-note = """
-failing_evaluations reads the list of failing evaluations of an attempt for the report of a
-study"""
 
 [[intent]]
 id = "RUN-4"

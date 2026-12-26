@@ -25,7 +25,6 @@ from babregen import load_spec, run_checks, state
 from babregen.desk import stop_like_ctrl_c
 from babregen.drivers import lms
 from babregen.limits import Limits
-from babregen.study import read_study, report_markdown
 from babregen.studyfacts import study_changes
 from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
 from babregen.walk import (
@@ -135,9 +134,6 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     assert git(root, "tag").split() == ["babregen-study-protocol"]
     assert git(remote, "for-each-ref") == ""
     assert "1 of 2 runs failed, stopped by the rule" in person.lines[-1]
-    report = read_study(load_spec(root), root / "regen/runs/study")
-    assert (report.gate, report.coding) == ("complete", "complete")
-    assert not [r for r in report.recommendations if r.rule.endswith("-open")]
     again = Person()
     assert walk(root, again) == "done" and not again.asked
 
@@ -390,12 +386,8 @@ def test_a_second_answer_is_asked_once_and_stored_beside_the_first(tmp_path, mod
     assert "You followed the advice in 2 of 2 questions." in closing
     assert "asked for a second answer 2 times, and 1 differed." in closing
     assert "do not show whether the advice was right" in closing
-    report = read_study(load_spec(root), root / "regen/runs/study")
-    assert (report.advice["followed"], report.advice["differ"]) == (2, 1)
-    text = report_markdown(report)
-    assert "The person followed the advice in 2 of 2 questions." in text
-    document = state.document(state.position(root))
-    assert document["results"]["advice"] == report.advice
+    advice = state.document(state.position(root))["results"]["advice"]
+    assert (advice["followed"], advice["differ"]) == (2, 1)
 
 
 def test_a_change_asked_singly_can_get_an_advice_of_its_own(tmp_path, model):

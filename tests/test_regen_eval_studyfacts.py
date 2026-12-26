@@ -25,8 +25,6 @@ def test_the_machine_part_leaves_out_the_answers_and_what_is_no_result(sub):
     for rel in (
         "decisions.toml",
         "gate/sealed/proposal-a.toml",
-        "figures/runs.svg",
-        "REPORT.md",
         "core.calc-seed3-try1/candidate.py",  # a stopped command: no run.toml
     ):
         (study / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -44,16 +42,14 @@ def test_the_machine_part_leaves_out_the_answers_and_what_is_no_result(sub):
 
 
 def test_the_facts_count_the_controls_the_runs_and_their_copies(sub):
-    report, rejected = closed_machine_part(sub, commit=False)
+    report, _ = closed_machine_part(sub, commit=False)
     found = studyfacts.find_results(sub, STUDY)
-    facts = studyfacts.study_facts(found, STUDY, sub)
+    facts = studyfacts.study_facts(found, STUDY)
     assert facts.controls == {"calc-positive": "accepted", "calc-negative": "rejected"}
     assert facts.reports == {"samplepkg.core.calc": report}
     assert facts.mutated == {"samplepkg.core.calc": 2}
-    assert facts.begun and facts.closed
-    assert facts.rejected == (rejected.rsplit("/", 1)[1],)
     assert set(facts.verdicts) == set(facts.kept) and len(facts.verdicts) == 2
-    assert not facts.wrong and not facts.differ and not facts.empty
+    assert not facts.wrong and not facts.differ
 
 
 def test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours(sub):
@@ -62,7 +58,7 @@ def test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours(sub):
     run(sub, "core.calc-seed3-try1", 3, status="aborted", **times)
     run(sub, "core.calc-contract-seed1-try1", 1, accepted=False,
         inputs={"bundle": "contract"}, **times)  # fmt: skip
-    facts = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY, sub)
+    facts = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY)
     ((unit, _),) = {arm for arm in facts.arms if arm[1] == "full"}
     assert set(facts.arms) == {(unit, "full"), (unit, "contract")}
     assert list(facts.arms[(unit, "full")]) == [1, 2, 3]
@@ -93,7 +89,7 @@ def test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named(sub):
     assert not any("sealed" in rel for rel, _ in found.runs)
 
 
-def test_the_rules_of_one_record_are_functions_that_the_report_shares():
+def test_the_rules_of_one_record_are_functions():
     run = {"status": "completed", "accepted": True, "final": {"sha256": "a1"}}
     copy = {"accepted": True, "final": {"sha256": "a1"}}
     assert studyfacts.reproduction(run, None) == "not done"

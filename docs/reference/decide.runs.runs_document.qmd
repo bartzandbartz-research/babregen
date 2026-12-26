@@ -6,7 +6,7 @@ decide.runs.runs_document(directory, *, replies=False)
 
 The run directories below `directory` as the document of ``babregen runs``.
 
-A report reads the document in place of the files of the runs. It holds each run
+A program reads the document in place of the files of the runs. It holds each run
 record as it is written and what follows from the files next to it.
 
 ## Parameters {.doc-section .doc-section-parameters}

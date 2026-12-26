@@ -30,7 +30,7 @@ and the second answers (n = 2) alike, all empty without a file. A file that is n
 to. A block holds followed, whether the answer is that of the first advice, only if that advice
 has an answer and the person neither answered unknown nor one by one."""
 reason = """
-The walk writes the answers and the state and the report read them. One module for the format
+The walk writes the answers, and the walk and the state read them. One module for the format
 keeps them from drifting apart. followed is set when the answer is given, so that a later
 advice cannot change what counts as followed."""
 evaluations = [
@@ -77,10 +77,6 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/walk.py"
-kind = "code"
-
-[[consumers]]
-ref = "src/babregen/study.py"
 kind = "code"
 
 [[consumers]]

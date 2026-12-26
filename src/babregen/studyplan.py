@@ -313,8 +313,8 @@ class StudyPlan:
             leaves it open.
         changes (tuple[Change, ...]): The changes of the records that the study makes
             after its runs, each with the units that it must make stale.
-        follows (Follows | None): The study before this one, with which the report
-            compares the counts; ``None`` for a first study.
+        follows (Follows | None): The study before this one; ``None`` for a first
+            study.
 
     """
 
@@ -381,7 +381,7 @@ class UiConfig:
         protocol (str): The default ``--protocol`` of ``run``.
         study (str): The name of the study directory below ``regen/runs/``; ``""`` if the
             project has none. With a study, the steps of the interface write into the
-            places that ``babregen report`` reads.
+            places that the walk reads.
         plan (StudyPlan | None): The plan of the study as data, or ``None`` if the file
             has no table ``[plan]``: the interface then cannot count against a plan.
 

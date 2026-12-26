@@ -111,8 +111,7 @@ check IDs of the draft by level, as in `errors INTENT01. Warnings COMPACT05 (3).
 `none` for a level without a finding and the number of findings in brackets after each
 warning ID. Only when there are any, the line goes on with the missed files and with the
 undeclared files. redraft_cells gives the header and the rows of the table as lists of text
-and redraft_lines gives the lines under it, and redraft_table is made of the two, so that the
-study report shows the same cells. There is no trailing newline, and the command prints the
+and redraft_lines gives the lines under it, and redraft_table is made of the two. There is no trailing newline, and the command prints the
 table and exits 0."""
 reason = """
 The table is the form in which the article shows the result. A reader needs the gaps that
@@ -155,18 +154,6 @@ note = "the command `babregen redraft` prints the table or the document of redra
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
 # `babregen add consumer` appends a consumer; say in its note what it relies on.
-
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-note = """
-read_study compares the units of a study with their drafts, and the report prints redraft_cells
-and redraft_lines"""
-
-[[consumers]]
-ref = "tests/test_regen_eval_study.py"
-kind = "test"
-note = "compares the section of the report with redraft_cells and redraft_lines"
 
 [[consumers]]
 ref = "docs/schema.qmd"

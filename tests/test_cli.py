@@ -802,13 +802,6 @@ def test_a_missing_evaluation_file_is_a_one_line_user_error(repo, capsys):
 
 def test_the_sizes_for_a_new_study_come_from_the_named_constants():
     from babregen import _tools
-    from babregen.drivers.summary import summarise
 
     run = build_parser().parse_args(LOCAL)
     assert run.session_timeout == _tools.SESSION_TIMEOUT
-    report = build_parser().parse_args(["report", "d"])
-    assert report.endpoint == _tools.ENDPOINT
-    report = build_parser().parse_args(["report", "d", "--summary-tokens", "7"])
-    assert report.summary_tokens == 7
-    assert build_parser().parse_args(["report", "d"]).summary_tokens == 32768
-    assert summarise.__kwdefaults__["max_tokens"] == _tools.SUMMARY_TOKENS == 32768

@@ -35,7 +35,7 @@ as differences next to the recorded blocks that explain them. The decision prote
 reader of a report sees which numbers were checked against the files and which were taken from
 them."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
-evidence = ["file:tests/test_regen_eval_study.py", "file:tests/test_regen_eval_studyfacts.py"]
+evidence = ["file:tests/test_regen_eval_studyfacts.py"]
 assumes = [
     """
     the kept module of an attempt and the final candidate lie in the run directory, and run.toml

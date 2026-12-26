@@ -48,11 +48,6 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-note = ""
-
-[[consumers]]
 ref = "src/babregen/studyfacts.py"
 kind = "code"
 note = ""

@@ -27,8 +27,4 @@ that links to its own sections and folds the tables of the appendix. (6) The lay
 not kept: no option gives it. REPORT_FORMAT is 2, because the document has other sections and
 the new block type folded."""
 approved_by = "the plan of this layout was approved by the maintainer on 2026-12-18, in the session that built it. The plan named the first status word `as expected`; the word `clear` is a choice of that session and is open for the maintainer"
-evidence = [
-    "file:src/babregen/study.py",
-    "file:src/babregen/figures.py",
-    "file:src/babregen/studyplan.py",
-]
+evidence = ["file:src/babregen/studyplan.py"]

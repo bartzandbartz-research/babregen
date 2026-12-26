@@ -27,7 +27,6 @@ __all__ = [
     "ENDPOINT",
     "MAX_TOKENS",
     "SESSION_TIMEOUT",
-    "SUMMARY_TOKENS",
     "ConfigurationError",
     "ExternalToolError",
     "read_toml",
@@ -60,10 +59,6 @@ ADVICE_TIMEOUT = 900.0
 
 ENDPOINT = "http://127.0.0.1:1234"
 """The address of the server of LM Studio on this machine."""
-
-SUMMARY_TOKENS = 32768
-"""The default of ``report --summary-tokens`` and of `babregen.drivers.summary.summarise`:
-the upper bound of the reply of the model that summarises a report, its reasoning included."""
 
 
 class ExternalToolError(RuntimeError):

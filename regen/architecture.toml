@@ -50,20 +50,12 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # need no change of cli;
 # decide (decision one-mechanism-for-judgements) reads run directories, builds the questions of
 # a study from the reports and the runs, says what a model is asked about them and keeps the
-# advice and the answers; it imports no driver, so study can read it and still cannot call a model.
-# _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers, study
-# and studyfacts build on it.
-# study (ADR study-report) reads a study directory and builds the report of `babregen report`;
-# it imports no driver, no judge and no mutation module, so its report cannot call a model or
-# run a test. figures draws its charts and imports nothing of babregen. cli registers `report`
-# because the option --summary-model alone imports a driver.
-# study takes from checks the table CHECKS alone, to say what a check ID of a draft reports.
+# advice and the answers; it imports no driver, so it cannot call a model.
+# _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers and
+# studyfacts build on it.
 # studyplan reads and writes regen/ui.toml, the tracked file of a study with its plan; studyfacts
 # counts what a study directory holds against that plan and holds the rule that gate prepare and
-# coding start ask. study takes from studyfacts the rules of one record (the expectation of a
-# control, the reproduction of a run, the survivors of a mutation report) and from studyplan
-# the plan of regen/ui.toml (decision report-shares-the-study-rules), so that the report and the
-# pages count alike. Both are imported by the modules of `commands` and by the walk;
+# coding start ask. Both are imported by the modules of `commands` and by the walk;
 # neither imports a driver, a judge or a mutation module.
 # observe (ADR 0004, decision observations-are-settled-by-a-person) runs the durable
 # evaluations through the judge against the package that is installed, writes evidence
@@ -100,13 +92,11 @@ mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
-cli = ["_tools", "commands", "desk", "drivers", "figures", "jsonout", "mutation", "spec", "study", "talk", "ui", "walk"]
+cli = ["_tools", "commands", "desk", "drivers", "jsonout", "mutation", "spec", "talk", "ui", "walk"]
 walk = ["_git", "_tools", "commands", "decide", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
 desk = []
 ui = ["_tools", "desk", "walk"]
 talk = ["desk", "walk"]
-figures = []
-study = ["_git", "_tools", "checks", "decide", "figures", "limits", "redraft", "spec", "studyfacts", "studyplan"]
 commands = ["_tools", "checks", "compact", "context", "decide", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]

@@ -220,7 +220,7 @@ def position(root: Path, *, advises: bool = True) -> Position:
         return Position("plan", "Next: the plan of a study.", root, spec, ui)
     plan, study = ui.plan, root / ui.study_dir
     assert plan is not None
-    facts = study_facts(find_results(root, ui.study_dir), ui.study_dir, root, plan)
+    facts = study_facts(find_results(root, ui.study_dir), ui.study_dir, plan)
 
     def at(place: str, headline: str, **more: object) -> Position:
         return Position(place, headline, root, spec, ui, facts, **more)  # type: ignore[arg-type]

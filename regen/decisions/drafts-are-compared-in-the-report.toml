@@ -27,7 +27,6 @@ tool and not from the code of a reader."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
 evidence = [
     "file:tests/test_regen_eval_redraft.py",
-    "file:tests/test_regen_eval_study.py",
     "file:tests/test_regen_eval_measures.py",
 ]
 assumes = [

@@ -1,7 +1,0 @@
-# study.RESEARCH_QUESTIONS { #babregen.study.RESEARCH_QUESTIONS }
-
-`study.RESEARCH_QUESTIONS`
-
-The five research questions of a study, by id.
-
-A section of the report that answers one opens with a line that names it.

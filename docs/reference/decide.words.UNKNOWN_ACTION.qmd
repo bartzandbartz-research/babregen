@@ -1,5 +1,0 @@
-# decide.words.UNKNOWN_ACTION { #babregen.decide.words.UNKNOWN_ACTION }
-
-`decide.words.UNKNOWN_ACTION`
-
-What follows from the rating ``unknown``.

@@ -18,7 +18,6 @@ approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for th
 evidence = [
     "file:src/babregen/decide/answers.py",
     "file:src/babregen/decide/items.py",
-    "file:src/babregen/study.py",
     "file:regen/decisions/no-backward-compatibility.toml",
 ]
 assumes = [

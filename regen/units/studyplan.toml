@@ -181,15 +181,6 @@ evaluations = [
 ]
 decisions = ["report-layout"]
 
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_study.py"
-kind = "test"
-note = "writes the plan that the report reads"
-
 [[intent]]
 id = "PLAN-7"
 scope = "Follows, the table plan.follows"
@@ -199,7 +190,7 @@ of the earlier study directory below regen/runs/. The table is read as strictly 
 the plan and is written back to the same text before the arrays of tables. A plan without the
 table follows no study."""
 reason = """
-Only a plan that names the study before lets the report set the counts of the two side by side
+Only a plan that names the study before lets a follow-up be told from a first study
 without a guess from names."""
 evaluations = ["test_the_plan_may_name_the_study_that_it_follows"]
 decisions = ["study-report"]

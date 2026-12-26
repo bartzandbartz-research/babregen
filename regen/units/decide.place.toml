@@ -56,10 +56,6 @@ ref = "src/babregen/decide/items.py"
 kind = "code"
 
 [[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-
-[[consumers]]
 ref = "tests/test_regen_eval_decide_place.py"
 kind = "test"
 

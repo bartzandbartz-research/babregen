@@ -25,9 +25,6 @@ by babregen coding intake after the final answers are taken in. (5) An archive c
 files. The decision protects this: a reader sees a revision and its cost without a second
 command, and the report stays a reading of the archive."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
-evidence = [
-    "file:tests/test_regen_eval_study.py",
-]
 assumes = [
     """
     started_at is written when the rater presses the start of a run on the page, and saved_at

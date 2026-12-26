@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The answers that a person can give, and what follows from each of them.
+"""The answers that a person can give.
 
 The words are fixed here and not per project, so that counts from different projects stay
 comparable: "the records" means ``bundle.md``, "output" means text that no intent item
@@ -14,17 +14,10 @@ from dataclasses import dataclass
 
 __all__ = [
     "CATEGORIES",
-    "CATEGORY_ACTIONS",
     "CODING",
-    "CODING_UNKNOWN_ACTION",
     "GATE",
     "ONE_BY_ONE",
-    "PLACES",
-    "UNKNOWN_ACTION",
-    "UNKNOWN_SAYS",
     "VERDICTS",
-    "VERDICT_ACTIONS",
-    "Action",
     "Term",
     "names",
 ]
@@ -82,7 +75,7 @@ CODING: tuple[Term, ...] = (
         "unknown",
         "I cannot decide.",
         "Choose it if the evidence does not settle the question, or if the runs of the "
-        "item have different causes. The report then asks for a second person.",
+        "item have different causes.",
         "I cannot decide",
     ),
 )
@@ -118,8 +111,7 @@ GATE: tuple[Term, ...] = (
     Term(
         "unknown",
         "I cannot decide.",
-        "Choose it if the evidence on this page does not settle the question. The report "
-        "then asks for a second person.",
+        "Choose it if the evidence on this page does not settle the question.",
         "I cannot decide",
     ),
 )
@@ -127,82 +119,6 @@ GATE: tuple[Term, ...] = (
 
 ONE_BY_ONE = "one by one"
 """The answer at the gate that asks the changes of a place singly."""
-
-PLACES = ("specification", "generator", "harness", "nowhere")
-"""Where a change is due after an answer: in the specification (the records and the durable
-evaluations), in the generator, in the harness (the driver or the judge), or nowhere."""
-
-
-@dataclass(frozen=True)
-class Action:
-    """What follows from one answer of a human step.
-
-    Attributes:
-        place (str): Where a change is due, a word of `PLACES`.
-        says (str): What the answer states about the specification.
-        action (str): The change that the maintainer can make.
-
-    Examples:
-        ```{python}
-        from babregen.decide.words import VERDICT_ACTIONS
-
-        print(VERDICT_ACTIONS["gap"].place, "-", VERDICT_ACTIONS["gap"].action)
-        ```
-    """
-
-    place: str
-    says: str
-    action: str
-
-
-VERDICT_ACTIONS: dict[str, Action] = {
-    "gap": Action(
-        "specification",
-        "a promise is not guarded, and an accepted rebuild may break it",
-        "add a durable evaluation for the promise, then run `babregen mutate` again",
-    ),
-    "output": Action(
-        "nowhere",
-        "the behaviour is free",
-        "nothing; if a consumer relies on the behaviour, add an intent item and an "
-        "evaluation",
-    ),
-    "equivalent": Action(
-        "nowhere",
-        "no evaluation through the public names can detect the mutant",
-        "nothing; the mutation score stays as it is",
-    ),
-}
-"""The consequence of each verdict of a gate, by the words of `VERDICTS`. The rating
-``unknown`` is no verdict and has no entry: see `UNKNOWN_ACTION`."""
-
-UNKNOWN_SAYS = "the rater could not decide"
-"""What the rating ``unknown`` states."""
-
-UNKNOWN_ACTION = "a second person rates the mutant"
-"""What follows from the rating ``unknown``."""
-
-CATEGORY_ACTIONS: dict[str, Action] = {
-    "records": Action(
-        "specification",
-        "the records are silent, or open to the reading of the rebuild",
-        "extend or reword the intent item that the failing evaluations name",
-    ),
-    "generator": Action(
-        "generator",
-        "the records say it",
-        "nothing in the records; use more attempts or another generator",
-    ),
-    "evaluation": Action(
-        "specification",
-        "an evaluation demands what no record states",
-        "relax the evaluation, or state the demand in an intent item",
-    ),
-}
-"""The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`."""
-
-CODING_UNKNOWN_ACTION = "a second person codes the item"
-"""What follows from the answer ``unknown`` of a coding."""
 
 
 def names(terms: tuple[Term, ...]) -> tuple[str, ...]:

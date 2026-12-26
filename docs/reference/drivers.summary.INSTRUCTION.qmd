@@ -1,5 +1,0 @@
-# drivers.summary.INSTRUCTION { #babregen.drivers.summary.INSTRUCTION }
-
-`drivers.summary.INSTRUCTION`
-
-The system message of the request: what the summary holds and what it must not do.

@@ -1,5 +1,0 @@
-# decide.words.UNKNOWN_SAYS { #babregen.decide.words.UNKNOWN_SAYS }
-
-`decide.words.UNKNOWN_SAYS`
-
-What the rating ``unknown`` states.

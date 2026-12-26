@@ -1315,13 +1315,12 @@ stage it names the commands and the section of this page that introduces them.
 | reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore |
 | gate on the surviving mutants | `babregen` | not shown |
 | coding of the rejected runs | `babregen` | not shown |
-| results | `babregen report`, `babregen check` | the check in @sec-faults |
+| results | `babregen check` | the check in @sec-faults |
 
 : The stages of a study and the sections of this page that introduce their commands. {#tbl-study-stages}
 
-Two commands belong to a study and are run nowhere on this page: `rescore` and
-`report`. The page [Commands](../commands.qmd) shows each of them with
-an example.
+One command belongs to a study and is run nowhere on this page: `rescore`. The page
+[Commands](../commands.qmd) shows it with an example.
 
 A study fixes the generator. [Scoring and regeneration](../drivers.qmd) lists the options of
 `babregen run` and defines the hash of a model that is a folder. The gate and the coding are

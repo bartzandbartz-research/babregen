@@ -7,7 +7,7 @@
 (`babregen.decide.items`), and `read` checks the reply. There are two roles, one for each
 place: the changes that no evaluation noticed (``gate``) and a failed rebuild
 (``coding``). This module sends nothing: the walk does, with
-`babregen.drivers.chat.Session`, so that a report can read `babregen.decide` and still
+`babregen.drivers.chat.Session`, so that a program can read `babregen.decide` and still
 cannot call a model.
 """
 

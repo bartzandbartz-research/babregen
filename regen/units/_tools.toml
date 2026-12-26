@@ -17,7 +17,6 @@ public = [
     "ENDPOINT",
     "MAX_TOKENS",
     "SESSION_TIMEOUT",
-    "SUMMARY_TOKENS",
     "ConfigurationError",
     "ExternalToolError",
     "read_toml",
@@ -106,13 +105,12 @@ decisions = ["tools-provenance"]
 
 [[intent]]
 id = "TLS-9"
-scope = "ADVICE_TIMEOUT, ADVICE_TOKENS, CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT, SUMMARY_TOKENS"
+scope = "ADVICE_TIMEOUT, ADVICE_TOKENS, CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT"
 invariant = """
 CONTEXT_LENGTH is 131072, the context length that a model is loaded with. MAX_TOKENS is 65536,
 the output budget of a code session, and SESSION_TIMEOUT 3600, the seconds that its answer may
 take. ADVICE_TOKENS is 16384 and ADVICE_TIMEOUT 900, the budget and the seconds of one request
-for an advice. ENDPOINT is http://127.0.0.1:1234, the model server of this machine. SUMMARY_TOKENS is
-32768, the default of `report --summary-tokens` and of `summarise`."""
+for an advice. ENDPOINT is http://127.0.0.1:1234, the model server of this machine."""
 reason = """
 A reasoning model spends most of a reply on reasoning, and a reply that the budget cuts off
 holds no answer. In a test on 2026-12-26 three rebuilds of one unit needed 35,132 to 44,084
@@ -200,22 +198,6 @@ note = "calls or imports `ConfigurationError`"
 ref = "tests/test_regen_eval_decide_runs.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-
-[[consumers]]
-ref = "src/babregen/drivers/summary.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_report_command.py"
-kind = "test"
-
-[[consumers]]
-ref = "tests/test_regen_eval_study.py"
-kind = "test"
 
 [[consumers]]
 ref = "src/babregen/studyplan.py"

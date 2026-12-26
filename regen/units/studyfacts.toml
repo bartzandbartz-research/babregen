@@ -8,7 +8,6 @@ Nothing below sealed/ is opened."""
 pace = "slow"
 public = [
     "DEVIATIONS",
-    "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
@@ -41,9 +40,9 @@ id = "FACTS-1"
 scope = "study_changes, study_facts, find_results"
 invariant = """
 study_changes lists the files of the machine part that are new, changed or removed against
-HEAD: everything below the study directory but the figures, the answers in decisions.toml, the
-requests for advice in advice.jsonl, the report REPORT.* and a run directory without a run.toml, and without a file that git ignores, a
-symbolic link or anything below sealed/."""
+HEAD: everything below the study directory but the answers in decisions.toml, the requests for
+advice in advice.jsonl and a run directory without a run.toml, and without a file that git
+ignores, a symbolic link or anything below sealed/."""
 reason = """
 The machine part of a study is committed in one commit after the last run, so that a commit
 between two runs does not give them different base commits. On 2026-12-06 the maintainer left
@@ -82,24 +81,15 @@ survivors gives the ids of the mutants a mutation report lists as not killed, su
 difference of planted and killed, or nothing if one of the two is no integer. study_facts counts
 with these functions."""
 reason = """
-babregen report applies the same rules. Until 0.17.0 it held copies, and the copy of the
-expectation did not read the plan, so the report and the pages could disagree about a control."""
-evaluations = ["test_the_rules_of_one_record_are_functions_that_the_report_shares"]
+The walk and the state document count with study_facts. A rule that two places wrote for
+themselves could differ, as the expectation of a control once did."""
+evaluations = ["test_the_rules_of_one_record_are_functions"]
 decisions = ["report-shares-the-study-rules"]
-
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
 
 [[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
 kind = "code"
 note = "reads the file that it appends to with read_deviations"
-
-[[consumers]]
-ref = "tests/test_regen_eval_study.py"
-kind = "test"
-note = "compares the report with the facts of the same study"
 
 [[intent]]
 id = "FACTS-3"
@@ -109,12 +99,12 @@ read_deviations reads the file DEVIATIONS (deviations.toml) of a study directory
 add deviation writes it: the blocks [[deviation]] with an id, the number of the clause and a
 text, in the order of the file. A file that does not exist holds no block. A file that is not
 valid TOML, holds another key or block, or lacks one of the three keys or has one of another
-type is a ConfigurationError that names the file. The command and babregen report read the file
-with this one function."""
+type is a ConfigurationError that names the file. The command and the walk read the file with
+this one function."""
 reason = """
-The command refuses a file that it did not write, and the report lists the blocks of the file.
-Two readers of one format drift apart: the report would list a block that the command refuses,
-or refuse one that the command appends."""
+The command refuses a file that it did not write. Two readers of one format drift apart: the
+walk would leave a seed out for a block that the command refuses, or refuse one that the
+command appends."""
 evaluations = [
     "test_the_deviations_file_is_read_as_the_command_writes_it_and_a_bad_one_is_refused"
 ]
@@ -132,7 +122,7 @@ times from started to finished of all its runs, aborted ones included."""
 reason = """
 The stopping rule reads the seeds of an arm in order and ends at the first seed without a
 verdict. A seed that stays aborted would stop its arm for good unless a person leaves it out,
-and the report and the walk must then skip the same seed."""
+and the walk and the state document must then skip the same seed."""
 evaluations = ["test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours"]
 decisions = ["stopping-rule", "two-bundles"]
 

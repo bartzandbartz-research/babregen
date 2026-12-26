@@ -95,11 +95,6 @@ kind = "code"
 note = "runs every session of a run through Session and refuses a model that is not listed"
 
 [[consumers]]
-ref = "src/babregen/drivers/summary.py"
-kind = "code"
-note = "uses the exchange with the server"
-
-[[consumers]]
 ref = "tests/test_local.py"
 kind = "test"
 note = ""

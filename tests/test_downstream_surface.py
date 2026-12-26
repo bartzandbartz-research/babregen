@@ -30,6 +30,8 @@ What changed, and what a document has to do instead (the rest is unchanged):
   evaluation file where none exists), ``local`` is ``run``, ``context UNIT [-o FILE]`` is
   ``why UNIT --bundle [-o FILE]``, ``compact`` is ``check --compact`` and ``measures`` is
   ``check --measures`` (a section after the output of check, with the exit code of check).
+* babregen 4.0.0 has no ``report`` command and no ``babregen.study`` or ``babregen.figures``:
+  the commands are 19.
 * babregen 4.0.0 asks one model through the chat interface: ``run`` has no ``--template``,
   ``--reasoning``, ``--canary``, ``--profile``, ``--endpoint``, ``--model-sha256`` or
   ``--context-length``, there is no ``babregen.profiles``, and a run
@@ -292,9 +294,9 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     # compact and measures are sections of check
     assert {"unit", "run", "why"} <= set(names)
     assert not {"context", "compact", "measures", "new-unit", "local"} & set(names)
-    # init, help, add, coding, gate, rescore, report, redraft, graph, stale, trace,
-    # and from 0.30.0 records and runs, from 0.32.0 observe, from 4.0.0 page
-    assert len(names) == 20
+    # init, help, add, rescore, redraft, graph, stale, trace,
+    # and from 0.30.0 records and runs, from 0.32.0 observe, from 4.0.0 page; `report` is gone
+    assert len(names) == 19 and "report" not in names
 
 
 def test_the_options_that_the_report_asserts_exist():
