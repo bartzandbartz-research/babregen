@@ -7,7 +7,13 @@ page. It keeps the conversation, waits for the answer of the page, follows a wal
 process and notes port and token for a later start."""
 pace = "slow"
 public = ["Page", "detach", "run"]
-depends_on = ["babregen._tools", "babregen.desk", "babregen.ui.server", "babregen.walk"]
+depends_on = [
+    "babregen._tools",
+    "babregen.desk",
+    "babregen.ui.markup",
+    "babregen.ui.server",
+    "babregen.walk",
+]
 evaluations = ["tests/test_regen_eval_ui_page.py"]
 unit_tests = []
 

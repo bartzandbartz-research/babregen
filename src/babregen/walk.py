@@ -99,6 +99,7 @@ __all__ = [
     "advice_said",
     "busy",
     "check",
+    "ids_said",
     "progress_said",
     "runs_said",
     "second_said",
@@ -268,6 +269,31 @@ def second_said(second: Mapping, differ: bool | None) -> str:
     return (
         "The second answer is the same. It comes from the same model, so this is weak "
         "support."
+    )
+
+
+def ids_said(decision: Mapping) -> str:
+    """What the ids in the texts of a question are, or ``""`` if it has none.
+
+    Args:
+        decision: The question, with ``unit`` and the ``ids`` of its intent items.
+
+    Returns:
+        str: The sentence.
+
+    Examples:
+        ```{python}
+        from babregen.walk import ids_said
+
+        print(ids_said({"unit": "pkg.update", "ids": ["UPD-1", "UPD-2"]}))
+        ```
+    """
+    if not (ids := decision.get("ids")):
+        return ""
+    return (
+        f"{ids[0]} is the first intent item of the unit "
+        f"{short_name(str(decision['unit']))}: one sentence of the records that says what "
+        "the code must do."
     )
 
 
@@ -455,8 +481,8 @@ SQUARES_SAID = (
 )
 
 OPEN_SAID = (
-    '"Open in VS Code" opens that file at its line in VS Code, which must be installed '
-    'with its command "code".'
+    "A file or test name in blue is a link: it opens at its line in VS Code, which must be "
+    'installed with its command "code".'
 )
 COMPARE_SAID = '"Compare in VS Code" opens the original and the rebuild side by side.'
 OPEN_LINE = "Open it in VS Code (command code needed): code --goto {}"
@@ -1394,6 +1420,8 @@ class _Walk:
         )
         asked["options"][1]["reason"] = False  # type: ignore[index]
         asked |= {
+            "unit": unit,
+            "ids": item["ids"],
             "needs_reason": True,
             "prompt": "What should the records say? One line:",
             "evidence": item["evidence"],
@@ -1643,6 +1671,8 @@ class _Walk:
             }
         )
         return _question(str(block["id"]), "suggestions", "\n".join(said), options) | {
+            "unit": unit,
+            "ids": [i.id for i in self.found.spec.units[unit].intent],  # type: ignore[union-attr]
             "needs_reason": True,
             "evidence": suggest.shown(block),
         }

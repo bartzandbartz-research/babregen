@@ -47,13 +47,20 @@ main {
 }
 
 #left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
-#talk { flex: 1; overflow: auto; padding: 0 1.2rem; white-space: pre-line; color: var(--quiet); }
-#talk p:last-child { color: var(--text); }
+#talk { flex: 1; overflow: auto; padding: 0 1.2rem; color: var(--quiet); }
+#talk .said:last-child { color: var(--text); }
 #ask { max-height: 65%; overflow: auto; padding: 0 1.2rem; }
 #ask:not(:empty) { border-top: 2px solid var(--accent); }
 #panel { overflow: auto; padding: 0 1.2rem 1.2rem; }
 
-.question, .advice, .busy { white-space: pre-line; }
+.busy { white-space: pre-line; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+code { font: 0.9em ui-monospace, Menlo, monospace; background: var(--soft); padding: 0 0.2em; border-radius: 3px; overflow-wrap: anywhere; }
+.id { font-size: 0.85em; font-weight: 600; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.3em; white-space: nowrap; cursor: help; }
+.prose p { margin: 0.3rem 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0.4rem 0; }
+dt { color: var(--quiet); }
+dd { margin: 0; overflow-wrap: anywhere; }
 .question { font-weight: 600; }
 .number { color: var(--accent); margin-bottom: 0; }
 .advice { border-left: 3px solid var(--line); padding-left: 0.8rem; }

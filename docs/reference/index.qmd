@@ -100,7 +100,13 @@ Where a study stands and what comes next.
 | [walk.second_said](walk.second_said.qmd#babregen.walk.second_said) | What the second answer of the model says beside its first. |
 | [walk.runs_said](walk.runs_said.qmd#babregen.walk.runs_said) | The sentences around the runs of a study: what a run is, and what to do next. |
 | [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
-| [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one paragraph for each thing that was said. |
+| [ui.markup.inline](ui.markup.inline.qmd#babregen.ui.markup.inline) | One line of text: code without its backticks, emphasis, links and ids. |
+| [ui.markup.rich](ui.markup.rich.qmd#babregen.ui.markup.rich) | A text of several lines: paragraphs, lists, headings and fenced code. |
+| [ui.markup.link](ui.markup.link.qmd#babregen.ui.markup.link) | A link that opens the place `at` (``path:line``) in the editor. |
+| [ui.markup.finder](ui.markup.finder.qmd#babregen.ui.markup.finder) | What finds the file or the test that a word names in a project. |
+| [ui.markup.Find](ui.markup.Find.qmd#babregen.ui.markup.Find) | The place of a name as ``path:line``, or ``""`` if the name is no file and no test. |
+| [walk.ids_said](walk.ids_said.qmd#babregen.walk.ids_said) | What the ids in the texts of a question are, or ``""`` if it has none. |
+| [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one block for each thing that was said. |
 | [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, the account of a finished |
 | [ui.render.ask_html](ui.render.ask_html.qmd#babregen.ui.render.ask_html) | The open question with its advice and its choices, or the model that is asked. |
 | [talk.Terminal](talk.Terminal.qmd#babregen.talk.Terminal) | The view of a walk in a terminal. |

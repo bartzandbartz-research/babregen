@@ -1,0 +1,12 @@
+{
+  "hash": "61f2c512044cd56c3654580629b6f040",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.markup.link\n---\n\n\n\n```python\nui.markup.link(label, at)\n```\n\nA link that opens the place `at` (``path:line``) in the editor.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                          | Default    |\n|--------|--------------|------------------------------------------------------|------------|\n| label  | [str](`str`) | The words of the link.                               | _required_ |\n| at     | [str](`str`) | The place; without one the words alone are returned. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The HTML.     |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#2a28d14c .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.markup import link\n\nprint(link(\"calc.py\", \"src/calc.py:3\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n<a href=\"#\" data-at=\"src/calc.py:3\">calc.py</a>\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.markup.link_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

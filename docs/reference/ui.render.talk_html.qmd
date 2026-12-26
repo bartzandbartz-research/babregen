@@ -1,22 +1,23 @@
 # ui.render.talk_html { #babregen.ui.render.talk_html }
 
 ```python
-ui.render.talk_html(lines)
+ui.render.talk_html(lines, find=_nothing)
 ```
 
-The conversation so far, one paragraph for each thing that was said.
+The conversation so far, one block for each thing that was said.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                                   | Description                   | Default    |
-|--------|--------------------------------------------------------|-------------------------------|------------|
-| lines  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The sentences in their order. | _required_ |
+| Name   | Type                                                   | Description                                            | Default    |
+|--------|--------------------------------------------------------|--------------------------------------------------------|------------|
+| lines  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The sentences in their order.                          | _required_ |
+| find   | [Find](`babregen.ui.markup.Find`)                      | What gives the place of a file or test that they name. | `_nothing` |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description     |
-|--------|--------------|-----------------|
-| str    | [str](`str`) | The paragraphs. |
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The HTML.     |
 
 ## Examples {.doc-section .doc-section-examples}
 

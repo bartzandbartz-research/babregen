@@ -1,0 +1,12 @@
+{
+  "hash": "7d0563e1835dcba072624740abf138aa",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.markup.finder\n---\n\n\n\n```python\nui.markup.finder(root, study='')\n```\n\nWhat finds the file or the test that a word names in a project.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                              | Default    |\n|--------|------------------------|----------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) | The project root.                                        | _required_ |\n| study  | [str](`str`)           | The name of the study, whose files are also named alone. | `''`       |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                              | Description                                                   |\n|--------|-----------------------------------|---------------------------------------------------------------|\n| Find   | [Find](`babregen.ui.markup.Find`) | The place of a word as ``path:line`` below `root`, or ``\"\"``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#1830c91e .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.ui.markup import finder\n\nprint(repr(finder(Path(\"no-project\"))(\"calc.py\")))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n''\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.markup.finder_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

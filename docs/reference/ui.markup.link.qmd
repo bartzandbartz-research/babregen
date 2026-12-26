@@ -1,0 +1,28 @@
+# ui.markup.link { #babregen.ui.markup.link }
+
+```python
+ui.markup.link(label, at)
+```
+
+A link that opens the place `at` (``path:line``) in the editor.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                          | Default    |
+|--------|--------------|------------------------------------------------------|------------|
+| label  | [str](`str`) | The words of the link.                               | _required_ |
+| at     | [str](`str`) | The place; without one the words alone are returned. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The HTML.     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.markup import link
+
+print(link("calc.py", "src/calc.py:3"))
+```

@@ -1,10 +1,10 @@
 {
-  "hash": "05361bc4080d8aff9f52c336418f6175",
+  "hash": "796a3bc62b5cf5bfabf57797bba80019",
   "result": {
     "engine": "jupyter",
-    "markdown": "---\ntitle: ui.render.talk_html\n---\n\n\n\n```python\nui.render.talk_html(lines)\n```\n\nThe conversation so far, one paragraph for each thing that was said.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                   | Description                   | Default    |\n|--------|--------------------------------------------------------|-------------------------------|------------|\n| lines  | [Sequence](`collections.abc.Sequence`)\\[[str](`str`)\\] | The sentences in their order. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description     |\n|--------|--------------|-----------------|\n| str    | [str](`str`) | The paragraphs. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7ce677a3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.render import talk_html\n\nprint(talk_html([\"Model loaded: <m>.\"]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n<p>Model loaded: &lt;m&gt;.</p>\n```\n:::\n:::\n\n\n",
+    "markdown": "---\ntitle: ui.render.talk_html\n---\n\n\n\n```python\nui.render.talk_html(lines, find=_nothing)\n```\n\nThe conversation so far, one block for each thing that was said.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                   | Description                                            | Default    |\n|--------|--------------------------------------------------------|--------------------------------------------------------|------------|\n| lines  | [Sequence](`collections.abc.Sequence`)\\[[str](`str`)\\] | The sentences in their order.                          | _required_ |\n| find   | [Find](`babregen.ui.markup.Find`)                      | What gives the place of a file or test that they name. | `_nothing` |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The HTML.     |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#10728501 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.render import talk_html\n\nprint(talk_html([\"Model loaded: <m>.\"]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n<div class=\"said\"><p>Model loaded: &lt;m&gt;.</p></div>\n```\n:::\n:::\n\n\n",
     "supporting": [
-      "ui.render.talk_html_files"
+      "ui.render.talk_html_files/figure-html"
     ],
     "filters": [],
     "includes": {}

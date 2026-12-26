@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -28,7 +29,8 @@ import sys
 import threading
 import time
 import webbrowser
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from html import unescape
 from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
@@ -37,6 +39,7 @@ from urllib.request import urlopen
 
 from babregen._tools import ExternalToolError
 from babregen.desk import call_later, compare_in_code, open_in_code, stop_like_ctrl_c
+from babregen.ui.markup import Find, finder
 from babregen.ui.server import start
 from babregen.walk import Answer, busy, check, walk
 
@@ -84,6 +87,8 @@ class Page:
     ) -> None:
         self.root = root
         self.machine = machine
+        self.targets: set[str] = set()  # the places that the page shows as links
+        self._found: tuple[int, Find] | None = None
         self._followers = 0
         self._opens: list[dict[str, object]] = []
         self.out = out or sys.stdout  # kept: the walk redirects stdout while it scores
@@ -102,6 +107,20 @@ class Page:
         holds a busy project, as they are at one time."""
         with self._lock:
             return self._state, self._turn, self._lines, self._elsewhere
+
+    def finder(self, turn: int) -> Find:
+        """What finds the names on the page, made anew for each question."""
+        found = self._found
+        if found is None or found[0] != turn:
+            study = str(self.snapshot()[0].get("study", ""))
+            found = self._found = turn, finder(self.root, study)
+        return found[1]
+
+    def offer(self, parts: Iterable[str]) -> None:
+        """Note the links of the parts that are sent: only these can be opened."""
+        for part in parts:
+            found = re.findall(r'data-at="([^"]*)"', part)
+            self.targets.update(map(unescape, found))
 
     def _say(self, line: str) -> None:
         with self._lock:

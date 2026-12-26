@@ -29,12 +29,13 @@ id = "SERVER-2"
 scope = "Server"
 invariant = """
 A new stream gets all three parts of the page, and a later event only those that changed. A
-file is opened by the number of a piece of the open question, never by a path of the request."""
+file is opened only at a place that a part of the page shows as a link, or for the comparison
+of the open question; a path that the page does not show is refused."""
 reason = """
 A part that is sent again would take away a half typed reason."""
 evaluations = [
     "test_a_new_stream_gets_all_parts_and_then_those_that_changed",
-    "test_a_piece_of_the_question_is_opened_by_its_number",
+    "test_only_a_link_that_the_page_shows_is_opened",
 ]
 decisions = ["one-page-is-a-second-view"]
 

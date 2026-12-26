@@ -1,0 +1,12 @@
+{
+  "hash": "c2223e51506b67c0f2eacda84be8bcd2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.ids_said\n---\n\n\n\n```python\nwalk.ids_said(decision)\n```\n\nWhat the ids in the texts of a question are, or ``\"\"`` if it has none.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                 | Description                                                      | Default    |\n|----------|--------------------------------------|------------------------------------------------------------------|------------|\n| decision | [Mapping](`collections.abc.Mapping`) | The question, with ``unit`` and the ``ids`` of its intent items. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The sentence. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d35b3678 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import ids_said\n\nprint(ids_said({\"unit\": \"pkg.update\", \"ids\": [\"UPD-1\", \"UPD-2\"]}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nUPD-1 is the first intent item of the unit update: one sentence of the records that says what the code must do.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.ids_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

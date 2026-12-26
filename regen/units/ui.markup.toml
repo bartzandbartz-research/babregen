@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The text of records, advice and suggestions as HTML of the page, without the marks of its
+source, with links to files and tests and with ids as labels."""
+pace = "slow"
+public = ["Find", "finder", "inline", "link", "rich"]
+depends_on = []
+evaluations = ["tests/test_regen_eval_ui_markup.py"]
+unit_tests = []
+
+[[intent]]
+id = "MARKUP-1"
+scope = "inline, rich, link"
+invariant = """
+Every text is escaped. Code in backticks is set as code without them, and emphasis, lists,
+headings and fenced code are set as such. An id that is given is a label with its explanation
+as tooltip, and a name whose place `find` gives is a link to it."""
+reason = """
+A person reads records and advice, not their source."""
+evaluations = ["test_the_marks_of_a_text_are_rendered_and_names_are_links"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "MARKUP-2"
+scope = "finder"
+invariant = """
+finder gives the place of a test function by its name, without the parameters of a case, and of
+a file below the root that the word names, also alone for a file of the study or of the tests
+and the units. A file outside the root and a name that is nowhere give nothing."""
+reason = """
+A link must open what its name says, and the page may open nothing outside the project."""
+evaluations = ["test_a_name_is_found_only_inside_the_project"]
+decisions = ["one-page-is-a-second-view"]
+
+[[consumers]]
+ref = "src/babregen/ui/render.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/page.py"
+kind = "code"

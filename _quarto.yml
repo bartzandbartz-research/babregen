@@ -238,6 +238,18 @@ website:
                 file: docs/reference/walk.runs_said.qmd
               - text: "progress_said"
                 file: docs/reference/walk.progress_said.qmd
+              - text: "Find"
+                file: docs/reference/ui.markup.Find.qmd
+              - text: "inline"
+                file: docs/reference/ui.markup.inline.qmd
+              - text: "rich"
+                file: docs/reference/ui.markup.rich.qmd
+              - text: "link"
+                file: docs/reference/ui.markup.link.qmd
+              - text: "finder"
+                file: docs/reference/ui.markup.finder.qmd
+              - text: "ids_said"
+                file: docs/reference/walk.ids_said.qmd
               - text: "talk_html"
                 file: docs/reference/ui.render.talk_html.qmd
               - text: "panel_html"
@@ -739,6 +751,12 @@ quartodoc:
         - walk.second_said
         - walk.runs_said
         - walk.progress_said
+        - ui.markup.inline
+        - ui.markup.rich
+        - ui.markup.link
+        - ui.markup.finder
+        - ui.markup.Find
+        - walk.ids_said
         - ui.render.talk_html
         - ui.render.panel_html
         - ui.render.ask_html

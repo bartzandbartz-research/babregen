@@ -63,7 +63,7 @@ def test_a_new_stream_gets_all_parts_and_then_those_that_changed(served):
     assert set(later["html"]) == {"talk"} and "Two." in later["html"]["talk"]
 
 
-def test_a_piece_of_the_question_is_opened_by_its_number(served, monkeypatch):
+def test_only_a_link_that_the_page_shows_is_opened(served, monkeypatch):
     made, client = served
     opened = []
     monkeypatch.setattr(
@@ -76,12 +76,23 @@ def test_a_piece_of_the_question_is_opened_by_its_number(served, monkeypatch):
     )
     decision = {
         "id": "coding-calc-1",
+        "question": "Why?",
         "options": [],
-        "evidence": [{"path": "calc.py", "line": 4}],
-        "whole": [{"path": "run/calc-1.py", "against": "calc.py"}],
+        "evidence": [{"title": "The code", "text": "x", "path": "calc.py", "line": 4}],
+        "whole": [
+            {
+                "title": "Rebuild",
+                "text": "x",
+                "path": "run/calc-1.py",
+                "against": "calc.py",
+            }
+        ],
     }
     made.show({"headline": "Why?", "decision": decision})
-    assert client.post("open", {"piece": 0}) == (
+    assert client.post("open", {"at": "calc.py:4"})[0] == 400  # not shown yet
+    with client.events() as stream:
+        assert 'data-at="calc.py:4"' in next(stream)["html"]["panel"]
+    assert client.post("open", {"at": "calc.py:4"}) == (
         200,
         {"opened": True, "path": "calc.py"},
     )
@@ -89,7 +100,7 @@ def test_a_piece_of_the_question_is_opened_by_its_number(served, monkeypatch):
         200,
         {"opened": False, "path": "run/calc-1.py"},
     )
-    for wrong in ({"piece": 7}, {"piece": -1}, {"path": "/etc/passwd"}):
+    for wrong in ({"at": "calc.py:5"}, {"at": "/etc/passwd"}, {"piece": 0}):
         assert client.post("open", wrong)[0] == 400
     root = made.root
     assert opened == [

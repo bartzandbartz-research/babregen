@@ -1,0 +1,30 @@
+# ui.markup.finder { #babregen.ui.markup.finder }
+
+```python
+ui.markup.finder(root, study='')
+```
+
+What finds the file or the test that a word names in a project.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                              | Default    |
+|--------|------------------------|----------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root.                                        | _required_ |
+| study  | [str](`str`)           | The name of the study, whose files are also named alone. | `''`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                              | Description                                                   |
+|--------|-----------------------------------|---------------------------------------------------------------|
+| Find   | [Find](`babregen.ui.markup.Find`) | The place of a word as ``path:line`` below `root`, or ``""``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.ui.markup import finder
+
+print(repr(finder(Path("no-project"))("calc.py")))
+```

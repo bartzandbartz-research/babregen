@@ -6,7 +6,7 @@ The three parts of the page as HTML: the conversation, the panel with the eviden
 the chart of the runs, and the open question."""
 pace = "slow"
 public = ["ask_html", "panel_html", "talk_html"]
-depends_on = ["babregen.chart", "babregen.walk"]
+depends_on = ["babregen.chart", "babregen.ui.markup", "babregen.walk"]
 evaluations = ["tests/test_regen_eval_ui_render.py"]
 unit_tests = []
 
@@ -60,8 +60,8 @@ scope = "ask_html"
 invariant = """
 
 The hint of a choice stands in its button, below its words. A piece that shows a part of a
-function or of the records unfolds to the whole. Above pieces with a button one line says what
-each button of the editor does and that VS Code is needed."""
+function or of the records unfolds to the whole. Above the pieces one line says what a link and
+the button of the editor do and that VS Code is needed."""
 reason = """
 
 The meaning of a choice must stand where it is pressed."""
@@ -70,6 +70,20 @@ evaluations = [
     "test_a_part_of_a_function_unfolds_to_the_whole",
     "test_a_line_says_what_the_buttons_of_the_editor_do",
 ]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "RENDER-5"
+scope = "talk_html, panel_html, ask_html"
+invariant = """
+No mark of the source of a text is shown: code in backticks is set as code, emphasis and lists
+are set as such, an id of an intent item is a label that says on the pointer what it is, and one
+sentence of the panel says it once. Every name of a file or a test that stands on the page is a
+link that opens it at its line."""
+reason = """
+A person reads records and advice, not their source, and a name that cannot be opened is a
+name that has to be searched for."""
+evaluations = ["test_the_marks_of_a_text_are_rendered_and_names_are_links"]
 decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]

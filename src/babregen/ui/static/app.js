@@ -60,13 +60,15 @@ part("ask").addEventListener("submit", (event) => {
   answer(picked.dataset.choice, event.target.reason.value, []);
 });
 
-part("panel").addEventListener("click", async (event) => {
-  const button = event.target.closest("button");
-  if (!button) return;
-  const body = button.dataset.compare ? { compare: true } : { piece: Number(button.dataset.piece) };
+document.querySelector("main").addEventListener("click", async (event) => {
+  const chosen = event.target.closest("a[data-at], button[data-compare]");
+  if (!chosen) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const body = chosen.dataset.compare ? { compare: true } : { at: chosen.dataset.at };
   const reply = await send("open", body);
-  if (!reply.opened) button.after(` VS Code did not open. The file is ${reply.path}.`);
-});
+  if (!reply.opened) chosen.after(` VS Code did not open. The file is ${reply.path}.`);
+}, true);
 
 part("stop").addEventListener("click", () => {
   if (running !== "rebuild" || confirm("The rebuild that runs now is repeated next time. Stop?")) {

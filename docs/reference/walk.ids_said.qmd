@@ -1,0 +1,27 @@
+# walk.ids_said { #babregen.walk.ids_said }
+
+```python
+walk.ids_said(decision)
+```
+
+What the ids in the texts of a question are, or ``""`` if it has none.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                 | Description                                                      | Default    |
+|----------|--------------------------------------|------------------------------------------------------------------|------------|
+| decision | [Mapping](`collections.abc.Mapping`) | The question, with ``unit`` and the ``ids`` of its intent items. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The sentence. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import ids_said
+
+print(ids_said({"unit": "pkg.update", "ids": ["UPD-1", "UPD-2"]}))
+```

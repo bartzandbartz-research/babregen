@@ -13,11 +13,13 @@ from collections.abc import Mapping, Sequence
 from html import escape
 
 from babregen.chart import figure, row, short_name
+from babregen.ui.markup import Find, inline, link, rich
 from babregen.walk import (
     COMPARE_SAID,
     OPEN_SAID,
     SQUARES_SAID,
     advice_said,
+    ids_said,
     progress_said,
     runs_said,
     second_said,
@@ -38,14 +40,19 @@ def _button(label: str, **data: object) -> str:
     return f'<button type="button"{attributes}>{label}</button>'
 
 
-def talk_html(lines: Sequence[str]) -> str:
-    """The conversation so far, one paragraph for each thing that was said.
+def _nothing(word: str) -> str:
+    return ""
+
+
+def talk_html(lines: Sequence[str], find: Find = _nothing) -> str:
+    """The conversation so far, one block for each thing that was said.
 
     Args:
         lines: The sentences in their order.
+        find: What gives the place of a file or test that they name.
 
     Returns:
-        str: The paragraphs.
+        str: The HTML.
 
     Examples:
         ```{python}
@@ -54,7 +61,7 @@ def talk_html(lines: Sequence[str]) -> str:
         print(talk_html(["Model loaded: <m>."]))
         ```
     """
-    return "".join(_p(line) for line in lines)
+    return "".join(f'<div class="said">{rich(line, find)}</div>' for line in lines)
 
 
 def _row(kind: str, line: str) -> str:
@@ -67,37 +74,52 @@ def _row(kind: str, line: str) -> str:
     return f'<span class="line{mark}">{escape(line)}</span>'
 
 
-def _piece(piece: Mapping[str, object], text: str, number: int = -1) -> str:
-    """One piece of evidence; with a `number` and a file it can be opened."""
-    title = escape(str(piece["title"]))
+def _piece(
+    piece: Mapping,
+    text: str,
+    find: Find,
+    ids: Sequence[str] = (),
+    tip: str = "",
+) -> str:
+    """One piece of evidence; its file is a link that opens it at its line."""
+    title = inline(str(piece["title"]), find)
     if piece.get("inline"):
-        return f"<p><b>{title}:</b> {escape(text)}</p>"
-    if piece.get("file"):
+        return f"<p><b>{title}:</b> {inline(text, find, ids, tip)}</p>"
+    if path := str(piece.get("path") or ""):
+        at = f"{path}:{piece['line']}" if piece.get("line") else path
+        named = link(str(piece.get("file") or path), at)
+        title += f' <span class="file">({named})</span>'
+    elif piece.get("file"):
         title += f' <span class="file">({escape(str(piece["file"]))})</span>'
-    opened = ""
-    if number >= 0 and piece.get("path"):
-        opened = _button("Open in VS Code", piece=number)
     kind = str(piece.get("kind", "text"))
     more = ""
     if piece.get("unfold") and text != piece["text"]:
         summary = escape(str(piece["unfold"]))
-        whole = _pre(kind, str(piece["text"]))
+        whole = _body(kind, str(piece["text"]), find, ids, tip)
         more = f"<details><summary>{summary}</summary>{whole}</details>"
-    return (
-        f'<section class="piece"><h3>{title}</h3>{opened}'
-        f"{_pre(kind, text)}{more}</section>"
-    )
+    body = _body(kind, text, find, ids, tip)
+    return f'<section class="piece"><h3>{title}</h3>{body}{more}</section>'
 
 
-def _pre(kind: str, text: str) -> str:
+def _body(kind: str, text: str, find: Find, ids: Sequence[str], tip: str) -> str:
+    """Code and differences line by line, every other text rendered."""
+    if kind == "text":
+        return f'<div class="prose">{rich(text, find, ids, tip)}</div>'
     rows = "".join(_row(kind, line) for line in text.split("\n"))
     return f'<pre class="{escape(kind)}">{rows}</pre>'
 
 
-def _evidence(decision: Mapping) -> str:
+def _ids(decision: Mapping) -> tuple[list[str], str]:
+    """The ids of intent items that a question may name, and what such an id is."""
+    said = ids_said(decision)
+    return (decision["ids"] if said else []), said
+
+
+def _evidence(decision: Mapping, find: Find) -> str:
+    ids, said_ids = _ids(decision)
     shown = [
-        _piece(p, str(p.get("short", p["text"])), n)
-        for n, p in enumerate(decision["evidence"])
+        _piece(p, str(p.get("short", p["text"])), find, ids, said_ids)
+        for p in decision["evidence"]
     ]
     whole = decision.get("whole", [])
     compare = any(p.get("against") and p.get("path") for p in whole)
@@ -105,10 +127,11 @@ def _evidence(decision: Mapping) -> str:
         shown.append(_button("Compare in VS Code", compare=1))
     said = [OPEN_SAID] if any(p.get("path") for p in decision["evidence"]) else []
     said += [COMPARE_SAID] if compare else []
-    if said:  # above the pieces, so that it is read before a button is pressed
-        shown.insert(0, _p(" ".join(said), "key"))
+    said += [said_ids] if said_ids else []
+    if said:  # above the pieces, so that it is read before anything is pressed
+        shown.insert(0, "".join(_p(line, "key") for line in said))
     if whole:
-        full = "".join(_piece(p, str(p["text"])) for p in whole)
+        full = "".join(_piece(p, str(p["text"]), find, ids, said_ids) for p in whole)
         shown.append(f"<details><summary>The whole case</summary>{full}</details>")
     return "".join(shown)
 
@@ -137,33 +160,20 @@ def _chart(state: Mapping) -> str:
     )
 
 
-def _account(text: str, units: list[dict]) -> str:
-    """The account: its headings, paragraphs and lists, with the chart below the title."""
-    drawn: list[str] = []
-    listed: list[str] = []
-    for line in [*text.split("\n"), ""]:
-        if line.startswith("- "):
-            listed.append(f"<li>{escape(line[2:])}</li>")
-            continue
-        if listed:
-            drawn.append(f"<ul>{''.join(listed)}</ul>")
-            listed = []
-        if line.startswith("# "):
-            drawn.append(f"<h2>{escape(line[2:])}</h2>{figure(units)}")
-        elif line.startswith("## "):
-            drawn.append(f"<h3>{escape(line[3:])}</h3>")
-        elif line:
-            drawn.append(_p(line))
-    return "".join(drawn)
+def _account(text: str, units: list[dict], find: Find) -> str:
+    """The account with the chart below its title."""
+    title, _, rest = rich(text, find).partition("</h2>")
+    return f"{title}</h2>{figure(units)}{rest}"
 
 
-def panel_html(state: Mapping, now: float) -> str:
+def panel_html(state: Mapping, now: float, find: Find = _nothing) -> str:
     """The panel: the evidence of the open question, the plan, the account of a finished
     study, or what runs and the runs.
 
     Args:
         state: The state document (`babregen.state.document`).
         now: The time as seconds since 1970, for the clock of what runs.
+        find: What gives the place of a file or test that is named.
 
     Returns:
         str: The HTML, empty if there is nothing to show.
@@ -179,7 +189,7 @@ def panel_html(state: Mapping, now: float) -> str:
     """
     decision = state.get("decision") or {}
     if decision.get("evidence"):
-        return _evidence(decision)
+        return _evidence(decision, find)
     if plan := decision.get("plan"):
         rows = "".join(
             f"<tr><th>{escape(name)}</th><td>{escape(value)}</td></tr>"
@@ -187,7 +197,7 @@ def panel_html(state: Mapping, now: float) -> str:
         )
         return f"<h2>The plan</h2><table>{rows}</table>"
     if account := state.get("account"):
-        return _account(account["text"], state["results"]["units"])
+        return _account(account["text"], state["results"]["units"], find)
     running = state.get("running")
     shown = ""
     if running and running["what"] != "advice":
@@ -195,7 +205,7 @@ def panel_html(state: Mapping, now: float) -> str:
     return shown + _chart(state)
 
 
-def _choices(decision: Mapping) -> str:
+def _choices(decision: Mapping, find: Find) -> str:
     # the panel has the whole case, and the foot of the page has the button to stop
     options = [o for o in decision["options"] if o["key"] not in ("case", "stop")]
     if decision.get("multiple"):
@@ -207,10 +217,10 @@ def _choices(decision: Mapping) -> str:
         return f'<div class="choices">{boxes}{_button("Answer", several=1)}</div>'
     buttons = []
     for number, option in enumerate(options, 1):
-        hint = escape(option.get("hint", ""))
+        hint = inline(option.get("hint", ""), find)
         hint = hint and f'<span class="hint">{hint}</span>'
         if example := option.get("example"):
-            hint += f'<span class="hint">Example: {escape(example)}</span>'
+            hint += f'<span class="hint">Example: {inline(example, find)}</span>'
         reason = decision.get("needs_reason") and option.get("reason", True)
         label = f'<span class="n">{number}</span> {escape(option["label"])}{hint}'
         buttons.append(
@@ -227,7 +237,9 @@ def _choices(decision: Mapping) -> str:
     return f'<div class="choices">{"".join(buttons)}</div>{form}'
 
 
-def ask_html(state: Mapping, turn: int, now: float, elsewhere: int = 0) -> str:
+def ask_html(
+    state: Mapping, turn: int, now: float, elsewhere: int = 0, find: Find = _nothing
+) -> str:
     """The open question with its advice and its choices, or the model that is asked.
 
     Args:
@@ -236,6 +248,7 @@ def ask_html(state: Mapping, turn: int, now: float, elsewhere: int = 0) -> str:
         now: The time as seconds since 1970, for the clock of a request to the model.
         elsewhere: The process in whose terminal the question waits; then it has no
             buttons.
+        find: What gives the place of a file or test that is named.
 
     Returns:
         str: The HTML, empty if nothing is asked.
@@ -259,12 +272,17 @@ def ask_html(state: Mapping, turn: int, now: float, elsewhere: int = 0) -> str:
     shown = []
     if total > 1:
         shown.append(_p(f"Question {decision['position']} of {total}", "number"))
-    shown.append(_p(decision["question"], "question"))
+    ids, tip = _ids(decision)
+
+    def said_as(text: str, kind: str) -> str:
+        return f'<div class="{kind}">{rich(text, find, ids, tip)}</div>'
+
+    shown.append(said_as(decision["question"], "question"))
     if "advice" in decision:
-        shown.append(_p(advice_said(decision["advice"]), "advice"))
+        shown.append(said_as(advice_said(decision["advice"]), "advice"))
     if second := decision.get("second"):
         said = second_said(second, decision.get("differ"))
-        shown.append(_p(said, "advice"))
+        shown.append(said_as(said, "advice"))
     if elsewhere:
         shown.append(
             _p(
@@ -273,7 +291,7 @@ def ask_html(state: Mapping, turn: int, now: float, elsewhere: int = 0) -> str:
             )
         )
     else:
-        shown.append(_choices(decision))
+        shown.append(_choices(decision, find))
         shown.append('<p class="problem" role="alert"></p>')
     return (
         f'<section data-turn="{turn}" data-id="{escape(decision["id"])}">'

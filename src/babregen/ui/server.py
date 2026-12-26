@@ -216,11 +216,13 @@ class _Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
                 state, turn, lines, elsewhere = self.server.page.snapshot()
                 now = time.time()
+                find = self.server.page.finder(turn)
                 made = {
-                    "talk": talk_html(lines),
-                    "panel": panel_html(state, now),
-                    "ask": ask_html(state, turn, now, elsewhere),
+                    "talk": talk_html(lines, find),
+                    "panel": panel_html(state, now, find),
+                    "ask": ask_html(state, turn, now, elsewhere, find),
                 }
+                self.server.page.offer(made.values())
                 changed = {k: v for k, v in made.items() if sent.get(k) != v}
                 if changed or last != (state, turn, elsewhere):
                     last = (state, turn, elsewhere)
@@ -280,21 +282,20 @@ class _Handler(BaseHTTPRequestHandler):
         self._reply(status, **({"problem": problem} if problem else {}))
 
     def _open(self, data: dict) -> None:
-        """Open a piece of the evidence of the open question; never a path of the
-        request."""
+        """Open a place that the page shows as a link; never one of the request alone."""
         page = self.server.page
-        decision = page.snapshot()[0].get("decision") or {}
         root = page.root
         if data.get("compare"):
+            decision = page.snapshot()[0].get("decision") or {}
             piece = next(p for p in decision.get("whole", []) if p.get("against"))
             opened = page.compare(root / piece["against"], root / piece["path"])
+            path = piece["path"]
         else:
-            number = data["piece"]
-            if not isinstance(number, int) or number < 0:
-                raise ValueError(number)
-            piece = decision.get("evidence", [])[number]
-            opened = page.open(root / piece["path"], piece.get("line", 0))
-        self._reply(200, opened=opened, path=piece["path"])
+            if data["at"] not in page.targets:
+                raise ValueError(data["at"])
+            path, _, line = str(data["at"]).partition(":")
+            opened = page.open(root / path, int(line or 0))
+        self._reply(200, opened=opened, path=path)
 
     def _stop(self, data: dict) -> None:
         self._reply(200)

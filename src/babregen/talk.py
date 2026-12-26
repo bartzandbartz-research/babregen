@@ -27,6 +27,7 @@ from babregen.walk import (
     Answer,
     advice_said,
     check,
+    ids_said,
     progress_said,
     second_said,
 )
@@ -177,6 +178,8 @@ class Terminal:
         width = shutil.get_terminal_size().columns - 4
         if decision.get("evidence"):
             self._print()
+        if said := ids_said(decision):
+            self._print(_wrapped(said))
         for piece in decision.get("evidence", []):  # type: ignore[attr-defined]
             if piece.get("inline"):
                 line = f"{piece['title']}: {piece['text']}"

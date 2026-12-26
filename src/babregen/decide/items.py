@@ -240,6 +240,7 @@ def gate_items(
                         ],
                     },
                 )
+                item["ids"] = [i.id for i in spec.units[unit].intent]
                 if one:
                     item["group"] = {"id": ident, "changes": len(members)}
                 if len(group) > 1:
@@ -533,5 +534,6 @@ def coding_items(
                     _material(spec, unit, case),
                 )
                 | {"seed": seed, "model": model}
+                | {"ids": [i.id for i in spec.units[unit].intent]}
             )
     return items

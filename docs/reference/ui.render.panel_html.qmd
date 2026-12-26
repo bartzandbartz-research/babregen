@@ -1,7 +1,7 @@
 # ui.render.panel_html { #babregen.ui.render.panel_html }
 
 ```python
-ui.render.panel_html(state, now)
+ui.render.panel_html(state, now, find=_nothing)
 ```
 
 The panel: the evidence of the open question, the plan, the account of a finished
@@ -13,6 +13,7 @@ study, or what runs and the runs.
 |--------|--------------------------------------|-------------------------------------------------------------|------------|
 | state  | [Mapping](`collections.abc.Mapping`) | The state document (`babregen.state.document`).             | _required_ |
 | now    | [float](`float`)                     | The time as seconds since 1970, for the clock of what runs. | _required_ |
+| find   | [Find](`babregen.ui.markup.Find`)    | What gives the place of a file or test that is named.       | `_nothing` |
 
 ## Returns {.doc-section .doc-section-returns}
 

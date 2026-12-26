@@ -40,8 +40,10 @@ print(view.snapshot()[2])
 | --- | --- |
 | [ask](#babregen.ui.page.Page.ask) | Put the question on the page and wait for its answer. |
 | [compare](#babregen.ui.page.Page.compare) | Show the difference of two files, here or on the machine that follows. |
+| [finder](#babregen.ui.page.Page.finder) | What finds the names on the page, made anew for each question. |
 | [follow](#babregen.ui.page.Page.follow) | Show what the walk of another process writes, until it lets go. |
 | [following](#babregen.ui.page.Page.following) | One follower for as long as the block runs; the value of the block returns the |
+| [offer](#babregen.ui.page.Page.offer) | Note the links of the parts that are sent: only these can be opened. |
 | [open](#babregen.ui.page.Page.open) | Open the file in VS Code, here or on the machine that follows. |
 | [show](#babregen.ui.page.Page.show) | Take the state and add its headline to the conversation if it is new. |
 | [snapshot](#babregen.ui.page.Page.snapshot) | The state, the number of the question, the conversation and the process that |
@@ -64,6 +66,14 @@ ui.page.Page.compare(left, right)
 
 Show the difference of two files, here or on the machine that follows.
 
+### finder { #babregen.ui.page.Page.finder }
+
+```python
+ui.page.Page.finder(turn)
+```
+
+What finds the names on the page, made anew for each question.
+
 ### follow { #babregen.ui.page.Page.follow }
 
 ```python
@@ -80,6 +90,14 @@ ui.page.Page.following()
 
 One follower for as long as the block runs; the value of the block returns the
 files to open since its last call.
+
+### offer { #babregen.ui.page.Page.offer }
+
+```python
+ui.page.Page.offer(parts)
+```
+
+Note the links of the parts that are sent: only these can be opened.
 
 ### open { #babregen.ui.page.Page.open }
 

@@ -74,7 +74,7 @@ def test_marked_and_changed_lines_have_their_classes():
     assert html.count("line mark") == 1
     assert html.count('line del">-a<') == 1 and html.count("line add") == 2
     assert html.count("line hunk") == 1
-    assert 'data-piece="0"' in html and 'data-piece="1"' not in html
+    assert 'data-at="calc.py">calc.py</a>' in html and html.count("data-at=") == 1
     assert "Compare" not in html and "whole case" not in html
     whole = piece("diff", "-a", path="run/calc-1.py", against="calc.py")
     html = panel_html({"decision": {"evidence": [code], "whole": [whole]}}, 0.0)
@@ -173,10 +173,20 @@ def test_a_part_of_a_function_unfolds_to_the_whole():
 def test_a_line_says_what_the_buttons_of_the_editor_do():
     code = piece("code", "  1  x", path="calc.py")
     html = panel_html({"decision": {"evidence": [code]}}, 0.0)
-    assert html.index("opens that file at its line") < html.index("<button")
+    assert html.index("opens at its line") < html.index("<a ")
     assert "side by side" not in html
     diff = piece("diff", "-a", path="run/calc-1.py", against="calc.py")
     html = panel_html({"decision": {"evidence": [code], "whole": [diff]}}, 0.0)
     assert "side by side" in html
     html = panel_html({"decision": {"evidence": [piece("text", "x")]}}, 0.0)
     assert "VS Code" not in html
+
+
+def test_the_marks_of_a_text_are_rendered_and_names_are_links():
+    asked = question(
+        question="Why did `add` fail against PAR-1?", ids=["PAR-1"], unit="pkg.calc"
+    )
+    html = ask_html({"decision": asked}, 1, 0.0)
+    assert "`" not in html and 'class="id"' in html
+    panel = panel_html({"decision": asked}, 0.0)
+    assert "PAR-1 is the first intent item of the unit calc" in panel

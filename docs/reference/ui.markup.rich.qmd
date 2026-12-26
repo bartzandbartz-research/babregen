@@ -1,0 +1,30 @@
+# ui.markup.rich { #babregen.ui.markup.rich }
+
+```python
+ui.markup.rich(text, find=lambda _: '', ids=(), tip='')
+```
+
+A text of several lines: paragraphs, lists, headings and fenced code.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                       | Description                                     | Default        |
+|--------|------------------------------------------------------------|-------------------------------------------------|----------------|
+| text   | [str](`str`)                                               | The text.                                       | _required_     |
+| find   | [Find](`babregen.ui.markup.Find`)                          | What gives the place of a name.                 | `lambda _: ''` |
+| ids    | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The ids of intent items that the text may name. | `()`           |
+| tip    | [str](`str`)                                               | What a label says when the pointer rests on it. | `''`           |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The HTML.     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.markup import rich
+
+print(rich("## Head\n- one `a`\n- two"))
+```
