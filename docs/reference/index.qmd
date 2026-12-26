@@ -50,6 +50,7 @@ arms compare.
 | [limits.Paired, limits.paired](limits.comparison.qmd) | Two arms compared seed by seed. |
 | [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | What the runs of an arm show, in words that need no other text. |
 | [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
+| [limits.KINDS_ASKED](limits.KINDS_ASKED.qmd#babregen.limits.KINDS_ASKED) | How many kinds of failure of a unit a person judges: those with the most failed runs. |
 
 ## Account
 
@@ -337,7 +338,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.place.split_lines](decide.place.split_lines.qmd#babregen.decide.place.split_lines) | The lines of `text` as ``grep`` and an editor count them: split at ``\n`` only. |
 | [decide.place.numbered](decide.place.numbered.qmd#babregen.decide.place.numbered) | The lines `first` to `last` with their numbers, those of `marked` marked ``>``. |
 | [decide.items.gate_items](decide.items.gate_items.qmd#babregen.decide.items.gate_items) | One question for each place of a unit at which mutants survived. |
-| [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each kind of failure of a unit. |
+| [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each of the most frequent kinds of failure of a unit. |
 | [decide.items.failure_kinds](decide.items.failure_kinds.qmd#babregen.decide.items.failure_kinds) | The failed runs of a unit by their kind: runs that fail the same evaluations. |
 | [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The evidence of a question whose advice names lines. |
 

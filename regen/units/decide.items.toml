@@ -12,6 +12,7 @@ depends_on = [
     "babregen.decide.place",
     "babregen.decide.runs",
     "babregen.decide.words",
+    "babregen.limits",
     "babregen.spec",
 ]
 evaluations = ["tests/test_regen_eval_decide_items.py"]
@@ -23,7 +24,8 @@ scope = "gate_items, coding_items"
 invariant = """
 gate_items gives one question for each place of a unit at which mutants survived, with the code
 of the place and each change, and one question for each change of a place that was answered one
-by one. coding_items gives one question for each unit and kind of failure, shows the run with the
+by one. coding_items gives one question for each of the three kinds of failure of a unit that have the
+most runs, the kind with the most first, shows the run with the
 smallest seed with its failing evaluations, the intent items that name them and the difference to
 the original, and says how many runs the case stands for; the kinds are counted over all models,
 and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run

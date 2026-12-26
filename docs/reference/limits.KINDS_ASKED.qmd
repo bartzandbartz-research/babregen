@@ -1,0 +1,5 @@
+# limits.KINDS_ASKED { #babregen.limits.KINDS_ASKED }
+
+`limits.KINDS_ASKED`
+
+How many kinds of failure of a unit a person judges: those with the most failed runs.

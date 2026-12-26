@@ -11,6 +11,7 @@ depends_on = [
     "babregen._tools",
     "babregen.checks.run_checks",
     "babregen.graph",
+    "babregen.limits",
     "babregen.spec",
     "babregen.studyplan",
     "babregen.write",

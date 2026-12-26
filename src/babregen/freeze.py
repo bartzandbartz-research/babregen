@@ -19,6 +19,7 @@ import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen i
 from babregen._tools import ConfigurationError
 from babregen.checks import run_checks
 from babregen.graph import unit_nodes
+from babregen.limits import KINDS_ASKED
 from babregen.spec import RegenSpec, load_spec
 from babregen.studyplan import (
     Control,
@@ -181,8 +182,9 @@ def _protocol(plan: StudyPlan) -> str:
         "Every final module is scored again, and another result stops the study.",
         (
             "Surviving mutants are rated by place and failed runs of the full bundle by kind "
-            "of failure, one case for each. Failures under the contract bundle are counted "
-            "only. Before each question the model mistral-5-nano gives one advice; a "
+            f"of failure, one case for each of the {KINDS_ASKED} kinds of a unit with the "
+            "most failed runs, over all models; the other kinds are counted only. "
+            "Failures under the contract bundle are counted only. Before each question the model mistral-5-nano gives one advice; a "
             "machine with too little memory for it asks without advice. A second answer "
             "comes only when the person asks for it. The study counts how often an answer "
             "was that of the first advice, which does not show that the advice was right. "

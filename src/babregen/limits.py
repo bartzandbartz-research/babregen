@@ -21,6 +21,7 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
 __all__ = [
+    "KINDS_ASKED",
     "TIME_NOTE",
     "Course",
     "Estimate",
@@ -38,6 +39,9 @@ TIME_NOTE = (
     "longer than an accepted one. Read that rate as a description."
 )
 """The note below a table that has a row which the time limit stopped."""
+
+KINDS_ASKED = 3
+"""How many kinds of failure of a unit a person judges: those with the most failed runs."""
 
 _TAIL = 0.025  # each side of the 95 % interval
 

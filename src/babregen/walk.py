@@ -54,7 +54,7 @@ from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
 from babregen.freeze import freeze, propose
 from babregen.judge import base_commit, rescore, score, utc_now
-from babregen.limits import TIME_NOTE, course, sentence
+from babregen.limits import KINDS_ASKED, TIME_NOTE, course, sentence
 from babregen.mutation import mutation_score, score_toml
 from babregen.spec import RegenSpec, SpecError
 from babregen.state import (
@@ -693,7 +693,8 @@ class _Walk:
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             f"Keep this machine on and {self.view.stay_open}.\n"
             "Afterwards I ask you about changes of the code that the evaluations did "
-            "not notice, and about failed rebuilds, one case of each kind. "
+            "not notice, and about failed rebuilds, one case of each of the "
+            f"{KINDS_ASKED} most frequent kinds of a unit. "
             + (
                 "Before I ask, the model reads each case and gives its advice, which "
                 "takes about 1 to 3 minutes a case on top of the hours."
@@ -1018,7 +1019,7 @@ class _Walk:
         return self.question()
 
     def coding(self) -> bool:
-        self.once("coding", "Now the failed rebuilds, one case of each kind.")
+        self.once("coding", "Now the failed rebuilds, one case of each frequent kind.")
         return self.question()
 
     def question(self) -> bool:

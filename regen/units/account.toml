@@ -64,6 +64,19 @@ Two failure rates with wide ranges say little, the same seeds side by side say m
 evaluations = ["test_two_models_are_compared_on_the_seeds_that_both_have"]
 decisions = ["account-in-place-of-the-report"]
 
+[[intent]]
+id = "ACC-4"
+scope = "numbers, text"
+invariant = """
+A person is asked about at most three kinds of failure of a unit, counted over all models: the
+kinds with the most failed runs, in this order. The account says how many kinds and runs of a
+unit were not judged."""
+reason = """
+A model can fail in many ways, and a person who is asked about each of them stops answering. A
+count that is left out unsaid reads as if every failure had been judged."""
+evaluations = ["test_the_fourth_kind_of_failure_is_counted_and_not_asked"]
+decisions = ["account-in-place-of-the-report"]
+
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"

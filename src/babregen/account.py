@@ -22,7 +22,15 @@ from babregen.chart import figure, short_name
 from babregen.decide import words
 from babregen.decide.answers import Answers, count, read, said
 from babregen.decide.items import failure_kinds
-from babregen.limits import TIME_NOTE, Course, course, estimate, paired, sentence
+from babregen.limits import (
+    KINDS_ASKED,
+    TIME_NOTE,
+    Course,
+    course,
+    estimate,
+    paired,
+    sentence,
+)
 from babregen.spec import RegenSpec
 from babregen.studyfacts import (
     ACCOUNT,
@@ -227,7 +235,8 @@ def _failures(study: Path, facts: StudyFacts, ui: UiConfig, units: list) -> list
     for unit in ui.plan.units:
         kinds = failure_kinds(failed.get(unit, []))
         by: dict[str, dict[str, int]] = {}
-        for _, members in kinds:
+        others = kinds[KINDS_ASKED:]
+        for _, members in kinds[:KINDS_ASKED]:
             given = [
                 answers[path.name] for _, path, _ in members if path.name in answers
             ]
@@ -241,6 +250,10 @@ def _failures(study: Path, facts: StudyFacts, ui: UiConfig, units: list) -> list
                 "failed": len(failed.get(unit, [])),
                 "kinds": len(kinds),
                 "answers": by,
+                "not_asked": {
+                    "kinds": len(others),
+                    "runs": sum(len(members) for _, members in others),
+                },
                 "contract_failed": sum(
                     u["failed"]
                     for u in units
@@ -417,6 +430,18 @@ def _evaluations(n: Mapping) -> list[str]:
     return lines
 
 
+def _not_asked(left: Mapping[str, int]) -> str:
+    """The sentence about the kinds that the person was not asked about."""
+    if not left["kinds"]:
+        return ""
+    kinds, runs = _many(left["kinds"], "more kind"), _many(left["runs"], "run")
+    was = "was" if left["kinds"] == 1 else "were"
+    return (
+        f" {kinds} with {runs} {was} not judged: you are asked about the most frequent "
+        "kinds only, and what is true of those runs need not be true of the others."
+    )
+
+
 def _failed(n: Mapping) -> list[str]:
     total = sum(f["failed"] + f["contract_failed"] for f in n["failures"])
     if not total:
@@ -424,7 +449,8 @@ def _failed(n: Mapping) -> list[str]:
     lines = [
         (
             "Failed runs of a unit that fail the same tests are of one kind. You judged "
-            "one case of each kind."
+            f"one case of each of the {KINDS_ASKED} kinds of a unit that have the most "
+            "runs."
         )
     ]
     for f in n["failures"]:
@@ -433,6 +459,7 @@ def _failed(n: Mapping) -> list[str]:
             lines.append(
                 f"- {short_name(f['unit'])}: {_many(f['failed'], 'failed run')} of "
                 f"{_many(f['kinds'], 'kind')}. By your answers: {_each(sizes, 'run')}."
+                + _not_asked(f["not_asked"])
             )
         if f["contract_failed"]:
             lines.append(

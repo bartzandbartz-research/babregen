@@ -35,7 +35,7 @@ You change nothing else by hand, and no option is needed.
 | rescore and archive | scores each rebuilt module again and commits the results | no |
 | advice | lets the model read each open question and say what it thinks | no |
 | gate | shows each change of the code that no evaluation noticed | yes: say what it is |
-| coding | shows one failed rebuild of each kind | yes: say why it failed |
+| coding | shows one failed rebuild of each of the three most frequent kinds of a unit | yes: say why it failed |
 
 The plan stops before anything is written. It says how long a study may take and how many
 seeds fit into that time. If you start, `babregen` writes the plan to `regen/ui.toml` and
@@ -73,7 +73,7 @@ model, so expect between 16 and 30 seeds for each unit.
 Before the rebuilds I test your evaluations, which takes some minutes. Keep this machine
 on and this terminal open.
 Afterwards I ask you about changes of the code that the evaluations did not notice, and
-about failed rebuilds, one case of each kind. Before I ask, the model reads each case
+about failed rebuilds, one case of each of the 3 most frequent kinds of a unit. Before I ask, the model reads each case
 and gives its advice, which takes about 1 to 3 minutes a case on top of the hours.
 If you start, I write the plan and the protocol record study-protocol, put your name
 (Ada) on it as the approver and commit both on a new branch babregen/study. Nothing is
@@ -197,7 +197,7 @@ Noted as no change of behaviour, which needs no test, in
 regen/runs/study/decisions.toml; to change your answer, delete the block with id
 "gate-samplepkg.core.calc-10" there, and babregen asks you again.
 Your answers are committed.
-Now the failed rebuilds, one case of each kind.
+Now the failed rebuilds, one case of each frequent kind.
 
 Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
 The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another

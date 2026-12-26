@@ -9,6 +9,7 @@ The module computes from outcomes that it is given. It reads no file and imports
 babregen."""
 pace = "slow"
 public = [
+    "KINDS_ASKED",
     "TIME_NOTE",
     "Course",
     "Estimate",
@@ -172,3 +173,11 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_account.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"

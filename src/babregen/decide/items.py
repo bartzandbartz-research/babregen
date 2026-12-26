@@ -25,6 +25,7 @@ from babregen._tools import ConfigurationError
 from babregen.context import build_context
 from babregen.decide import runs, words
 from babregen.decide.place import AROUND, excerpt, numbered, place, split_lines
+from babregen.limits import KINDS_ASKED
 from babregen.spec import IntentItem, RegenSpec
 
 __all__ = ["advised", "coding_items", "failure_kinds", "gate_items"]
@@ -448,6 +449,7 @@ def failure_kinds(
     mine: Sequence[tuple[int, Path, str]],
 ) -> list[tuple[tuple[str, ...], list[tuple[int, Path, str]]]]:
     """The failed runs of a unit by their kind: runs that fail the same evaluations.
+    The first `babregen.limits.KINDS_ASKED` of them are asked about.
 
     Args:
         mine: The failed runs of one unit: seed, run directory and model, in the order
@@ -455,7 +457,8 @@ def failure_kinds(
 
     Returns:
         list[tuple[tuple[str, ...], list[tuple[int, Path, str]]]]: Each kind with its
-            runs, in the order of their first run.
+            runs; the kind with the most runs first, and of two with as many the one
+            with the smaller first seed.
 
     Raises:
         ConfigurationError: If a run directory cannot be read.
@@ -471,13 +474,13 @@ def failure_kinds(
     for seed, path, model in mine:
         kind = runs.failure_kind(runs.read_run(path))
         kinds.setdefault(kind, []).append((seed, path, model))
-    return list(kinds.items())
+    return sorted(kinds.items(), key=lambda entry: -len(entry[1]))
 
 
 def coding_items(
     spec: RegenSpec, failed: Mapping[str, Sequence[tuple[int, Path, str]]]
 ) -> list[dict[str, object]]:
-    """One question for each kind of failure of a unit.
+    """One question for each of the most frequent kinds of failure of a unit.
 
     Args:
         spec: The records of the project.
@@ -508,7 +511,7 @@ def coding_items(
     """
     items = []
     for unit, mine in failed.items():
-        for kind, members in failure_kinds(mine):
+        for kind, members in failure_kinds(mine)[:KINDS_ASKED]:
             seed, first, model = members[0]
             case = runs.read_run(first)
             items.append(

@@ -186,6 +186,8 @@ website:
                 file: docs/reference/limits.sentence.qmd
               - text: "TIME_NOTE"
                 file: docs/reference/limits.TIME_NOTE.qmd
+              - text: "KINDS_ASKED"
+                file: docs/reference/limits.KINDS_ASKED.qmd
           - section: "Walk"
             contents:
               - text: "PLACES"
@@ -688,6 +690,7 @@ quartodoc:
             - limits.paired
         - limits.sentence
         - limits.TIME_NOTE
+        - limits.KINDS_ASKED
     - title: "Account"
       desc: |
         The numbers of a finished study, the text about them and the chart.

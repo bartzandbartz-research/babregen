@@ -4,7 +4,7 @@
 decide.items.coding_items(spec, failed)
 ```
 
-One question for each kind of failure of a unit.
+One question for each of the most frequent kinds of failure of a unit.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

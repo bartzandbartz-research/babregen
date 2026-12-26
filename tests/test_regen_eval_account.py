@@ -14,7 +14,17 @@ import shutil
 import pytest
 from conftest import BAD_CALC, GOOD_CALC, git_available
 from test_regen_eval_walk import Person, model, small
-from walk_project import control, git, mutation, planned, project, run
+from walk_project import (
+    commit_study,
+    control,
+    controls,
+    git,
+    mutation,
+    planned,
+    project,
+    rescored,
+    run,
+)
 
 from babregen import state
 from babregen.account import (
@@ -147,3 +157,27 @@ def test_a_second_walk_leaves_the_account_as_it_is(tmp_path, model):
     assert git(root, "rev-parse", "HEAD") == head and len(model.advised) == asked
     assert (study / "account.md").read_text() == said
     assert git(root, "status", "--porcelain") == ""
+
+
+def test_the_fourth_kind_of_failure_is_counted_and_not_asked(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, failures=9, runs=5)
+    controls(root)
+    mutation(root)
+    # four kinds: the last has two runs and comes first, the third has one and is left out
+    for seed, test in enumerate(["a", "b", "c", "d", "d"], 1):
+        name = run(
+            root, seed, False, failing=f"tests/test_regen_eval_calc.py::test_{test}"
+        )
+        rescored(root, name)
+    commit_study(root)
+    found = state.position(root, advises=False)
+    assert found.place == "coding"
+    assert [(i["names"][0][-1], len(i["members"])) for i in found.items] == [
+        ("d", 2),
+        ("a", 1),
+        ("b", 1),
+    ]
+    _, n = made(root)
+    assert n["failures"][0]["not_asked"] == {"kinds": 1, "runs": 1}
+    assert "1 more kind with 1 run was not judged" in text(n)
