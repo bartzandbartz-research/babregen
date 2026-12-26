@@ -101,7 +101,7 @@ superseded or expired.
 | `drafts-are-compared-in-the-report` | expired: `babregen redraft`, which it describes, is deleted |
 | `one-step-coding` | the coding of the rejected runs: one page, one question for each cause, planted suggestions |
 | `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | superseded by `one-step-coding` |
-| `suggestions-are-accepted-by-a-person` | a suggested intent item is a record of its own outside the bundle, and only a person makes it an intent item |
+| `suggestions-are-accepted-by-a-person` | expired: the suggestion records, which it describes, are deleted |
 
 ## Runs
 

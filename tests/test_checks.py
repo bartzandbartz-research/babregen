@@ -115,8 +115,6 @@ PINNED_CHECKS = [
     ),
     ("PROV12", "warning", "an observed evidence record is past `review_after`"),
     ("PROV13", "error", "a promoted evidence record does not say what it became"),
-    ("PROV14", "error", "a suggestion record names a unit that does not exist"),
-    ("PROV15", "error", "the status and `became` of a suggestion record disagree"),
     (
         "PROV16",
         "error",

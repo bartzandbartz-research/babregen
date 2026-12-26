@@ -53,10 +53,6 @@ PROSE = {
     ("evidence", None, "origin"),
     ("evidence", None, "statement"),
     ("evidence", None, "reason"),
-    ("suggestion", None, "origin"),
-    ("suggestion", None, "scope"),
-    ("suggestion", None, "invariant"),
-    ("suggestion", None, "reason"),
 }
 
 

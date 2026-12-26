@@ -376,26 +376,6 @@ def _(root: Path) -> None:
     )
 
 
-SUGGESTED = (
-    'unit = "samplepkg.core.calc"\ndate = 2026-01-01\norigin = "a local model"\n'
-    'scope = "add"\ninvariant = "add(x, 0) == x"\nreason = "zero is the identity"\n'
-)
-
-
-@fault("PROV14", "error")
-def _(root: Path) -> None:
-    put(
-        root,
-        "regen/suggestions/draft.toml",
-        SUGGESTED.replace("core.calc", "core.calcs"),
-    )
-
-
-@fault("PROV15", "error")
-def _(root: Path) -> None:
-    put(root, "regen/suggestions/draft.toml", SUGGESTED + 'status = "accepted"\n')
-
-
 @fault("PROV16", "error")
 def _(root: Path) -> None:
     put(
@@ -603,11 +583,13 @@ def test_the_ids_emitted_by_the_source_are_the_ids_of_the_table():
         "INTENT": 2,
         "COMPILE": 8,
         "EVAL": 5,
-        "PROV": 16,
+        "PROV": 14,
         "PACE": 4,
         "DELETE": 3,
         "COMPACT": 7,
     }
+    # PROV14 and PROV15 were those of the suggestion records; a number is not used again
+    assert families.pop("PROV") == [*range(1, 14), 16]
     assert all(n == list(range(1, len(n) + 1)) for n in families.values())
 
 
@@ -1800,62 +1782,6 @@ def test_evidence_is_no_part_of_the_bundle_and_of_no_node(root):
     spec = load_spec(root)
     assert (
         spec.evidence and (build_context(spec, name), unit_nodes(spec, name)) == before
-    )
-
-
-# --- CHK-16: suggestion records ------------------------------------------------------------
-
-DRAFT = "regen/suggestions/draft.toml"
-
-
-def suggestion_findings(root: Path, text: str) -> list[tuple]:
-    put(root, DRAFT, text)
-    found = [f for f in run_checks(load_spec(root)) if f.path == DRAFT]
-    return [(f.level, f.id, f.line) for f in found]
-
-
-def test_a_suggestion_record_in_order_has_no_finding(root):
-    """CHK-16: an open, a rejected and an accepted suggestion report nothing."""
-    before = run_checks(load_spec(root))
-    assert suggestion_findings(root, SUGGESTED) == []
-    assert run_checks(load_spec(root)) == before
-    assert suggestion_findings(root, SUGGESTED + 'status = "rejected"\n') == []
-    accepted = SUGGESTED + 'status = "accepted"\nbecame = "C-1"\n'
-    assert suggestion_findings(root, accepted) == []
-
-
-def test_a_suggestion_for_an_unknown_unit_is_prov14(root):
-    """CHK-16: an unknown unit is PROV14 at its key, with a similar name."""
-    wrong = SUGGESTED.replace("core.calc", "core.calcs")
-    assert suggestion_findings(root, wrong) == [("error", "PROV14", 1)]
-    finding = next(f for f in run_checks(load_spec(root)) if f.path == DRAFT)
-    assert finding.suggestion == "samplepkg.core.calc"
-
-
-def test_status_and_became_of_a_suggestion_that_disagree_are_prov15(root):
-    """CHK-16: accepted needs an intent item of the unit, and only accepted has one."""
-    accepted = SUGGESTED + 'status = "accepted"\n'
-    assert suggestion_findings(root, accepted) == [("error", "PROV15", 7)]
-    assert suggestion_findings(root, accepted + 'became = "C-9"\n') == [
-        ("error", "PROV15", 8)
-    ]
-    assert suggestion_findings(root, SUGGESTED + 'became = "C-1"\n') == [
-        ("error", "PROV15", 7)
-    ]
-    rejected = SUGGESTED + 'status = "rejected"\nbecame = "C-1"\n'
-    assert suggestion_findings(root, rejected) == [("error", "PROV15", 8)]
-
-
-def test_a_suggestion_is_no_part_of_the_bundle_and_of_no_node(root):
-    """CHK-16: a suggestion is no authority: the bundle and the nodes do not change."""
-    name = "samplepkg.core.calc"
-    spec = load_spec(root)
-    before = (build_context(spec, name), unit_nodes(spec, name))
-    put(root, DRAFT, SUGGESTED)
-    spec = load_spec(root)
-    assert (
-        spec.suggestions
-        and (build_context(spec, name), unit_nodes(spec, name)) == before
     )
 
 

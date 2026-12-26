@@ -15,7 +15,6 @@ public = [
     "check_architecture",
     "check_decisions",
     "check_evidence",
-    "check_suggestions",
     "check_unit",
     "exit_code",
     "run_checks",
@@ -66,7 +65,8 @@ scope = "CHECKS, check_architecture, check_unit, check_decisions, run_checks"
 invariant = """
 CHECKS is the one table of check IDs: (ID, level, condition). The IDs are the seven
 families named after Fowler's primitives, INTENT01-02, COMPILE01-08, EVAL01-05,
-PROV01-10, PACE01-04, DELETE01-03 and COMPACT01-07, and no other ID is ever emitted.
+PROV01-13 and PROV16, PACE01-04, DELETE01-03 and COMPACT01-07, and no other ID is ever
+emitted. PROV14 and PROV15 are retired: a number is not used again.
 Each ID has one condition and one level: INTENT, COMPILE, EVAL, PACE01-03, DELETE and
 PROV01-05 are errors, PACE04, PROV06-10 and COMPACT are warnings. A repository that has the one
 fault of an ID, and no other, yields exactly that ID with that level. PROV03 resolves
@@ -492,27 +492,6 @@ evaluations = [
     "test_promoted_evidence_that_became_nothing_is_prov13",
     "test_evidence_is_no_part_of_the_bundle_and_of_no_node",
 ]
-
-[[intent]]
-id = "CHK-16"
-scope = "check_suggestions, run_checks"
-invariant = """
-A suggestion record that names a unit that does not exist is PROV14 (error) at the line of that
-key. A record whose status and became disagree is PROV15 (error): an accepted record that names
-no intent item of its unit, and a suggested or rejected record that names one. A record in order
-has no finding and changes no other finding. A suggestion record is no part of the regeneration
-bundle and no node of the record graph, so it changes no hash."""
-reason = """
-A suggestion is no authority, whoever or whatever wrote it. If it entered the bundle, a model
-would read an unreviewed draft as a requirement. The checks keep the link between an accepted
-suggestion and its intent item true, so the origin of an item can be read from the records."""
-evaluations = [
-    "test_a_suggestion_record_in_order_has_no_finding",
-    "test_a_suggestion_for_an_unknown_unit_is_prov14",
-    "test_status_and_became_of_a_suggestion_that_disagree_are_prov15",
-    "test_a_suggestion_is_no_part_of_the_bundle_and_of_no_node",
-]
-decisions = ["suggestions-are-accepted-by-a-person"]
 
 [[intent]]
 id = "CHK-17"

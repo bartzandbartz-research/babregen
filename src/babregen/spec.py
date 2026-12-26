@@ -35,7 +35,6 @@ __all__ = [
     "EVIDENCE_STATUSES",
     "FIELDS",
     "PACES",
-    "SUGGESTION_STATUSES",
     "Alternative",
     "Architecture",
     "Consumer",
@@ -45,7 +44,6 @@ __all__ = [
     "IntentItem",
     "RegenSpec",
     "SpecError",
-    "Suggestion",
     "Unit",
     "find_repo_root",
     "fold",
@@ -55,7 +53,6 @@ __all__ = [
     "load_decision",
     "load_evidence",
     "load_spec",
-    "load_suggestion",
     "load_unit",
     "locate",
     "locate_name",
@@ -72,8 +69,6 @@ CONSUMER_KINDS = ("code", "test", "doc", "external")
 DECISION_STATUSES = ("active", "superseded", "expired")
 EVIDENCE_STATUSES = ("observed", "promoted", "dismissed")
 """The statuses of an evidence record. A new record is ``observed``."""
-SUGGESTION_STATUSES = ("suggested", "accepted", "rejected")
-"""The statuses of a suggestion record. A new record is ``suggested``."""
 EVIDENCE_PREFIXES = ("file", "commit", "KB", "url")
 
 
@@ -478,61 +473,6 @@ class Evidence:
     source: Path
 
 
-@dataclass(frozen=True)
-class Suggestion:
-    """A suggestion record: one intent item that somebody suggests for a unit.
-
-    A suggestion is no authority. It enters no regeneration bundle and changes no verdict.
-    A person accepts it with ``babregen add intent UNIT --suggestion ID``, which appends the
-    intent item to the unit record, and the suggestion then names the item it became.
-
-    Attributes:
-        id: File stem in ``regen/suggestions/``.
-        unit: Dotted module name of the unit that the suggestion is for.
-        date: When the suggestion was made.
-        origin: Who or what made the suggestion: a model with its prompt, a person, a tool.
-        scope: Where the suggested requirement applies.
-        invariant: What must remain true, as suggested.
-        reason: Why the invariant matters, as suggested.
-        status: ``suggested``, ``accepted`` or ``rejected``.
-        became: The id of the intent item that an accepted suggestion became.
-        source: Path of the TOML file.
-
-    Examples:
-        ```{python}
-        from datetime import date
-        from pathlib import Path
-
-        from babregen.spec import Suggestion
-
-        draft = Suggestion(
-            id="2026-12-18-calc",
-            unit="samplepkg.core.calc",
-            date=date(2026, 12, 18),
-            origin="a local model",
-            scope="add",
-            invariant="add(x, 0) == x",
-            reason="zero is the identity",
-            status="suggested",
-            became="",
-            source=Path("regen/suggestions/2026-12-18-calc.toml"),
-        )
-        print(draft.unit, draft.status)
-        ```
-    """
-
-    id: str
-    unit: str
-    date: date
-    origin: str
-    scope: str
-    invariant: str
-    reason: str
-    status: str
-    became: str
-    source: Path
-
-
 @dataclass
 class RegenSpec:
     """Everything under ``regen/``: the architecture, the units and the decisions.
@@ -543,7 +483,6 @@ class RegenSpec:
         units: Units by dotted module name.
         decisions: Decisions by id.
         evidence: Evidence records by id.
-        suggestions: Suggestion records by id.
 
     Examples:
         ```{python}
@@ -563,7 +502,6 @@ class RegenSpec:
     units: dict[str, Unit] = field(default_factory=dict)
     decisions: dict[str, Decision] = field(default_factory=dict)
     evidence: dict[str, Evidence] = field(default_factory=dict)
-    suggestions: dict[str, Suggestion] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -947,55 +885,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             doc="Why the record was dismissed, or a note on what it became.",
         ),
     ),
-    "suggestion": (
-        Field(
-            "unit",
-            "text",
-            required=True,
-            doc="Dotted module name of the unit that the suggestion is for.",
-        ),
-        Field("date", "date", required=True, doc="When the suggestion was made."),
-        Field(
-            "origin",
-            "text",
-            required=True,
-            prose=True,
-            doc="Who or what made the suggestion: a model with its prompt, a person, a tool.",
-        ),
-        Field(
-            "scope",
-            "text",
-            required=True,
-            prose=True,
-            doc="Where the suggested requirement applies.",
-        ),
-        Field(
-            "invariant",
-            "text",
-            required=True,
-            prose=True,
-            doc="What must remain true, as suggested.",
-        ),
-        Field(
-            "reason",
-            "text",
-            required=True,
-            prose=True,
-            doc="Why the invariant matters, as suggested.",
-        ),
-        Field(
-            "status",
-            "text",
-            choices=SUGGESTION_STATUSES,
-            default="suggested",
-            doc="suggested (default), accepted or rejected.",
-        ),
-        Field(
-            "became",
-            "text",
-            doc="The id of the intent item that an accepted suggestion became.",
-        ),
-    ),
 }
 
 _WHERE = {
@@ -1003,7 +892,6 @@ _WHERE = {
     "unit": "a unit record",
     "decision": "a decision record",
     "evidence": "an evidence record",
-    "suggestion": "a suggestion record",
 }
 
 
@@ -1948,38 +1836,6 @@ def load_evidence(path: Path) -> Evidence:
     return Evidence(id=path.stem, source=path, **values)
 
 
-def load_suggestion(path: Path) -> Suggestion:
-    """Read one ``regen/suggestions/<id>.toml`` suggestion record.
-
-    Args:
-        path: Path of the file. Its stem is the id of the record.
-
-    Returns:
-        Suggestion: The parsed record.
-
-    Raises:
-        SpecError: If a required field is missing, a key of the schema is unknown, the
-            date is malformed or the status is unknown.
-
-    Examples:
-        ```{python}
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-
-        from babregen.explain import example_text
-        from babregen.spec import load_suggestion
-
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "2026-12-18-calc.toml"
-            path.write_text(example_text("suggestion"), encoding="utf-8")
-            draft = load_suggestion(path)
-            print(draft.id, draft.unit, draft.status)
-        ```
-    """
-    values = _read_record(path, "suggestion")
-    return Suggestion(id=path.stem, source=path, **values)
-
-
 def load_spec(root: Path | str) -> RegenSpec:
     """Read the whole ``regen/`` tree below `root`.
 
@@ -2017,8 +1873,6 @@ def load_spec(root: Path | str) -> RegenSpec:
         spec.decisions[path.stem] = load_decision(path)
     for path in sorted((regen / "evidence").glob("*.toml")):
         spec.evidence[path.stem] = load_evidence(path)
-    for path in sorted((regen / "suggestions").glob("*.toml")):
-        spec.suggestions[path.stem] = load_suggestion(path)
     return spec
 
 

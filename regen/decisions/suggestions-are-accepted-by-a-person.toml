@@ -4,7 +4,7 @@
 title = """
 A suggested intent item is a record of its own, and only a person makes it an intent item"""
 date = 2026-12-18
-status = "active"
+status = "expired"
 driver = """
 Writing intent items from an empty page is the costliest step for a new user, and Fowler asks
 that a specification be made easy. A model can draft items, but a drafted item that entered a

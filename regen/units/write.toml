@@ -13,7 +13,6 @@ public = [
     "add_consumer",
     "add_evidence",
     "add_intent",
-    "add_suggestion",
     "dismiss_evidence",
     "new_decision",
     "promote_evidence",
@@ -24,7 +23,6 @@ depends_on = [
     "babregen.checks.Finding",
     "babregen.checks.check_decisions",
     "babregen.checks.check_evidence",
-    "babregen.checks.check_suggestions",
     "babregen.checks.check_unit",
     "babregen.scan.defined_evaluations",
     "babregen.scan.find_importers",
@@ -361,33 +359,6 @@ evaluations = [
     "test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing",
     "test_add_evidence_without_an_item_writes_a_record_that_names_none",
 ]
-
-[[consumers]]
-ref = "src/babregen/commands/add_suggestion.py"
-kind = "code"
-note = "calls add_suggestion for the command add suggestion"
-
-[[intent]]
-id = "WRT-12"
-scope = "add_suggestion, add_intent"
-invariant = """
-add_suggestion creates regen/suggestions/<id>.toml for a unit with the status suggested and without
-a status line, and it changes no unit record. add_intent with a suggestion accepts exactly one
-suggestion record of that unit: a prose value that is not given is taken from the suggestion, the
-intent item is appended to the unit record, and then the status accepted and the id of the item
-are appended to the suggestion. No existing text of either record changes. An unknown suggestion, a
-suggestion of another unit, a suggestion that is accepted or rejected and a dry run write nothing.
-Without a suggestion, add_intent needs scope, invariant and reason."""
-reason = """
-Only a person turns a draft into intent, one item at a time, and may change its words while
-doing so. The suggestion keeps where the item came from, outside the bundle, so the origin of an
-item can be shown and a study can leave drafted items out."""
-evaluations = [
-    "test_add_suggestion_writes_a_suggested_record_and_changes_no_unit",
-    "test_add_intent_accepts_one_suggestion_and_appends_to_both_records",
-    "test_a_suggestion_that_cannot_be_accepted_changes_nothing",
-]
-decisions = ["suggestions-are-accepted-by-a-person"]
 
 [[intent]]
 id = "WRT-13"

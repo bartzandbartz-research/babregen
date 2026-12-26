@@ -11,7 +11,6 @@ write.add_intent(
     item_id=None,
     evaluations=(),
     decisions=(),
-    suggestion=None,
     observation=None,
     dry_run=False,
 )
@@ -25,11 +24,6 @@ evaluation must be defined in an evaluation file of the unit and every decision 
 exist; all wrong names are reported at once, each with a similar name when there is
 one.
 
-With `suggestion` the call accepts one suggestion record of the unit. A prose value that
-is not given is taken from the suggestion, and a given one replaces it. After the item
-is appended, the status ``accepted`` and the id of the item are appended to the
-suggestion. One call accepts one suggestion.
-
 With `observation` the call promotes one observed evidence record of the unit. After
 the item is appended, the status ``promoted``, the id of the item in ``became`` and
 the date ``settled`` are appended to the record. The prose of the item is given: an observation
@@ -41,13 +35,12 @@ holds no invariant.
 |-------------|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
 | spec        | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                                                                                                                                                      | _required_ |
 | unit        | [str](`str`)                                           | A unit name or a unique suffix of it, as ``resolve_unit`` takes.                                                                                                                                      | _required_ |
-| scope       | [str](`str`) \| None                                   | Where the requirement applies (prose). Required without `suggestion`.                                                                                                                                 | `None`     |
-| invariant   | [str](`str`) \| None                                   | What must remain true, whatever the implementation (prose). Required without `suggestion`.                                                                                                            | `None`     |
-| reason      | [str](`str`) \| None                                   | Why the invariant matters (prose). Required without `suggestion`.                                                                                                                                     | `None`     |
+| scope       | [str](`str`) \| None                                   | Where the requirement applies (prose). Required.                                                                                                                                                      | `None`     |
+| invariant   | [str](`str`) \| None                                   | What must remain true, whatever the implementation (prose). Required.                                                                                                                                 | `None`     |
+| reason      | [str](`str`) \| None                                   | Why the invariant matters (prose). Required.                                                                                                                                                          | `None`     |
 | item_id     | [str](`str`) \| None                                   | The id of the item. By default the dominant ``PREFIX-`` of the existing ids plus the highest number plus one; with no such item, the first three letters of the module name in upper case and ``-1``. | `None`     |
 | evaluations | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test functions in the evaluation files of the unit.                                                                                                                                                   | `()`       |
 | decisions   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Ids of decision records.                                                                                                                                                                              | `()`       |
-| suggestion  | [str](`str`) \| None                                   | The id of a suggestion record of the unit that this item accepts.                                                                                                                                     | `None`     |
 | observation | [str](`str`) \| None                                   | The id of an observed evidence record of the unit that became this item.                                                                                                                              | `None`     |
 | dry_run     | [bool](`bool`)                                         | Check everything and return the text, but write nothing.                                                                                                                                              | `False`    |
 
@@ -59,9 +52,9 @@ holds no invariant.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                   | Description                                                                                                                                                                                                                                                                                                                                                                                            |
-|--------|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [SpecError](`babregen.spec.SpecError`) | If the unit or an evaluation or a decision is unknown, the id exists, the record keeps its intent as an inline array, a prose value holds a blank line, a name holds a line break, the result would not load, a prose value is missing, the suggestion is unknown, belongs to another unit or is not suggested any more, or the observation is unknown, belongs to another unit or is settled already. |
+| Name   | Type                                   | Description                                                                                                                                                                                                                                                                                                           |
+|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the unit or an evaluation or a decision is unknown, the id exists, the record keeps its intent as an inline array, a prose value holds a blank line, a name holds a line break, the result would not load, a prose value is missing, or the observation is unknown, belongs to another unit or is settled already. |
 
 ## Examples {.doc-section .doc-section-examples}
 

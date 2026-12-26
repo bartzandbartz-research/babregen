@@ -12,7 +12,6 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.load_unit](spec.load_unit.qmd#babregen.spec.load_unit) | Read one ``regen/units/<stem>.toml`` file. |
 | [spec.load_decision](spec.load_decision.qmd#babregen.spec.load_decision) | Read one ``regen/decisions/<id>.toml`` provenance record. |
 | [spec.load_evidence](spec.load_evidence.qmd#babregen.spec.load_evidence) | Read one ``regen/evidence/<id>.toml`` evidence record. |
-| [spec.load_suggestion](spec.load_suggestion.qmd#babregen.spec.load_suggestion) | Read one ``regen/suggestions/<id>.toml`` suggestion record. |
 | [spec.find_repo_root](spec.find_repo_root.qmd#babregen.spec.find_repo_root) | Walk up from `start` to the first directory that holds ``regen/architecture.toml``. |
 | [spec.resolve_unit](spec.resolve_unit.qmd#babregen.spec.resolve_unit) | Find a unit by its dotted name or by a unique suffix of it. |
 | [spec.RegenSpec](spec.RegenSpec.qmd#babregen.spec.RegenSpec) | Everything under ``regen/``: the architecture, the units and the decisions. |
@@ -22,7 +21,6 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.Consumer](spec.Consumer.qmd#babregen.spec.Consumer) | Something that depends on a unit and would notice its deletion. |
 | [spec.Decision](spec.Decision.qmd#babregen.spec.Decision) | A provenance record: why the system has a particular shape. |
 | [spec.Evidence](spec.Evidence.qmd#babregen.spec.Evidence) | An evidence record: one observation about a unit. |
-| [spec.Suggestion](spec.Suggestion.qmd#babregen.spec.Suggestion) | A suggestion record: one intent item that somebody suggests for a unit. |
 | [spec.Alternative](spec.Alternative.qmd#babregen.spec.Alternative) | A rejected option of a decision, kept because negative knowledge is the most fragile. |
 | [spec.Field](spec.Field.qmd#babregen.spec.Field) | One field of a record kind: the unit of the schema of ``regen/``. |
 | [spec.SpecError](spec.SpecError.qmd#babregen.spec.SpecError) | A file under ``regen/`` is missing a field or holds a value outside its vocabulary. |
@@ -102,7 +100,6 @@ The static check: architecture, units and decisions against the source tree.
 | [checks.check_unit](checks.check_unit.qmd#babregen.checks.check_unit) | Check one unit against its implementation, its evaluations and its consumers. |
 | [checks.check_decisions](checks.check_decisions.qmd#babregen.checks.check_decisions) | Check every provenance record: evidence resolves, review dates, orphans. |
 | [checks.check_evidence](checks.check_evidence.qmd#babregen.checks.check_evidence) | Check every evidence record: what it names, its review date and its promotion. |
-| [checks.check_suggestions](checks.check_suggestions.qmd#babregen.checks.check_suggestions) | Check every suggestion record: the unit it names and what an accepted one became. |
 | [checks.Finding](checks.Finding.qmd#babregen.checks.Finding) | One result of a check. |
 | [checks.exit_code](checks.exit_code.qmd#babregen.checks.exit_code) | The exit code of ``babregen check`` for a list of findings. |
 | [checks.summary_line](checks.summary_line.qmd#babregen.checks.summary_line) | The last line of ``babregen check``: units, errors and warnings. |
@@ -164,7 +161,6 @@ unit drafts and the writers of records.
 | [write.add_intent](write.add_intent.qmd#babregen.write.add_intent) | Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``. |
 | [write.add_consumer](write.add_consumer.qmd#babregen.write.add_consumer) | Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add consumer``. |
 | [write.add_evidence](write.add_evidence.qmd#babregen.write.add_evidence) | Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``. |
-| [write.add_suggestion](write.add_suggestion.qmd#babregen.write.add_suggestion) | Create ``regen/suggestions/<id>.toml``: the writer behind ``babregen add suggestion``. |
 | [write.promote_evidence](write.promote_evidence.qmd#babregen.write.promote_evidence) | Mark an observed evidence record as promoted: ``babregen observe promote``. |
 | [write.dismiss_evidence](write.dismiss_evidence.qmd#babregen.write.dismiss_evidence) | Mark an observed evidence record as dismissed: ``babregen observe dismiss``. |
 | [write.Written](write.Written.qmd#babregen.write.Written) | What a writer did: the record, the text and, after a write, what is still open. |

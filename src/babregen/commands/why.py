@@ -98,21 +98,6 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
             # "-" stands for an observation that no intent item states.
             item = entry.intent or "-"
             print(f"  {item}  {entry.date.isoformat()}  {entry.statement}")
-    drafts = sorted(
-        (p for p in spec.suggestions.values() if p.unit == unit.name),
-        key=lambda p: p.id,
-    )
-    began = [p for p in drafts if p.status == "accepted"]
-    if began:
-        print(f"intent items that began as a suggestion: {len(began)}")
-        for entry in began:
-            print(f"  {entry.became}  {entry.id}  {entry.origin}")
-    waiting = [p for p in drafts if p.status == "suggested"]
-    if waiting:
-        # A suggestion is no node: it is no part of the bundle and has no hash.
-        print(f"open suggestions (no part of the bundle): {len(waiting)}")
-        for entry in waiting:
-            print(f"  {entry.id}  {entry.date.isoformat()}  {entry.invariant}")
     return 0
 
 

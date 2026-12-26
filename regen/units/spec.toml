@@ -21,8 +21,6 @@ public = [
     "Field",
     "IntentItem",
     "PACES",
-    "SUGGESTION_STATUSES",
-    "Suggestion",
     "RegenSpec",
     "SpecError",
     "Unit",
@@ -33,7 +31,6 @@ public = [
     "load_architecture",
     "load_decision",
     "load_evidence",
-    "load_suggestion",
     "load_spec",
     "load_unit",
     "locate",
@@ -598,29 +595,6 @@ evaluations = [
     "test_an_evidence_record_outside_the_schema_is_an_error",
     "test_an_evidence_record_may_name_no_intent_item",
 ]
-
-[[consumers]]
-ref = "src/babregen/commands/add_suggestion.py"
-kind = "code"
-note = "the type of the spec that the handler of add suggestion takes"
-
-[[intent]]
-id = "SPC-10"
-scope = "load_suggestion, load_spec"
-invariant = """
-A file regen/suggestions/<id>.toml is a suggestion record: one intent item that somebody suggests
-for a unit, with the required keys unit, date, origin, scope, invariant and reason, the status
-suggested (the default), accepted or rejected, and the optional key became. load_spec reads every
-such file into RegenSpec.suggestions under its file name, and a missing directory gives no record.
-A key outside the schema and an unknown status are a SpecError."""
-reason = """
-A draft of an intent item needs a place that is no intent item, so that a person decides what
-enters the unit record. The strict schema keeps a typing error from hiding a suggestion."""
-evaluations = [
-    "test_a_suggestion_record_is_loaded_with_its_defaults_and_by_its_file_name",
-    "test_a_suggestion_record_outside_the_schema_is_an_error",
-]
-decisions = ["suggestions-are-accepted-by-a-person"]
 
 [[consumers]]
 ref = "src/babregen/commands/records.py"

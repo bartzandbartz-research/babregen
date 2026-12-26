@@ -5,9 +5,8 @@
 
 A writer either creates a file or appends one complete ``[[...]]`` block to a record; it
 never rewrites existing text, so comments, layout and line endings stay as they are.
-Accepting a suggestion and settling an evidence record (`promote_evidence`,
-`dismiss_evidence`) append the status and what follows from it to the record. All of
-them share one protocol:
+Settling an evidence record (`promote_evidence`, `dismiss_evidence`) appends the status
+and what follows from it to the record. All of them share one protocol:
 
 1. The old text is read, and the new text is the old text (plus a line break if it does not
    end in one), a blank line and the block.
@@ -46,7 +45,6 @@ from babregen.checks import (
     Finding,
     check_decisions,
     check_evidence,
-    check_suggestions,
     check_unit,
 )
 from babregen.scan import (
@@ -65,7 +63,6 @@ from babregen.spec import (
     Field,
     RegenSpec,
     SpecError,
-    Suggestion,
     Unit,
     fold,
     hint,
@@ -73,7 +70,6 @@ from babregen.spec import (
     load_decision,
     load_evidence,
     load_spec,
-    load_suggestion,
     load_unit,
     module_path,
     resolve_unit,
@@ -86,7 +82,6 @@ __all__ = [
     "add_consumer",
     "add_evidence",
     "add_intent",
-    "add_suggestion",
     "dismiss_evidence",
     "new_decision",
     "promote_evidence",
@@ -1334,155 +1329,6 @@ def dismiss_evidence(
     return _evidence_result(spec, seen, done, "run babregen check")
 
 
-def add_suggestion(
-    spec: RegenSpec,
-    unit_name: str,
-    *,
-    origin: str,
-    scope: str,
-    invariant: str,
-    reason: str,
-    suggested_on: date | None = None,
-    suggestion_id: str | None = None,
-    dry_run: bool = False,
-) -> Written:
-    """Create ``regen/suggestions/<id>.toml``: the writer behind ``babregen add suggestion``.
-
-    The record holds one suggested intent item with the status ``suggested``. It enters no
-    regeneration bundle. An existing file is never overwritten. The record carries no
-    ``status`` line, so that accepting it appends one (``add_intent`` with `suggestion`).
-
-    Args:
-        spec: The loaded spec.
-        unit_name: The unit, by its dotted module name or a unique suffix.
-        origin: Who or what made the suggestion.
-        scope: Where the suggested requirement applies.
-        invariant: What must remain true, as suggested.
-        reason: Why the invariant matters, as suggested.
-        suggested_on: The date of the suggestion. Defaults to today (UTC).
-        suggestion_id: The file name without ``.toml``. Defaults to the date and the stem of
-            the unit, with a number when that name is taken.
-        dry_run: Return the text and write nothing.
-
-    Returns:
-        Written: The path, the text and, after a write, the findings about the record.
-
-    Raises:
-        SpecError: If the unit does not exist, the id is not a file name of a record or
-            the file exists.
-
-    Examples:
-        ```{python}
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-
-        from babregen import load_spec, make_sample_repo
-        from babregen.write import add_suggestion
-
-        with TemporaryDirectory() as tmp:
-            root = make_sample_repo(Path(tmp) / "demo")
-            done = add_suggestion(
-                load_spec(root),
-                "core.calc",
-                origin="a local model",
-                scope="add",
-                invariant="add(x, 0) == x",
-                reason="zero is the identity",
-                dry_run=True,
-            )
-            print(done.path.name)
-            print(done.text)
-        ```
-    """
-    unit = resolve_unit(spec, unit_name)
-    when = suggested_on or datetime.now(UTC).date()
-    folder = spec.root / "regen" / "suggestions"
-    if suggestion_id is None:
-        stem = unit.source.stem.rsplit(".", 1)[-1]
-        base = re.sub(r"[^a-z0-9]+", "-", f"{when.isoformat()}-{stem}".lower())
-        base = base.strip("-")
-        suggestion_id, number = base, 1
-        while (folder / f"{suggestion_id}.toml").exists():
-            number += 1
-            suggestion_id = f"{base}-{number}"
-    elif (
-        not _DECISION_ID.fullmatch(suggestion_id)
-        or suggestion_id.endswith(".toml")
-        or len(suggestion_id) > _DECISION_ID_LENGTH
-    ):
-        raise SpecError(
-            f"'{suggestion_id[:40]}' is not a suggestion id: lower-case letters and digits, "
-            f"with ., - or _ between them, at most {_DECISION_ID_LENGTH} characters, and "
-            "not ending in .toml (it is the file name without .toml)"
-        )
-    values: dict[str, object] = {
-        "unit": unit.name,
-        "date": when,
-        "origin": origin,
-        "scope": scope,
-        "invariant": invariant,
-        "reason": reason,
-    }
-    fields = FIELDS["suggestion"]
-    spdx = _header(spec)
-    header = [*spdx, ""] if spdx else []
-    block = "\n".join([*header, *_render(fields, values)]) + "\n"
-    path = folder / f"{suggestion_id}.toml"
-    _holds(fields, _parse(block, path, "the new record"), values)
-    done = _create(path, block, path.name, load_suggestion, dry_run)
-    return _result(
-        spec,
-        path,
-        done,
-        True,
-        lambda fresh: [
-            f for f in check_suggestions(fresh) if f.path == _relative(spec, path)
-        ],
-        f"read the suggestion, then accept it (babregen add intent {unit.name} --suggestion "
-        f'{suggestion_id}) or reject it (append status = "rejected" to the record)',
-    )
-
-
-def _open_suggestion(
-    spec: RegenSpec, unit: Unit, suggestion_id: str
-) -> tuple[Suggestion, bytes, str]:
-    """The suggestion `suggestion_id` of `unit` and its content, if it can still be accepted."""
-    draft = spec.suggestions.get(suggestion_id)
-    if draft is None:
-        raise SpecError(
-            f"unknown suggestion '{suggestion_id}'",
-            suggestion=similar(suggestion_id, spec.suggestions),
-        )
-    rel = _relative(spec, draft.source)
-    if draft.unit != unit.name:
-        raise SpecError(f"{rel} is a suggestion for {draft.unit}, not for {unit.name}")
-    if draft.status != "suggested":
-        raise SpecError(f"{rel} is {draft.status}: only a suggested record is accepted")
-    try:
-        old = draft.source.read_bytes()
-        text = old.decode("utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise SpecError(f"cannot read {rel}: {exc}") from exc
-    if "status" in _parse(text, draft.source, "the suggestion"):
-        raise SpecError(
-            f"{rel} has a `status` line, so the acceptance cannot be appended: remove "
-            "the line (a record without it is suggested)"
-        )
-    return draft, old, text
-
-
-def _accept(draft: Suggestion, old: bytes, text: str, item_id: str) -> None:
-    """Append the status ``accepted`` and the id of the new item to the suggestion."""
-    breaks = re.findall(r"\r?\n", text)
-    eol = breaks[-1] if breaks else "\n"
-    appended = ("" if text.endswith("\n") else eol) + (
-        f'status = "accepted"{eol}became = {toml_string(item_id)}{eol}'
-    )
-    path = draft.source
-    _load_copy(path, text + appended, path.name, load_suggestion)
-    _commit(Path(os.path.realpath(path)), old + appended.encode("utf-8"), old)
-
-
 _DECISIONS_LINE = re.compile(r"(decisions[ \t]*=[ \t]*\[)([^\]\r\n]*)(\].*)")
 
 
@@ -1633,7 +1479,6 @@ def add_intent(
     item_id: str | None = None,
     evaluations: Sequence[str] = (),
     decisions: Sequence[str] = (),
-    suggestion: str | None = None,
     observation: str | None = None,
     dry_run: bool = False,
 ) -> Written:
@@ -1645,11 +1490,6 @@ def add_intent(
     exist; all wrong names are reported at once, each with a similar name when there is
     one.
 
-    With `suggestion` the call accepts one suggestion record of the unit. A prose value that
-    is not given is taken from the suggestion, and a given one replaces it. After the item
-    is appended, the status ``accepted`` and the id of the item are appended to the
-    suggestion. One call accepts one suggestion.
-
     With `observation` the call promotes one observed evidence record of the unit. After
     the item is appended, the status ``promoted``, the id of the item in ``became`` and
     the date ``settled`` are appended to the record. The prose of the item is given: an observation
@@ -1658,16 +1498,14 @@ def add_intent(
     Args:
         spec: The loaded spec.
         unit: A unit name or a unique suffix of it, as ``resolve_unit`` takes.
-        scope: Where the requirement applies (prose). Required without `suggestion`.
-        invariant: What must remain true, whatever the implementation (prose). Required
-            without `suggestion`.
-        reason: Why the invariant matters (prose). Required without `suggestion`.
+        scope: Where the requirement applies (prose). Required.
+        invariant: What must remain true, whatever the implementation (prose). Required.
+        reason: Why the invariant matters (prose). Required.
         item_id: The id of the item. By default the dominant ``PREFIX-`` of the existing
             ids plus the highest number plus one; with no such item, the first three
             letters of the module name in upper case and ``-1``.
         evaluations: Test functions in the evaluation files of the unit.
         decisions: Ids of decision records.
-        suggestion: The id of a suggestion record of the unit that this item accepts.
         observation: The id of an observed evidence record of the unit that became this
             item.
         dry_run: Check everything and return the text, but write nothing.
@@ -1679,9 +1517,8 @@ def add_intent(
         SpecError: If the unit or an evaluation or a decision is unknown, the id exists,
             the record keeps its intent as an inline array, a prose value holds a blank
             line, a name holds a line break, the result would not load, a prose value is
-            missing, the suggestion is unknown, belongs to another unit or is not
-            suggested any more, or the observation is unknown, belongs to another unit
-            or is settled already.
+            missing, or the observation is unknown, belongs to another unit or is settled
+            already.
 
     Examples:
         ```{python}
@@ -1705,14 +1542,9 @@ def add_intent(
         ```
     """
     target = resolve_unit(spec, unit)
-    accepted = _open_suggestion(spec, target, suggestion) if suggestion else None
     observed = _open_evidence(spec, observation, target) if observation else None
     # the day is checked before the item is appended, so that nothing is half done
     promoted_on = _settled_on(observed[0], None) if observed else None
-    if accepted:
-        scope = accepted[0].scope if scope is None else scope
-        invariant = accepted[0].invariant if invariant is None else invariant
-        reason = accepted[0].reason if reason is None else reason
     missing = [
         name
         for name, value in (
@@ -1723,10 +1555,7 @@ def add_intent(
         if value is None
     ]
     if missing:
-        raise SpecError(
-            f"an intent item needs {', '.join(missing)}: give the prose, or name a "
-            "suggestion record that holds it"
-        )
+        raise SpecError(f"an intent item needs {', '.join(missing)}: give the prose")
     assert scope is not None and invariant is not None and reason is not None
     item_id = item_id or _next_intent_id(target)
     if item_id in {item.id for item in target.intent}:
@@ -1780,8 +1609,6 @@ def add_intent(
     else:
         next_ = "run babregen check"
     done = _append_to_unit(spec, target, "intent", item, next_, dry_run)
-    if accepted and done.written:
-        _accept(*accepted, item_id)
     if observed and promoted_on and done.written:
         _settle(
             spec,
