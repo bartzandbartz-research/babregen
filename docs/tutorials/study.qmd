@@ -134,7 +134,7 @@ What the records demand:
 
   1  an evaluation is missing
      A test (an evaluation) is missing: a program that calls this code would now get
-        another result or error. babregen keeps your answer and writes no test.
+        another result or error. babregen keeps your answer. After the account, a model can suggest such a test, and you accept it or not.
   2  only text changes that no record states
      Only a message or wording differs, and the records (the files in regen/ that say
         what the code must do) do not ask for that text. babregen keeps your answer; no
@@ -175,7 +175,7 @@ What the records demand:
 
   1  an evaluation is missing
      A test (an evaluation) is missing: a program that calls this code would now get
-        another result or error. babregen keeps your answer and writes no test.
+        another result or error. babregen keeps your answer. After the account, a model can suggest such a test, and you accept it or not.
   2  only text changes that no record states
      Only a message or wording differs, and the records (the files in regen/ that say
         what the code must do) do not ask for that text. babregen keeps your answer; no
@@ -232,13 +232,13 @@ Compare both in VS Code (command code needed): code --diff src/samplepkg/core/ca
   1  the records are silent or unclear
      The fault lies in the records (the files in regen/ that say what the code must do):
         a careful reader could have written this rebuild (the module the model wrote
-        from them). babregen keeps your answer and changes no record.
+        from them). babregen keeps your answer. After the account, a model can suggest a new sentence for the records, and you accept it or not.
   2  the records say it, the rebuild does not do it
      The fault lies in the model: the records say clearly what the rebuild does not do.
         babregen keeps your answer and leaves the records as they are.
   3  an evaluation demands what no record states
      The fault lies in a test (an evaluation): it asks for something that no record
-        says. babregen keeps your answer and changes no test.
+        says. babregen keeps your answer and changes no test. After the account, a model can suggest a sentence for the records that states the demand, and you accept it or not.
   4  I cannot decide
      The lines do not settle it, or the failed runs of this kind have different causes.
         babregen keeps your answer and does not ask again.
@@ -347,3 +347,25 @@ model writes a word of it. It says for each unit how many rebuilds failed, how m
 faults your tests noticed, what you answered, what to do next and what the study cannot
 show. A new call of `babregen` changes nothing in it unless other files of the study have
 changed.
+
+## The suggestions
+
+Some answers leave something for you to repair: *an evaluation is missing*, *the records are
+silent or unclear* and *an evaluation demands what no record states*. After the account,
+`babregen` asks whether the model shall suggest a change for each of them. For a missing
+evaluation it writes one test, for the other two a new wording of one sentence of the records.
+The model that writes a sentence sees the record and the signatures and docstrings of the unit,
+never the code. Where your reason names no value and no name from the code, `babregen` first
+asks you what the records should say.
+
+`babregen` tries every suggestion before you see it. A test must pass on your module, notice at
+least one of the changes and have no import of its own; the question shows which changes it
+noticed and with which error. A sentence must keep within 5 sentences and 120 words. A reply
+that does not pass is asked once more, and if that fails too, the account lists the case as
+open.
+
+You then accept each suggestion or not. An accepted one is one commit, made only if
+`babregen check` finds nothing new apart from a warning that the old runs judged the records as
+they were. You take it back with `git revert`. The suggestions come from `mistral-5-nano`; on a
+machine that cannot hold it, `babregen` says so and suggests nothing.
+\n

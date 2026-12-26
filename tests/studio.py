@@ -16,6 +16,24 @@ from test_regen_eval_drivers_lms import KEY, SMALL, Machine
 
 from babregen.drivers import lms
 
+TEST = """def test_the_limit_is_the_largest_first_summand():
+    assert add(100, 1) == 101
+    with pytest.raises(ValueError):
+        add(101, 0)
+"""
+
+SENTENCE = "`add(a, b)` is the sum of both numbers, and `add(a, b) == a + b`."
+
+
+def suggested_test(code: str = TEST) -> str:
+    """The reply of a model that suggests the test `code`."""
+    return f"intent: C-1\nreason: It adds at the limit.\n```python\n{code}```\n"
+
+
+def sentence_reply(new: str = SENTENCE) -> str:
+    """The reply of a model that suggests the invariant `new`."""
+    return f"intent: C-1\nreason: The sum was open.\ninvariant: {new}\n"
+
 
 def advice_reply(answer: str, **lines: list[int]) -> str:
     """The reply of a model that advises `answer` and names the ranges `lines`."""
@@ -34,6 +52,7 @@ class Studio:
         self.advice: list[str | int] = []  # a number is an HTTP status
         self.built: list[str] = []  # the model of each request for a module
         self.advised: list[dict] = []  # the bodies of the requests for advice
+        self.suggested: list[dict] = []  # the bodies of the requests for suggestions
         self.on_build = lambda: None  # called when a module is asked for
 
 
@@ -90,6 +109,10 @@ def studio(tmp_path: Path, monkeypatch):
                 else:
                     gate = "Decide what they are" in system
                     text = advice_reply("gap" if gate else "generator", module=[1, 2])
+            elif system.startswith(("You write one test", "You propose a new")):
+                fake.suggested.append(body)
+                one_test = system.startswith("You write one test")
+                text = suggested_test() if one_test else sentence_reply()
             elif system != "Answer briefly.":
                 fake.on_build()
                 fake.generated += 1

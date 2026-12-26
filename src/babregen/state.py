@@ -27,8 +27,9 @@ import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen i
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
 from babregen.account import counts
-from babregen.decide.answers import read
+from babregen.decide.answers import Answers, read
 from babregen.decide.items import coding_items, gate_items
+from babregen.decide.suggest import GO, pending
 from babregen.limits import next_run
 from babregen.spec import RegenSpec, SpecError, load_spec
 from babregen.start import next_step
@@ -64,6 +65,9 @@ PLACES = (
     "advice",
     "gate",
     "coding",
+    "account",
+    "improve",
+    "suggestions",
     "done",
 )
 """The places of the walk in their order. `position` never gives ``model``: whether a model
@@ -244,9 +248,10 @@ def position(root: Path, *, advises: bool = True) -> Position:
         return at("archive", "Next: commit the results.", names=changed)
     stored = read(study)
     answers = stored.decisions
+    every = _items(spec, study, facts, plan, answers)
     groups = [
         (place, tuple(i for i in items if i["id"] not in answers))
-        for place, items in _items(spec, study, facts, plan, answers)
+        for place, items in every
     ]
     # a change that is asked singly has the advice of its place
     if advises and (
@@ -265,7 +270,35 @@ def position(root: Path, *, advises: bool = True) -> Position:
     for place, waiting in groups:
         if waiting:
             return at(place, f"{len(waiting)} questions wait for you.", items=waiting)
+    listed = {str(i["id"]): i for _, items in every for i in items}
+    if found := _suggesting(stored, listed, advises):
+        place, headline, items = found
+        return at(place, headline, items=items)
     return at("done", "The study is complete.")
+
+
+def _suggesting(
+    stored: Answers, items: Mapping[str, dict[str, object]], advises: bool
+) -> tuple[str, str, tuple[Mapping[str, object], ...]] | None:
+    """What the answers still leave to suggest or to ask about a suggestion: the place,
+    its headline and the questions or suggestions that wait there."""
+    left = tuple(
+        items[ident]
+        for ident in pending(stored.decisions, stored.suggestions)
+        if ident in items
+    )
+    if advises and left:
+        headline = f"Next: suggestions for {len(left)} of your answers."
+        return ("improve" if GO in stored.decisions else "account"), headline, left
+    waiting = tuple(
+        block
+        for block in stored.suggestions.values()
+        if not block["problem"] and block["id"] not in stored.decisions
+    )
+    if waiting:
+        headline = f"{len(waiting)} suggestions wait for you."
+        return "suggestions", headline, waiting
+    return None
 
 
 def _results(found: Position) -> dict[str, object]:

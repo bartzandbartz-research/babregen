@@ -264,6 +264,49 @@ def _failures(study: Path, facts: StudyFacts, ui: UiConfig, units: list) -> list
     return made
 
 
+def _suggestions(stored: Answers) -> dict[str, object]:
+    """What became of the suggestions of a model, and what they closed."""
+
+    def answer(block: Mapping) -> str:
+        return str(stored.decisions.get(str(block["id"]), {}).get("answer", ""))
+
+    accepted = [b for b in stored.suggested if answer(b) == "accept"]
+    closed: dict[str, set[str]] = {}
+    for block in accepted:
+        if block["kind"] == "evaluation":
+            closed.setdefault(str(block["unit"]), set()).update(
+                map(str, block["notices"])  # type: ignore[call-overload]
+            )
+    asked: dict[str, list[bool]] = {}
+    for ident, block in stored.decisions.items():
+        if block.get("place") == "coding" and block.get("answer") in (
+            "records",
+            "evaluation",
+        ):
+            latest = stored.suggestions.get(ident)
+            done = latest is not None and answer(latest) == "accept"
+            asked.setdefault(str(block["unit"]), []).append(done)
+    open_ = [
+        {
+            "unit": str(block["unit"]),
+            "kind": str(block["kind"]),
+            "problem": str(block["problem"]),
+        }
+        for block in stored.suggestions.values()
+        if block["problem"] or answer(block) == "not applied"
+    ]
+    return {
+        "made": len(stored.suggested),
+        "failed": sum(bool(b["problem"]) for b in stored.suggested)
+        + sum(answer(b) == "not applied" for b in stored.suggested),
+        "accepted": len(accepted),
+        "refused": sum(answer(b) == "leave" for b in stored.suggested),
+        "closed": {unit: sorted(names) for unit, names in closed.items()},
+        "reworded": sorted(unit for unit, done in asked.items() if all(done)),
+        "open": open_,
+    }
+
+
 def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, object]:
     """Every number of a finished study, as ``account.json`` holds it.
 
@@ -274,7 +317,8 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
 
     Returns:
         dict[str, object]: What `counts` gives, with the answers at each unit, the
-            ``comparisons`` of arms, the ``failures`` of each unit and the ``checks``.
+            ``comparisons`` of arms, the ``failures`` of each unit, the ``suggestions``
+            and the ``checks``.
 
     Raises:
         ConfigurationError: If a run directory or a file of the study cannot be read.
@@ -318,6 +362,7 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         **made,
         "mutation": _judged(made["mutation"], read(study)),  # type: ignore[arg-type]
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
+        "suggestions": _suggestions(read(study)),
         "failures": _failures(study, facts, ui, made["units"]),  # type: ignore[arg-type]
         "checks": {
             "scored_again": len(facts.kept),
@@ -471,13 +516,45 @@ def _failed(n: Mapping) -> list[str]:
     return lines
 
 
+def _suggested(n: Mapping) -> list[str]:
+    """What became of the suggestions, or nothing if the model made none."""
+    s = n["suggestions"]
+    if not s["made"]:
+        return []
+    lines = [
+        (
+            f"A model wrote {_many(s['made'], 'suggestion')} for your answers. You accepted "
+            f"{s['accepted']}, each in a commit of its own, and did not accept "
+            f"{s['refused']}. {s['failed']} did not pass the check of the program."
+        )
+    ]
+    lines += [
+        f"- Still open for {short_name(o['unit'])}, "
+        + (
+            "a missing test"
+            if o["kind"] == "evaluation"
+            else "a sentence of the records"
+        )
+        + f": {o['problem'] or 'babregen check did not allow it'}."
+        for o in s["open"]
+    ]
+    return lines
+
+
 def _next(n: Mapping, study: str) -> list[str]:
     """What the answers leave for the person to do."""
     lines = []
+    done = n["suggestions"]
     gaps = [
-        f"{short_name(m['unit'])} {', '.join(m['judged']['gap'])}"
+        f"{short_name(m['unit'])} {', '.join(left)}"
         for m in n["mutation"]
-        if "gap" in m["judged"]
+        if (
+            left := [
+                name
+                for name in m["judged"].get("gap", [])
+                if name not in done["closed"].get(m["unit"], [])
+            ]
+        )
     ]
     if gaps:
         lines.append(
@@ -501,7 +578,10 @@ def _next(n: Mapping, study: str) -> list[str]:
     }
     for answer, said_so in advice.items():
         if units := [
-            short_name(f["unit"]) for f in n["failures"] if answer in f["answers"]
+            short_name(f["unit"])
+            for f in n["failures"]
+            if answer in f["answers"]
+            and (answer == "generator" or f["unit"] not in done["reworded"])
         ]:
             lines.append(said_so.format(" and ".join(units)))
     undecided = sum(
@@ -516,7 +596,8 @@ def _next(n: Mapping, study: str) -> list[str]:
             "- Look again at what you could not decide: delete those blocks in "
             f"{study}/decisions.toml, and babregen asks you again."
         )
-    if not (gaps or any(line.startswith(("- Say", "- Loosen")) for line in lines)):
+    open_ = gaps or any(line.startswith(("- Say", "- Loosen")) for line in lines)
+    if not (open_ or done["accepted"]):
         lines.insert(0, "Your answers ask for no change of your records or tests.")
     else:
         lines.append(
@@ -598,6 +679,8 @@ def text(n: Mapping) -> str:
                 [f"Before the questions, a model gave its advice. {advice}"],
             )
         )
+    if suggested := _suggested(n):
+        parts.append(("The suggestions", suggested))
     parts += [
         ("What to do next", _next(n, study)),
         ("What was checked, and what this study cannot show", _checked(n)),

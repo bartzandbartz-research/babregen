@@ -147,13 +147,13 @@ def test_a_second_walk_leaves_the_account_as_it_is(tmp_path, model):
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done", person.lines[-3:]
+    assert walk(root, person) == "account", person.lines[-3:]
     study = root / "regen/runs/study"
     for name in ("account.json", "account.md", "account.svg"):
         assert git(root, "ls-files", f"regen/runs/study/{name}")
     said, head = (study / "account.md").read_text(), git(root, "rev-parse", "HEAD")
     asked = len(model.advised)
-    assert walk(root, Person()) == "done"
+    assert walk(root, Person()) == "account"
     assert git(root, "rev-parse", "HEAD") == head and len(model.advised) == asked
     assert (study / "account.md").read_text() == said
     assert git(root, "status", "--porcelain") == ""

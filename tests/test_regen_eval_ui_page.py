@@ -66,14 +66,15 @@ def test_the_page_and_the_terminal_are_one_walk(tmp_path, model, monkeypatch):
         client.answer(client.asked("plan"), "1")
         client.answer(client.asked("gate"), "gap", "no test adds")
         client.answer(client.asked("coding"), "generator", "it subtracts")
+        client.answer(client.asked("after"), "3")
         client.asked("end")
 
     assert drive(on_page, monkeypatch, answers) == 0
     in_terminal = study(tmp_path / "terminal")
     model.modules = [GOOD_CALC, BAD_CALC]
-    typed = iter(["1", "1", "no test adds", "2", "it subtracts"])
+    typed = iter(["1", "1", "no test adds", "2", "it subtracts", "3"])
     view = Terminal(lambda prompt: next(typed), io.StringIO(), True)
-    assert walk(in_terminal, view) == "done"
+    assert walk(in_terminal, view) == "account"
     assert decisions(on_page) == decisions(in_terminal)
 
 
@@ -136,10 +137,11 @@ def test_a_closed_tab_changes_nothing_and_the_end_is_a_question(
         assert "Question 1 of" not in later["html"]["ask"]  # one gate question
         client.answer(later, "gap", "no test adds")
         client.answer(client.asked("coding"), "generator", "it subtracts")
+        client.answer(client.asked("after"), "3")
         end = client.asked("end")
         keys = [o["key"] for o in end["state"]["decision"]["options"]]
-        assert keys == ["stop"]
-        assert "The study is complete" in end["html"]["talk"]
+        assert keys == ["go on", "stop"]
+        assert "This is the account of your study" in end["html"]["talk"]
         client.answer(end, "stop")
 
     assert drive(root, monkeypatch, answers) == 0

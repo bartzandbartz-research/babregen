@@ -76,6 +76,46 @@ def test_the_place_follows_from_the_files_alone(tmp_path):
     assert place(root) == "done"
 
 
+def test_the_answers_lead_through_account_improve_and_suggestions(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, failures=1)
+    controls(root)
+    mutation(root, 2)
+    for name in [run(root, 1, True), run(root, 2, False)]:
+        rescored(root, name)
+    commit_study(root)
+
+    def append(block):
+        path = root / "regen/runs/study/decisions.toml"
+        old = path.read_text() if path.is_file() else "format = 1\n"
+        put(root, "regen/runs/study/decisions.toml", old + block)
+
+    for item in state.position(root).items:
+        append(f'[[advice]]\nid = "{item["id"]}"\nn = 1\n')
+    (gate,) = state.position(root).items
+    append(
+        f'[[decision]]\nid = "{gate["id"]}"\nplace = "gate"\nanswer = "gap"\n'
+        f'unit = "{UNIT}"\nmembers = ["M001"]\n'
+    )
+    append(
+        f'[[decision]]\nid = "coding-{UNIT}-2"\nplace = "coding"\n'
+        f'answer = "generator"\nunit = "{UNIT}"\nmembers = []\n'
+    )
+    found = state.position(root)
+    assert found.place == "account"
+    assert [i["id"] for i in found.items] == [gate["id"]]
+    assert state.position(root, advises=False).place == "done"
+    append('[[decision]]\nid = "after-account"\nplace = "account"\nanswer = "go"\n')
+    assert place(root) == "improve"
+    append(
+        f'[[suggestion]]\nid = "suggest-{gate["id"]}"\nfor = "{gate["id"]}"\n'
+        f'unit = "{UNIT}"\nproblem = ""\nnotices = ["M001"]\n'
+    )
+    assert place(root) == "suggestions"
+    append(f'[[decision]]\nid = "suggest-{gate["id"]}"\nanswer = "leave"\n')
+    assert place(root) == "done"
+
+
 def test_a_control_with_the_wrong_verdict_is_a_fault(tmp_path):
     root = project(tmp_path / "demo")
     planned(root)

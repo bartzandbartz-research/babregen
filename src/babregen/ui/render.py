@@ -216,8 +216,9 @@ def _choices(decision: Mapping) -> str:
         )
     form = ""
     if decision.get("needs_reason"):
+        prompt = escape(str(decision.get("prompt", "Why? One line.")))
         form = (
-            '<form class="reason" hidden><label>Why? One line.'
+            f'<form class="reason" hidden><label>{prompt}'
             '<input name="reason" autocomplete="off" required></label>'
             "<button>Answer</button></form>"
         )

@@ -7,7 +7,9 @@
 again, until a person is needed or nothing is left. It loads the model, proposes a study,
 freezes it, scores the controls, plants the faults, rebuilds under the stopping rule, scores
 every module again, commits the results, lets the model give one advice for each open
-question and asks the questions. What it shows and asks
+question and asks the questions. Then it shows the account, and if the person asks for it,
+lets the model suggest a test or a sentence for each answer that calls for one, and commits
+those that the person accepts. What it shows and asks
 goes through a `View`; `babregen.talk` is the view of the terminal. Every step leaves its
 result in files, so a walk that was stopped goes on where the files stand.
 """
@@ -24,7 +26,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import count
@@ -44,8 +46,15 @@ from babregen.account import RUN_SAID, write_account
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
+from babregen.decide import suggest
 from babregen.decide.answers import FILE as ANSWERS
-from babregen.decide.answers import LOG, Answers, add_advice, add_decision
+from babregen.decide.answers import (
+    LOG,
+    Answers,
+    add_advice,
+    add_decision,
+    add_suggestion,
+)
 from babregen.decide.answers import read as read_answers
 from babregen.decide.items import advised
 from babregen.decide.words import AGAIN_HINT, CASE_HINT, NOTED, ONE_BY_ONE
@@ -459,6 +468,11 @@ NO_ADVICE = (
     f"{lms.DEFAULT_MODEL} needs {lms.KNOWN[lms.DEFAULT_MODEL].needs_gb} GB of memory, "
     "more than this machine has, so I ask you my questions without advice."
 )
+# And what that person is told where suggestions would be written.
+NO_SUGGESTIONS = (
+    f"{lms.DEFAULT_MODEL} needs {lms.KNOWN[lms.DEFAULT_MODEL].needs_gb} GB of memory, "
+    "more than this machine has, so I suggest no change of your tests or records."
+)
 
 
 class _Walk:
@@ -574,12 +588,10 @@ class _Walk:
         ready only on a machine that holds it, see `advises`."""
         return self._ready(lms.KNOWN[lms.DEFAULT_MODEL])
 
-    def give_advice(self, item: dict, loaded: lms.Loaded, n: int, seed: int) -> None:
-        """Ask the model about the question `item` and write down what it says. A reply
-        that cannot be used is asked once more with the next seed."""
+    def _session(self, loaded: lms.Loaded, system: str) -> Session:
+        """A request to the model that advises and suggests, logged in the study."""
         ui = self.found.ui
         assert ui is not None and ui.plan is not None
-        study = self.root / ui.study_dir
         made = ui.plan.generator
         generator = loaded.generator(
             temperature=made and made.temperature,
@@ -588,14 +600,22 @@ class _Walk:
             max_tokens=ADVICE_TOKENS,
             session_timeout=ADVICE_TIMEOUT,
         ).filled()
-        system, user = advising.request(item)
-        session = Session(
+        return Session(
             generator,
-            study / LOG,
+            self.root / ui.study_dir / LOG,
             system=system,
             endpoint=loaded.endpoint,
             say=lambda line: None,
         )
+
+    def give_advice(self, item: dict, loaded: lms.Loaded, n: int, seed: int) -> None:
+        """Ask the model about the question `item` and write down what it says. A reply
+        that cannot be used is asked once more with the next seed."""
+        ui = self.found.ui
+        assert ui is not None
+        study = self.root / ui.study_dir
+        system, user = advising.request(item)
+        session = self._session(loaded, system)
         started = time.monotonic()
         for tried in (seed, seed + 1):
             try:
@@ -695,6 +715,12 @@ class _Walk:
             "Afterwards I ask you about changes of the code that the evaluations did "
             "not notice, and about failed rebuilds, one case of each of the "
             f"{KINDS_ASKED} most frequent kinds of a unit. "
+            + (
+                "At the end the model can suggest a test or a sentence for your answers, "
+                "and you accept each or not. "
+                if self.advises
+                else ""
+            )
             + (
                 "Before I ask, the model reads each case and gives its advice, which "
                 "takes about 1 to 3 minutes a case on top of the hours."
@@ -1055,14 +1081,7 @@ class _Walk:
             asked = self._asked(item, read_answers(study)) | place
         if answer is None:
             return False
-        add_decision(
-            study,
-            item,
-            answer.choice,
-            answer.reason,
-            decided_by=_git.run(self.root, "config", "user.name").stdout.strip(),
-            decided_at=utc_now(),
-        )
+        self._decide(item, answer.choice, answer.reason)
         self.tell(
             f"{NOTED[answer.choice]}, in {ui.study_dir}/{ANSWERS}; to change your "
             f'answer, delete the block with id "{item["id"]}" there, and babregen asks '
@@ -1131,12 +1150,19 @@ class _Walk:
             "options": [*options, whole | {"hint": CASE_HINT, "reason": False}],
         }
 
-    def _case(self, item: dict, asked: Mapping) -> None:
-        """Write the whole case into ``case.txt``, which git ignores (see freeze), and
-        open it."""
+    def _write_case(self, asked: Mapping, pieces: Sequence[str]) -> None:
+        """Write the pieces and the question into ``case.txt``, which git ignores (see
+        freeze), and open it."""
         ui = self.found.ui
         assert ui is not None
         case = self.root / ui.study_dir / "case.txt"
+        text = "\n\n".join([*pieces, str(asked["question"])])
+        case.write_text(text + "\n", encoding="utf-8")
+        self.view.open(case)
+        self.tell(f"The whole case is in {case.relative_to(self.root)}.")
+
+    def _case(self, item: dict, asked: Mapping) -> None:
+        """The whole case of a question of the study, in the editor."""
         pieces = [f"{p['title']} {p['file']}:\n{p['text']}" for p in item["evidence"]]
         for name, key in (("Advice", "advice"), ("Second answer", "second")):
             if given := asked[key]:
@@ -1145,10 +1171,7 @@ class _Walk:
                 )
         if paths := item["material"].get("paths"):
             pieces.append("The records and the rebuild:\n" + "\n".join(paths))
-        text = "\n\n".join([*pieces, str(asked["question"])])
-        case.write_text(text + "\n", encoding="utf-8")
-        self.view.open(case)
-        self.tell(f"The whole case is in {case.relative_to(self.root)}.")
+        self._write_case(asked, pieces)
 
     def commit_answers(
         self,
@@ -1166,25 +1189,350 @@ class _Walk:
         ]
         if changed:
             _git.commit(self.root, changed, f"chore(study): {what}, {ui.study}")
-            self.tell(said)
+            if said:
+                self.tell(said)
 
-    def done(self) -> bool:
-        ui = self.found.ui
-        assert ui is not None
+    def _account(self, headline: str) -> None:
+        """Write the account, commit it and show it."""
+        ui, spec, facts = self.found.ui, self.found.spec, self.found.facts
+        assert ui is not None and spec is not None and facts is not None
         self.commit_answers()
-        spec, facts = self.found.spec, self.found.facts
-        assert spec is not None and facts is not None
         account = write_account(spec, ui, facts)
         if changed := [f for f in account if not _git.is_committed_clean(self.root, f)]:
             _git.commit(self.root, changed, f"chore(study): the account, {ui.study}")
         said = (self.root / ui.study_dir / "account.md").read_text(encoding="utf-8")
         self.tell(
-            "The study is complete, and this is its account. It is also in "
-            f"{ui.study_dir}: account.md holds the text, account.svg the chart and "
-            "account.json every number.",
+            f"{headline} It is also in {ui.study_dir}: account.md holds the text, "
+            "account.svg the chart and account.json every number.",
             account={"text": said},
         )
+
+    def done(self) -> bool:
+        self._account("The study is complete, and this is its account.")
+        ui = self.found.ui
+        assert ui is not None
+        stored = read_answers(self.root / ui.study_dir)
+        if not self.advises and suggest.pending(stored.decisions, stored.suggestions):
+            self.tell(NO_SUGGESTIONS)
         return False
+
+    def account(self) -> bool:
+        """Show the account, and ask whether the model shall suggest changes."""
+        ui = self.found.ui
+        assert ui is not None
+        self._account("This is the account of your study.")
+        study = self.root / ui.study_dir
+        count_ = len(self.found.items)
+        of = f"{count_} of your answers" if count_ > 1 else "one of your answers"
+        options = _numbered(
+            f"go on: let the model suggest a change for {of} (about "
+            f"{_count(count_ * _minutes(read_answers(study)), 'minute')}, you need not "
+            "wait)",
+            "open the account in the editor",
+            "stop here",
+        )
+        options[0]["hint"] = (
+            "For each answer that asks for a test or for a better sentence of the "
+            "records, the model writes one. babregen changes nothing until you accept it."
+        )
+        options[2]["hint"] = f"You can {self.view.go_on} later to get here again."
+        asked = _question(suggest.GO, "account", "What shall I do now?", options)
+        while (answer := self.ask(asked)) and answer.choice == "2":
+            self.view.open(study / "account.md")
+        if answer is None or answer.choice != "1":
+            return False
+        self._decide(
+            {
+                "id": suggest.GO,
+                "place": "account",
+                "unit": "",
+                "names": [],
+                "members": [],
+            },
+            "go",
+            "",
+        )
+        return True
+
+    def _decide(self, item: Mapping[str, object], choice: str, reason: str) -> None:
+        ui = self.found.ui
+        assert ui is not None
+        add_decision(
+            self.root / ui.study_dir,
+            item,
+            choice,
+            reason,
+            decided_by=_git.run(self.root, "config", "user.name").stdout.strip(),
+            decided_at=utc_now(),
+        )
+
+    def _say(self, item: dict, decision: Mapping[str, object]) -> bool:
+        """Ask what the records should say, where the reason names nothing to write."""
+        ident, unit = str(item["id"]), str(decision["unit"])
+        asked = _question(
+            f"say-{ident}",
+            "improve",
+            "Before the model writes a new sentence for the records of "
+            f"{short_name(unit)}, one thing is missing. Your reason "
+            f'"{decision["reason"]}" names no value and no name from the code, so the model '
+            "cannot know what the records should say. What should they say?",
+            _numbered(
+                "write what the records should say",
+                "leave it to the model, which has your reason",
+            ),
+        )
+        asked["options"][0]["hint"] = (  # type: ignore[index]
+            "One line, for example a value, a formula or the name of a function."
+        )
+        asked["options"][1]["reason"] = False  # type: ignore[index]
+        asked |= {
+            "needs_reason": True,
+            "prompt": "What should the records say? One line:",
+            "evidence": item["evidence"],
+        }
+        answer = self.ask(asked)
+        if answer is None:
+            return False
+        self._decide(
+            {
+                "id": asked["id"],
+                "place": "improve",
+                "unit": unit,
+                "names": [],
+                "members": [ident],
+            },
+            "said" if answer.choice == "1" else "model",
+            answer.reason if answer.choice == "1" else "",
+        )
+        return True
+
+    def improve(self) -> bool:
+        """Let the model write the suggestion for one answer."""
+        ui, spec = self.found.ui, self.found.spec
+        assert ui is not None and spec is not None
+        study = self.root / ui.study_dir
+        stored = read_answers(study)
+        items: tuple[dict, ...] = self.found.items  # type: ignore[assignment]
+        for item in items:
+            decision = stored.decisions[item["id"]]
+            if (
+                suggest.kind(decision) == "sentence"
+                and f"say-{item['id']}" not in stored.decisions
+                and suggest.names_no_fact(
+                    spec, str(decision["unit"]), str(decision.get("reason", ""))
+                )
+            ):
+                return self._say(item, decision)
+        loaded = self.adviser()
+        if loaded is None:
+            return False
+        self.keep_awake()
+        self.once(
+            "improve",
+            "Now the model writes its suggestions and I try each of them. This takes "
+            "some minutes each, and you need not wait at the screen.",
+        )
+        item = items[0]
+        decision, earlier = (
+            stored.decisions[item["id"]],
+            stored.suggestions.get(item["id"]),
+        )
+        done = sum(not b["problem"] for b in stored.suggestions.values())
+        what = (
+            "a test"
+            if suggest.kind(decision) == "evaluation"
+            else "a new sentence of the records"
+        )
+        self.tell(
+            f"Suggestion {done + 1} of {done + len(items)}: {what} for "
+            f"{short_name(str(decision['unit']))}.",
+            running={"what": "advice", "started": utc_now()},
+        )
+        answered = stored.decisions.get(f"say-{item['id']}", {})
+        sessions: list[Session] = []
+
+        def ask(
+            system: str, user: str, follow: Sequence[str], seed: int
+        ) -> tuple[str, str]:
+            if not sessions:
+                sessions.append(self._session(loaded, system))
+            try:
+                reply = sessions[0]("suggest", user, seed, follow)
+            except SessionAborted as exc:
+                if exc.kind not in _BAD_REPLY:
+                    raise ExternalToolError(
+                        f"the model server does not answer: {exc}"
+                    ) from exc
+                return "", str(exc)
+            cut = sessions[0].records[-1]["finish_reason"] == "length"
+            return reply, "the reply was cut off before its end" if cut else ""
+
+        started = time.monotonic()
+        block = suggest.make(
+            spec,
+            item,
+            decision,
+            study=study,
+            said=str(answered.get("reason", "")),
+            n=int(earlier["n"]) + 1 if earlier else 1,  # type: ignore[call-overload]
+            ask=ask,
+        )
+        add_suggestion(
+            study,
+            block
+            | {
+                "model": loaded.variant,
+                "seconds": round(time.monotonic() - started, 1),
+            },
+        )
+        if block["problem"]:
+            self.tell(
+                f"No suggestion for this answer passed my check ({block['problem']}), "
+                "so I do not ask you about one. The account lists it as open."
+            )
+        if len(items) == 1:
+            self.commit_answers(
+                "the suggestions of the model",
+                "The suggestions are written down and committed.",
+            )
+        return True
+
+    def suggestions(self) -> bool:
+        """Ask about one suggestion, and apply and commit it if it is accepted."""
+        ui, spec = self.found.ui, self.found.spec
+        assert ui is not None and spec is not None
+        study = self.root / ui.study_dir
+        stored = read_answers(study)
+        block = self.found.items[0]
+        asked_of = [b for b in stored.suggestions.values() if not b["problem"]]
+        number = len(asked_of) - len(self.found.items) + 1
+        asked = self._suggested(block, number, len(asked_of), _minutes(stored))
+        while (answer := self.ask(asked)) and answer.choice == "case":
+            pieces = [f"{p['title']}:\n{p['text']}" for p in asked["evidence"]]  # type: ignore[attr-defined]
+            self._write_case(asked, pieces)
+        if answer is None:
+            return False
+        item = {
+            "id": block["id"],
+            "place": "suggestions",
+            "unit": block["unit"],
+            "names": block["notices"] or [block["intent"]],
+            "members": [block["for"]],
+        }
+        kept = f"{ui.study_dir}/{ANSWERS}"
+        undo = (
+            f'to change your answer, delete the block with id "{block["id"]}" there, '
+            "and babregen asks you again."
+        )
+        if answer.choice == "another":
+            self._decide(item, "another", answer.reason)
+            self.tell("The model writes another one.")
+            return True
+        if answer.choice == "leave":
+            self._decide(item, "leave", answer.reason)
+            self.tell(f"Left out, and nothing was changed. Noted in {kept}; {undo}")
+        else:
+            self.commit_answers(said="")
+            paths, problem = suggest.apply(spec, block)
+            if problem:
+                self._decide(item, "not applied", answer.reason)
+                self.tell(
+                    f"I could not apply it: {problem}. Your files are as before. Noted "
+                    f"in {kept}; {undo}"
+                )
+            else:
+                self._decide(item, "accept", answer.reason)
+                unit = short_name(str(block["unit"]))
+                message = (
+                    f"test: add {block['name']} ({block['intent']})"
+                    if block["kind"] == "evaluation"
+                    else f"docs(records): reword {block['intent']} of {unit}"
+                )
+                sha = _git.commit(self.root, [*paths, kept], message)
+                self.tell(
+                    f"Applied and committed: {message}. To take it back, type git "
+                    f"revert {sha[:8]}, and babregen asks you again."
+                )
+        if len(self.found.items) == 1:
+            self.commit_answers()
+        return True
+
+    def _suggested(
+        self, block: Mapping, number: int, total: int, minutes: int
+    ) -> dict[str, object]:
+        """The question about the suggestion `block`."""
+        unit, intent = str(block["unit"]), str(block["intent"])
+        record = f"regen/units/{self.found.spec.units[unit].source.name}"  # type: ignore[union-attr]
+        sentence_ = (
+            f"{intent}, a sentence of the records that says what the code must do"
+        )
+        if block["kind"] == "evaluation":
+            head = (
+                f"A new test (an evaluation) for {short_name(unit)}, for {sentence_}."
+            )
+            done = (
+                f"babregen adds the test to {block['file']}, names it under {intent} in "
+                f"{record} and commits both."
+            )
+        else:
+            head = f"A new wording for {short_name(unit)}, of {sentence_}."
+            done = (
+                f"babregen writes the new sentence in place of the old one in {record} "
+                "and commits it."
+            )
+        said = [f"Suggestion {number} of {total}. {head}"]
+        if block["kind"] == "sentence":
+            items = self.found.spec.units[unit].intent  # type: ignore[union-attr]
+            now = next((i.invariant for i in items if i.id == intent), "")
+            if now.split() != str(block["old"]).split():
+                said.append(
+                    "This sentence has changed since the model wrote its new one. The "
+                    "old sentence below is the one that stands in your records now."
+                )
+                block = dict(block) | {"old": " ".join(now.split())}
+        if block["reason"]:
+            said.append(f"The model says: {block['reason']}")
+        old, new = str(block["old"]).split(), str(block["text"]).split()
+        if block["kind"] == "sentence" and len(new) < len(old):
+            said.append(
+                f"The new sentence is shorter than the old one ({len(new)} words, "
+                f"before {len(old)}). Check that nothing you need is gone."
+            )
+        options = [
+            {
+                "key": "accept",
+                "label": "accept it: apply it and commit it",
+                "hint": done,
+            },
+            {
+                "key": "leave",
+                "label": "do not accept it",
+                "hint": "Nothing of your tests and records is changed. babregen keeps "
+                "your answer.",
+            },
+        ]
+        if block["n"] == 1 and self.advises:
+            options.append(
+                {
+                    "key": "another",
+                    "label": f"ask for another suggestion (about {minutes} min)",
+                    "hint": "The model writes one more for the same answer of yours, "
+                    "and you see that one in place of this.",
+                    "reason": False,
+                }
+            )
+        options.append(
+            {
+                "key": "case",
+                "label": "show it in the editor",
+                "hint": CASE_HINT,
+                "reason": False,
+            }
+        )
+        return _question(str(block["id"]), "suggestions", "\n".join(said), options) | {
+            "needs_reason": True,
+            "evidence": suggest.shown(block),
+        }
 
     def fault(self) -> bool:
         found = self.found

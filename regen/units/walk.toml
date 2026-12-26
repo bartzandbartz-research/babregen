@@ -31,6 +31,7 @@ depends_on = [
     "babregen.decide.advice",
     "babregen.decide.answers",
     "babregen.decide.items",
+    "babregen.decide.suggest",
     "babregen.decide.words",
     "babregen.drivers.chat",
     "babregen.drivers.lms",
@@ -316,3 +317,26 @@ The person who started the study must see what it found and what to do next with
 file."""
 evaluations = ["test_the_walk_ends_with_the_account"]
 decisions = ["account-in-place-of-the-report"]
+
+[[intent]]
+id = "WALK-16"
+scope = "walk"
+invariant = """
+After the account the walk asks whether the model shall suggest a change for each answer
+that asks for a test or a better sentence of the records, and asks what the records should say
+where a reason names no value and no name of the code. All suggestions are written before the
+first is asked. Each is accepted, left out or, once, written anew. An accepted one is one
+commit and only if the check finds nothing new; the others change no file. Where the default
+model cannot be held, the walk suggests nothing and says so."""
+reason = """
+A person must see what would change before it changes, and take each change back on its own."""
+evaluations = [
+  "test_each_accepted_suggestion_is_one_commit",
+  "test_the_person_is_asked_what_the_records_should_say",
+  "test_a_suggestion_that_is_not_accepted_changes_no_file",
+  "test_another_suggestion_is_offered_once",
+  "test_the_person_can_stop_at_the_account",
+  "test_a_suggestion_shows_the_sentence_that_stands_now",
+  "test_a_machine_without_the_default_model_suggests_nothing",
+]
+decisions = ["suggestions-close-the-loop"]

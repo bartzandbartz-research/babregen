@@ -58,8 +58,9 @@ CATEGORIES: tuple[Term, ...] = (
         "records",
         "the records are silent or unclear",
         f"The fault lies in {_RECORDS}: a careful reader could have written this "
-        "rebuild (the module the model wrote from them). babregen keeps your answer and "
-        "changes no record.",
+        "rebuild (the module the model wrote from them). babregen keeps your answer. "
+        "After the account, a model can suggest a new sentence for the records, and you "
+        "accept it or not.",
     ),
     Term(
         "generator",
@@ -71,7 +72,9 @@ CATEGORIES: tuple[Term, ...] = (
         "evaluation",
         "an evaluation demands what no record states",
         "The fault lies in a test (an evaluation): it asks for something that no record "
-        "says. babregen keeps your answer and changes no test.",
+        "says. babregen keeps your answer and changes no test. After the account, a "
+        "model can suggest a sentence for the records that states the demand, and you "
+        "accept it or not.",
     ),
 )
 """The categories of a failure pattern: what a suggestion can be."""
@@ -92,7 +95,8 @@ VERDICTS: tuple[Term, ...] = (
         "gap",
         "an evaluation is missing",
         "A test (an evaluation) is missing: a program that calls this code would now "
-        "get another result or error. babregen keeps your answer and writes no test.",
+        "get another result or error. babregen keeps your answer. After the account, "
+        "a model can suggest such a test, and you accept it or not.",
     ),
     Term(
         "output",
@@ -140,12 +144,14 @@ CASE_HINT = (
 
 
 NOTED = {
-    "gap": "Noted as a missing test that you can write",
+    "gap": "Noted as a missing test, which a model can suggest after the account",
     "output": "Noted as a change of wording that needs no test",
     "equivalent": "Noted as no change of behaviour, which needs no test",
-    "records": "Noted as a weak place of the records that you can improve",
+    "records": "Noted as a weak place of the records, for which a model can suggest a "
+    "sentence after the account",
     "generator": "Noted as a mistake of the model, so the records can stay",
-    "evaluation": "Noted as a test that asks too much and that you can loosen",
+    "evaluation": "Noted as a test that asks more than the records say, for which a model "
+    "can suggest a sentence after the account",
     "unknown": "Noted as undecided",
     ONE_BY_ONE: "Noted, so each change of this place is asked by itself",
 }

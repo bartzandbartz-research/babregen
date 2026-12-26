@@ -134,9 +134,10 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert places(root) == ["core.calc-full-seed1-try1", "core.calc-full-seed2-try1"]
-    assert [q["id"].split("-")[0] for q in person.asked] == ["plan", "gate", "coding"]
+    asked = [q["id"].split("-")[0] for q in person.asked]
+    assert asked == ["plan", "gate", "coding", "after"]
     answers = tomllib.loads((root / "regen/runs/study/decisions.toml").read_text())
     assert [d["answer"] for d in answers["decision"]] == ["gap", "generator"]
     assert [d["followed"] for d in answers["decision"]] == [True, True]
@@ -147,7 +148,8 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     assert git(remote, "for-each-ref") == ""
     assert "1 of 2 runs failed. It stopped because" in person.lines[-1]
     again = Person()
-    assert walk(root, again) == "done" and not again.asked
+    assert walk(root, again) == "account"
+    assert [q["id"] for q in again.asked] == ["after-account"]
 
 
 def test_an_interrupted_run_is_repeated_with_its_seed(tmp_path, model):
@@ -168,7 +170,7 @@ def test_a_seed_aborted_three_times_asks_and_can_be_left_out(tmp_path, model):
     assert len(places(root)) == 3
     person = Person(fault="1", gate="gap")
     model.status = 200
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     left = (root / "regen/runs/study/deviations.toml").read_text()
     assert "left-out-full-samplepkg_core_calc-seed1" in left
 
@@ -226,9 +228,9 @@ def test_the_whole_case_is_written_and_the_question_asked_again(tmp_path, model)
             return answer
 
     person = Reader(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     ids = [q["id"].split("-")[0] for q in person.asked]
-    assert ids == ["plan", "gate", "gate", "coding", "coding"]
+    assert ids == ["plan", "gate", "gate", "coding", "coding", "after"]
     case = (root / "regen/runs/study/case.txt").read_text()
     assert "What failed" in case and "Why did this rebuild" in case
     assert "The whole case is in regen/runs/study/case.txt." in person.lines
@@ -276,7 +278,7 @@ def test_a_stopped_walk_asks_for_no_advice_that_it_has(tmp_path, model):
     assert [a["id"].split("-")[0] for a in answers(root)["advice"]] == ["gate"]
     model.advice = [advice_reply("generator")]
     model.advised.clear()
-    assert walk(root, Person(gate="gap", coding="records")) == "done"
+    assert walk(root, Person(gate="gap", coding="records")) == "account"
     assert len(model.advised) == 1
     assert [d["followed"] for d in answers(root)["decision"]] == [True, False]
 
@@ -287,7 +289,7 @@ def test_an_unusable_reply_is_asked_once_more_and_then_recorded(tmp_path, model)
     model.modules = [BAD_CALC]
     model.advice = ["no", "no", "no", advice_reply("generator")]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert [body["seed"] for body in model.advised] == [1, 2, 1, 2]
     gate, coding = answers(root)["advice"]
     assert (gate["answer"], gate["seed"]) == ("", 2)
@@ -315,7 +317,7 @@ def test_the_advice_comes_from_the_default_model_whatever_rebuilt(tmp_path, mode
     )
     model.modules = [BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done", person.lines[-3:]
+    assert walk(root, person) == "account", person.lines[-3:]
     assert set(model.built) == {SMALL}
     assert {body["model"] for body in model.advised} == {KEY}
     assert answers(root)["advice"][0]["model"] == KEY + "@bf16"
@@ -339,7 +341,7 @@ def test_a_study_of_two_models_rebuilds_each_and_names_them(tmp_path, model):
     )
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done", person.lines[-3:]
+    assert walk(root, person) == "account", person.lines[-3:]
     first, second = model_tag(KEY), model_tag(SMALL)
     assert list(dict.fromkeys(model.built)) == [KEY, SMALL]
     assert sorted(places(root)) == sorted(
@@ -363,7 +365,7 @@ def test_a_study_of_one_model_does_not_name_it_in_its_runs(tmp_path, model):
     small(root, failures=1, runs=1)
     model.modules = [BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done", person.lines[-3:]
+    assert walk(root, person) == "account", person.lines[-3:]
     assert places(root) == ["core.calc-full-seed1-try1"]
     tag = model_tag(KEY)
     arms = [q["question"] for q in person.asked if q["id"] != "plan"]
@@ -407,7 +409,7 @@ def test_a_change_asked_singly_shows_the_advice_of_its_place(tmp_path, model):
             return Answer("one by one") if several else answer
 
     person = Singly(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert len(model.advised) == 2  # no advice for the single changes
     singles = [q for q in questions(person) if "group" in q]
     assert [q["advice"]["group"] for q in singles] == [2, 2]
@@ -436,7 +438,7 @@ def test_a_second_answer_is_asked_once_and_stored_beside_the_first(tmp_path, mod
         advice_reply("records"),  # another one for the failed rebuild
     ]
     person = Again(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert [body["seed"] for body in model.advised] == [1, 1, 2, 2]
     gate, gate_again, _, coding_again = questions(person)
     assert gate["second"] is None and gate["differ"] is None
@@ -470,7 +472,7 @@ def test_a_change_asked_singly_can_get_an_advice_of_its_own(tmp_path, model):
             return answer
 
     person = Singly(plan="1", gate="unknown", coding="records")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     single = [q for q in questions(person) if "group" in q]
     assert single[0]["options"][-2]["label"].startswith(
         "ask the model about this change alone"
@@ -552,7 +554,7 @@ def test_a_question_holds_the_whole_case_and_the_files_to_open(tmp_path, model):
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     gate, coding = questions(person)
     for question in (gate, coding):
         assert question["whole"] != question["evidence"]
@@ -576,7 +578,7 @@ def test_the_sentences_of_the_views_are_made_in_one_place(tmp_path, model):
 
     person = Watching(plan="1", gate="gap", coding="generator")
     person.kinds = set()
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert person.kinds == {"mutation", "rebuild", "advice"}
     plan = dict(person.asked[0]["plan"])
     assert plan["Units"] == "core.calc" and plan["Time limit"] == "8 hours"
@@ -598,7 +600,7 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     gate, coding = questions(person)
     for question in (gate, coding):
         hints = {o["key"]: o["hint"] for o in question["options"]}
@@ -606,8 +608,8 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
         assert all(
             "babregen" in hints[key] for key in hints if key not in ("case", "again")
         )
-    assert "writes no test" in gate["options"][0]["hint"]
-    assert "changes no record" in coding["options"][0]["hint"]
+    assert "can suggest such a test" in gate["options"][0]["hint"]
+    assert "can suggest a new sentence" in coding["options"][0]["hint"]
 
 
 def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
@@ -615,11 +617,12 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
     person = Person(plan="1", gate="gap", coding="generator")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     said = [line for line in person.lines if line.startswith("Noted")]
     gate, coding = questions(person)
     assert said[0] == (
-        "Noted as a missing test that you can write, in regen/runs/study/"
+        "Noted as a missing test, which a model can suggest after the account, in "
+        "regen/runs/study/"
         f'decisions.toml; to change your answer, delete the block with id "{gate["id"]}" '
         "there, and babregen asks you again."
     )
@@ -630,7 +633,7 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     kept = [b for b in blocks if not (b.startswith("decision") and coding["id"] in b)]
     path.write_text("[[".join(kept))
     person = Person(coding="records")
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     assert [q["id"] for q in questions(person)] == [coding["id"]]
     assert answers(root)["decision"][-1]["answer"] == "records"
     assert git(root, "status", "--porcelain") == ""
@@ -653,16 +656,18 @@ def test_the_walk_ends_with_the_account(tmp_path, model):
     person = Person(plan="1", gate="gap", coding="generator")
     states = []
     person.show = states.append
-    assert walk(root, person) == "done"
+    assert walk(root, person) == "account"
     closing = states[-1]
-    assert closing["headline"].startswith("The study is complete, and this is its")
+    assert closing["headline"].startswith("This is the account of your study")
     said = (root / "regen/runs/study/account.md").read_text()
     assert closing["account"] == {"text": said}
     assert all(state["account"] is None for state in states[:-1])
     view.show(closing)
     out = printed.getvalue()
     assert 'The account of the study "study" of samplepkg' in out and "##" not in out
-    assert "1 The rebuilds" in out and "account.md holds the text" in out
+    assert "1 The rebuilds" in out and "account.md holds the text" in " ".join(
+        out.split()
+    )
     html = panel_html(closing, 0.0)
     assert "<svg" in html and "The account of the study" in html
     assert "<h3>1 The rebuilds</h3>" in html and "<li>core.calc: " in html
@@ -675,3 +680,170 @@ def test_the_protocol_names_the_person_who_started_the_study(tmp_path, model):
     assert "put your name (Ada) on it" in person.asked[0]["question"]
     record = (root / "regen/decisions/study-protocol.toml").read_text()
     assert 'approved_by = "Ada, ' in record
+
+
+# --- the suggestions ----------------------------------------------------------------
+
+LIMITED = '''"""Calculator."""
+
+LIMIT = 100
+
+
+def add(a: int, b: int) -> int:
+    """Add two numbers."""
+    if a > LIMIT:
+        raise ValueError("too large")
+    return a + b
+'''
+
+
+def limited(tmp_path, model, **limits):
+    """A project whose evaluation does not notice the limit, and a model whose second
+    rebuild fails."""
+    root = project(tmp_path / "demo")
+    (root / "src/samplepkg/core/calc.py").write_text(LIMITED)
+    git(root, "commit", "-qam", "a limit")
+    small(root, failures=1, runs=3, **limits)
+    model.modules = [LIMITED, LIMITED.replace("a + b", "a - b")]
+    return root
+
+
+def committed(root, ref):
+    names = git(root, "show", "--name-only", "--format=%s", ref).split("\n")
+    return names[0], sorted(filter(None, names[1:]))
+
+
+def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(
+        plan="1", gate="gap", coding="records", after="1", say="1", suggest="accept"
+    )
+    assert walk(root, person) == "done"
+    asked = [q for q in person.asked if q["id"].startswith("suggest-")]
+    first, second = asked
+    # one test notices all three gaps, so two of them need none of their own
+    assert first["question"].startswith("Suggestion 1 of 2. A new test (an evaluation)")
+    assert "C-1, a sentence of the records" in first["question"]
+    assert second["question"].startswith("Suggestion 2 of 2. A new wording")
+    assert [o["key"] for o in first["options"]] == [
+        "accept",
+        "leave",
+        "another",
+        "case",
+    ]
+    assert "It notices these changes" in first["evidence"][1]["text"]
+    assert "ValueError" in first["evidence"][1]["text"]
+    assert len(model.suggested) == 2
+    log = [committed(root, ref) for ref in git(root, "log", "--format=%H").split()]
+    accepted = [c for c in log if c[0].startswith(("test:", "docs(records):"))]
+    assert [c[0] for c in accepted] == [
+        "docs(records): reword C-1 of core.calc",
+        "test: add test_the_limit_is_the_largest_first_summand (C-1)",
+    ]
+    assert accepted[0][1] == [
+        "regen/runs/study/decisions.toml",
+        "regen/units/core.calc.toml",
+    ]
+    assert accepted[1][1] == [
+        "regen/runs/study/decisions.toml",
+        "regen/units/core.calc.toml",
+        "tests/test_regen_eval_calc.py",
+    ]
+    assert git(root, "status", "--porcelain") == ""
+    assert not [f for f in run_checks(load_spec(root)) if f.level == "error"]
+    said = (root / "regen/runs/study/account.md").read_text()
+    assert "A model wrote 2 suggestions for your answers. You accepted 2" in said
+    assert "Write tests for the changes" not in said
+    assert any(x.startswith("Applied and committed: test:") for x in person.lines)
+    head = git(root, "rev-parse", "HEAD")
+    again = Person()
+    assert walk(root, again) == "done"
+    assert again.asked == [] and len(model.suggested) == 2
+    assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_the_person_is_asked_what_the_records_should_say(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(plan="1", gate="output", coding="records", after="1", say="1")
+    assert walk(root, person) == "suggestions"
+    (asked,) = [q for q in person.asked if q["id"].startswith("say-")]
+    assert 'Your reason "because" names no value' in asked["question"]
+    assert asked["prompt"] == "What should the records say? One line:"
+    user = model.suggested[0]["messages"][1]["content"]
+    assert "What the records should say: because" in user
+    assert [q["id"] for q in person.asked].index(asked["id"]) < len(person.asked) - 1
+
+
+def test_a_suggestion_that_is_not_accepted_changes_no_file(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(plan="1", gate="gap", coding="generator", after="1")
+    assert walk(root, person) == "suggestions"
+    base = git(root, "rev-parse", "HEAD").strip()
+    person = Person(suggest="leave")
+    walk(root, person)
+    changed = git(root, "diff", "--name-only", base).split()
+    assert not [f for f in changed if f.startswith(("tests/", "regen/units/"))]
+    assert any(x.startswith("Left out, and nothing was changed") for x in person.lines)
+    # the gaps that the first test covered come back, one after another
+    assert [q["id"] for q in person.asked][1].startswith("suggest-gate-")
+
+
+def test_another_suggestion_is_offered_once(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(plan="1", gate="gap", coding="generator", after="1")
+    person.answers["suggest"] = "another"
+
+    class Once(Person):
+        def ask(self, decision):
+            keys = [o["key"] for o in decision["options"]]
+            if decision["id"].startswith("suggest-") and "another" not in keys:
+                self.asked.append(decision)
+                return None
+            return super().ask(decision)
+
+    person = Once(
+        plan="1", gate="gap", coding="generator", after="1", suggest="another"
+    )
+    assert walk(root, person) == "suggestions"
+    last = person.asked[-1]
+    assert last["id"].endswith("-2")
+    assert [o["key"] for o in last["options"]] == ["accept", "leave", "case"]
+    assert len(model.suggested) == 2
+
+
+def test_a_suggestion_shows_the_sentence_that_stands_now(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(plan="1", gate="output", coding="records", after="1", say="1")
+    assert walk(root, person) == "suggestions"
+    record = root / "regen/units/core.calc.toml"
+    text = record.read_text()
+    assert "add(a, b) == a + b" in text
+    record.write_text(text.replace("add(a, b) == a + b", "add returns the sum."))
+    git(root, "commit", "-qam", "reword by hand")
+    again = Person()
+    walk(root, again)
+    (question,) = again.asked
+    assert "has changed since the model wrote" in question["question"]
+    assert "add returns the sum." in question["evidence"][0]["text"]
+
+
+def test_the_person_can_stop_at_the_account(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(plan="1", gate="gap", coding="generator", after="3")
+    assert walk(root, person) == "account"
+    last = person.asked[-1]
+    assert [o["key"] for o in last["options"]] == ["1", "2", "3"]
+    assert "suggest a change for 3 of your answers" in last["options"][0]["label"]
+    assert model.suggested == []
+    assert (root / "regen/runs/study/account.md").is_file()
+
+
+def test_a_machine_without_the_default_model_suggests_nothing(
+    tmp_path, model, monkeypatch
+):
+    monkeypatch.setattr(lms, "_memory_gb", lambda: 64.0)
+    root = limited(tmp_path, model)
+    person = Person(plan="1", model="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done", person.lines[-3:]
+    assert any("so I suggest no change" in line for line in person.lines)
+    assert model.suggested == []

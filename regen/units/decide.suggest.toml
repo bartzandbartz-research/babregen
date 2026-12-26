@@ -106,3 +106,11 @@ decisions = ["suggestions-close-the-loop"]
 [[consumers]]
 ref = "tests/test_regen_eval_decide_suggest.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

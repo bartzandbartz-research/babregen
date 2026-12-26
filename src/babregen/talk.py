@@ -244,5 +244,6 @@ class Terminal:
         while check(
             decision, answer
         ):  # the choices are right, so the reason is missing
-            answer = Answer(keys[0], self.read("Why? One line: ").strip(), keys)
+            prompt = decision.get("prompt", "Why? One line:")
+            answer = Answer(keys[0], self.read(f"{prompt} ").strip(), keys)
         return answer

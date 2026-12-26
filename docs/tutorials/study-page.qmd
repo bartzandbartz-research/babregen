@@ -47,6 +47,11 @@ failure rate and the range of the rate mean, and what to do now. At the end the 
 account of the study with its chart. It is the text of `account.md` in the study directory,
 beside `account.svg` and `account.json`.
 
+If an answer of yours asks for a test or a better sentence of the records, the page then asks
+whether the model shall suggest it. Each suggestion is a question like the others: the panel
+shows the new test or the old and the new sentence, and you accept it or not (see
+[the suggestions](study.qmd#the-suggestions)).
+
 You need not watch. When a question has waited for 60 seconds, the terminal rings its bell,
 and on macOS you get one notification. The title of the tab begins with `Needs you:`.
 

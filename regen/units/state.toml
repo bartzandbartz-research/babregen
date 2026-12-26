@@ -14,6 +14,7 @@ depends_on = [
     "babregen._tools",
     "babregen.decide.answers",
     "babregen.decide.items",
+    "babregen.decide.suggest",
     "babregen.limits",
     "babregen.spec",
     "babregen.start",
@@ -96,3 +97,18 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_account.py"
 kind = "test"
+
+[[intent]]
+id = "STATE-6"
+scope = "position, PLACES"
+invariant = """
+Between coding and done stand the places account, improve and suggestions: account while an
+answer asks for a suggestion and the person has not asked for one, improve after that, and
+suggestions while a suggestion that passed its check has no answer. Where no model can suggest,
+account and improve are left out."""
+reason = """
+A walk that is stopped during the suggestions must go on where it was."""
+evaluations = [
+  "test_the_answers_lead_through_account_improve_and_suggestions",
+]
+decisions = ["suggestions-close-the-loop"]

@@ -16,9 +16,9 @@ Every number of a finished study, as ``account.json`` holds it.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                               | Description                                                                                                                                           |
-|--------|----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: What `counts` gives, with the answers at each unit, the ``comparisons`` of arms, the ``failures`` of each unit and the ``checks``. |
+| Name   | Type                                               | Description                                                                                                                                                                |
+|--------|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: What `counts` gives, with the answers at each unit, the ``comparisons`` of arms, the ``failures`` of each unit, the ``suggestions`` and the ``checks``. |
 
 ## Raises {.doc-section .doc-section-raises}
 
