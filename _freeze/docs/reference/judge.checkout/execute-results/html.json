@@ -1,0 +1,12 @@
+{
+  "hash": "9784d9c8f983aa7daef669f6450ba068",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.checkout\n---\n\n\n\n```python\njudge.checkout(root, rev)\n```\n\nA detached worktree of `rev` in a temporary directory outside the repository.\n\nIt yields the project inside the worktree: the worktree is of the whole repository,\nand a project in a subfolder of it is ``<worktree>/<prefix>``.\n\nNo hook of the repository runs when it is created. It is removed on exit however the\ncandidate left it; a removal that git refuses is not an error, the directory is\ndeleted and the registration pruned.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                                            | Default    |\n|--------|------------------------|------------------------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) | Project root (the repository root, or a folder inside the repository). | _required_ |\n| rev    | [str](`str`)           | The commit to check out.                                               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                               | Description                                                                      |\n|--------|--------------------------------------------------------------------|----------------------------------------------------------------------------------|\n|        | [Generator](`collections.abc.Generator`)\\[[Path](`pathlib.Path`)\\] | AbstractContextManager[Path]: Entering it gives the project inside the worktree. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#fe13716a .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import checkout\n\nprint(checkout.__name__)  # `scratch_worktree` shows it with a repository\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ncheckout\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.checkout_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

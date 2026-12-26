@@ -1,0 +1,12 @@
+{
+  "hash": "21c0b85823f45b61801b3c11ba220ee1",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: changes.on_first_machine\n---\n\n\n\n```python\nchanges.on_first_machine(root)\n```\n\nWhether this machine carries out the planned changes: the one that froze the study.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description       | Default    |\n|--------|------------------------|-------------------|------------|\n| root   | [Path](`pathlib.Path`) | The project root. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                        |\n|--------|----------------|------------------------------------|\n| bool   | [bool](`bool`) | True; a study runs on one machine. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#57251f81 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.changes import on_first_machine\n\nprint(on_first_machine(Path(\".\")))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "changes.on_first_machine_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

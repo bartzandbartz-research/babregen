@@ -1,0 +1,12 @@
+{
+  "hash": "822979c1f011655a55a9006770df3ee9",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.of_a_change\n---\n\n\n\n```python\ngraph.of_a_change(rel)\n```\n\nWhether the run record `rel` is the rebuild of a planned change of a study.\n\nSuch a run judged a changed copy of the project, not the branch, so it is no run of\nthe unit as the records state it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                          | Default    |\n|--------|--------------|------------------------------------------------------|------------|\n| rel    | [str](`str`) | The path of the record relative to the project root. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                 |\n|--------|----------------|---------------------------------------------|\n| bool   | [bool](`bool`) | True for ``regen/runs/<study>/change/...``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#4f979387 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.graph import of_a_change\n\nprint(of_a_change(\"regen/runs/study/change/2-unit/calc-try1/run.toml\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.of_a_change_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
