@@ -31,6 +31,7 @@ You change nothing else by hand, and no option is needed.
 | mutation | plants small faults into each unit and sees whether the evaluations notice | no |
 | rebuilds | rebuilds each unit, seed after seed, until a stopping rule is met | only if a run cannot be completed |
 | rescore and archive | scores each rebuilt module again and commits the results | no |
+| advice | lets the model read each open question and say what it thinks | no |
 | gate | shows each change of the code that no evaluation noticed | yes: say what it is |
 | coding | shows one failed rebuild of each kind | yes: say why it failed |
 
@@ -48,8 +49,9 @@ A rebuild takes minutes, and a study can take hours. Leave the terminal open; on
 ## A walk from start to end
 
 The text below is a walk of a project with one unit. A stand-in took the place of the
-model, so that every run takes less than a minute; the answers after `>` and after
-`Why? One line:` are what the person typed.
+model, so that every run takes less than a minute. The advice in it is text that we wrote
+for the stand-in; a real model writes its own, and it can be wrong. The answers after `>`
+and after `Why? One line:` are what the person typed.
 
 ```text
 $ babregen
@@ -69,7 +71,8 @@ model, so expect between 16 and 30 seeds for each unit.
 Before the rebuilds I test your evaluations, which takes some minutes. Keep this machine
 on and this terminal open.
 Afterwards I ask you about changes of the code that the evaluations did not notice, and
-about failed rebuilds, one case of each kind.
+about failed rebuilds, one case of each kind. Before I ask, the model reads each case
+and gives its advice, which takes about 1 to 3 minutes a case on top of the hours.
 If you start, I write the plan and the protocol record study-protocol, put your name
 (Ada) on it as the approver and commit both on a new branch babregen/study. Nothing is
 pushed.
@@ -102,85 +105,143 @@ core.calc, seed 6: failed after less than a minute. 5 of 6 runs failed, stopped 
 rule; failure rate about 0.80 (0.36 to 1.00).
 Scoring every rebuilt module again, to see that each verdict holds.
 The results are committed (regen/runs/study). Nothing is pushed.
+Before I ask you, the model reads each case and gives its advice. This takes about 1 to
+3 minutes a case, and you need not wait at the screen.
+Advice 1 of 2: the changes of core.calc.
+Advice 2 of 2: the failed rebuild of core.calc.
+The advice is written down and committed.
 Now I need you. First the changes of the code that no evaluation noticed.
+
+The evaluations of core.calc did not notice these 2 changes of one place of the code.
+
+Advice: 3, no behaviour changes. Both changes alter what _helper returns. No public
+function calls _helper, and no record speaks about it, so no evaluation can tell them
+apart.
 
 The code (src/samplepkg/core/calc.py):
          9  def _helper():
     >   10      return 1
-Change M003:
-    -    return 1
-    +    return None
-Change M004:
-    -    return 1
-    +    return 2
-The evaluations of core.calc did not notice these 2 changes of one place of the code.
-What is it?
+The changes:
+    M003, line 10: return 1 becomes return None
+    M004, line 10: 1 becomes 2
 
-  1  gap: an evaluation is missing.
-  2  output: the change alters only text that no record states.
-  3  equivalent: no behaviour changes.
-  4  unknown: I cannot decide.
-  5  answer one by one: the changes are not of one kind
+  1  an evaluation is missing
+  2  only text changes that no record states
+  3  no behaviour changes
+  4  I cannot decide
+  5  answer the changes one by one
+  6  ask the model a second time (about 1 min)
+  7  show the whole case in the editor
+> 6
+Asking the model. This takes a few minutes.
+
+The evaluations of core.calc did not notice these 2 changes of one place of the code.
+
+Advice: 3, no behaviour changes. Both changes alter what _helper returns. No public
+function calls _helper, and no record speaks about it, so no evaluation can tell them
+apart.
+The second answer is the same. It comes from the same model, so this is weak support.
+
+The code (src/samplepkg/core/calc.py):
+         9  def _helper():
+    >   10      return 1
+The changes:
+    M003, line 10: return 1 becomes return None
+    M004, line 10: 1 becomes 2
+
+  1  an evaluation is missing
+  2  only text changes that no record states
+  3  no behaviour changes
+  4  I cannot decide
+  5  answer the changes one by one
   6  show the whole case in the editor
-> 1
-Why? One line: No test calls the helper.
+> 3
+Why? One line: Nothing public reaches _helper.
 Your answers are committed.
 Now the failed rebuilds, one case of each kind.
 
-What failed:
-    tests/test_regen_eval_calc.py::test_add
-        tests/test_regen_eval_calc.py:9: assert -1 == 5
-What the records demand:
-    C-1: add(a, b) == a + b
-The rebuild against the original:
-    --- original
-    +++ rebuild
-    @@
-     """Calculator."""
-     def add(a: int, b: int) -> int:
-         """Add two numbers."""
-    -    return a + b
-    -def _helper():
-    -    return 1
-    +    return a - b
-Why did this rebuild of core.calc fail? This case stands for 5 of 5 failed runs (seeds
-2, 3, 4, 5, 6).
+Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
+The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another
+reason.
 
-  1  records: the records are at fault: silent, or open to the reading of the rebuild.
-  2  generator: the records say it, the rebuild does not do it.
-  3  evaluation: an evaluation demands what no record states.
-  4  unknown: I cannot decide.
-  5  show the whole case in the editor
+Advice: 2, the records say it, the rebuild does not do it. The rebuild subtracts b where
+the module adds it, so add(2, 3) gives -1. Intent item C-1 says add(a, b) == a + b.
+
+The rebuild (calc-3.py):
+         6      return a - b
+The original (src/samplepkg/core/calc.py):
+         6      return a + b
+The records (C-1):
+        23  - invariant: add(a, b) == a + b
+What failed: test_add
+
+  1  the records are silent or unclear
+  2  the records say it, the rebuild does not do it
+  3  an evaluation demands what no record states
+  4  I cannot decide
+  5  ask the model a second time (about 1 min)
+  6  show the whole case in the editor
 > 2
-Why? One line: The module subtracts; the record says a + b.
+Why? One line: The rebuild subtracts; C-1 says a + b.
 Your answers are committed.
 The study is complete.
   core.calc: 5 of 6 runs failed, stopped by the rule; failure rate about 0.80 (0.36 to
      1.00).
+You followed the advice in 2 of 2 questions. You asked for a second answer once, and it
+did not differ. These counts do not show whether the advice was right.
 The results are in regen/runs/study. The written account of a study comes in a later
 version of babregen.
 ```
 
+## The advice
+
+When the results are committed, the model reads each open question, one after another, and
+gives its advice: an answer, a reason and the lines that show it. This takes about 1 to 3
+minutes a case and needs nobody at the screen. The time comes on top of the hours of the
+study. A walk that is stopped goes on with the next case, and no case is asked about twice.
+
+The advice stands below the question and names the number of the choice that it would take.
+Below it are the lines that it points at. It is a proposal, not a result: check it against
+the lines. A question whose case stands for several failed runs says so, because the
+advice is about one of them.
+
+* *ask the model a second time* is offered once for each question. If the second answer
+  differs, the question shows it and its reason: the model is then not sure, so decide from
+  the lines. If it is the same, that is weak support, because it comes from the same model.
+* If the model gave no answer that can be used, the question says so and shows the case as
+  it is.
+* A place with several changes can be answered one change at a time. Each single question
+  then shows the advice for the place and offers to ask about that change alone.
+
+At the end `babregen` says how often you followed the advice. The count says nothing about
+whether the advice was right.
+
+The advice comes from `mistral-5-nano`, also when another model rebuilt the units. On a
+machine with less than 96 GB of memory it comes from `devstral-small-2-24b`, if you agree
+to use it.
+
 ## Your answers
 
-Every question has numbered answers. You type the number; the two kinds of judgement also
-ask for one line that says why. Press Ctrl-C to leave a question open. Without a terminal
-(in a script) `babregen` asks nothing and leaves the question open.
+Every question has numbered answers. You type the number; a judgement also asks for one
+line that says why, also when you follow the advice. Press Ctrl-C to leave a question open.
+Without a terminal (in a script) `babregen` asks nothing and leaves the question open.
 
-A question at the gate or at the coding shows only the part of its case that usually
-decides it: the changed lines of a function with five lines around them, the first three
-failed evaluations, each record in two lines and at most 30 lines of the difference. Lines
-that are wider than the terminal are cut with `…`. The last answer, *show the whole case in
-the editor*, writes everything to `case.txt` in the directory of the study, opens it with
-`code` if that command exists, and asks the question again. git ignores the file.
+A question shows only the part of its case that usually decides it: the lines that the
+advice names, and the changes or the first failed evaluation. Without usable lines it shows
+the changed lines of a function with five lines around them, the first three failed
+evaluations, each record in two lines and at most 30 lines of the difference. Lines that are
+wider than the terminal are cut with `…`. The last answer, *show the whole case in the
+editor*, writes everything to `case.txt` in the directory of the study, opens it with `code`
+if that command exists, and asks the question again. git ignores the file.
 
-The answers are kept in `decisions.toml` in the directory of the study and are committed
-with it.
+The answers and the advice are kept in `decisions.toml` in the directory of the study, the
+requests to the model and its replies in `advice.jsonl`. Both are committed with the study.
 
 ## What you find afterwards
 
 The study directory `regen/runs/<study>/` holds one directory for each run
-(`<unit>-<bundle>-seed<n>-try<k>/`), the controls, the mutation reports and your answers.
+(`<unit>-<bundle>-seed<n>-try<k>/`), the controls, the mutation reports, the advice and
+your answers.
 The file `regen/runs/state.json` says where the study stands, for a program that watches
 it; `babregen` writes it and never reads it to decide anything.
 

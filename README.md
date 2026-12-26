@@ -107,7 +107,8 @@ babregen redraft [UNIT ...] [--at COMMIT] [--format json]
   consumers. The unit is `<package>.<stem>` and the module path follows from the name.
 * `regen/decisions/<id>.toml`: provenance records.
 
-The walk asks a person about surviving mutants and rejected runs and keeps the answers in
+The walk asks a person about surviving mutants and rejected runs. Before each question a
+model gives its advice with the lines that show it. The advice and the answers are kept in
 `decisions.toml` of the study.
 
 babregen is a command line tool. The graphical interface is the separate package

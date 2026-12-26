@@ -37,7 +37,8 @@ directory.
   Neither belongs in `make guard`, and `run` is not deterministic
   (see [scoring and regeneration](docs/drivers.qmd)).
 * The judgements of a person on surviving mutants and rejected runs: the walk asks them one
-  by one with their evidence and keeps the answers in `decisions.toml`.
+  by one, each with the advice of a model and the lines that show it, and keeps the advice and
+  the answers in `decisions.toml`.
 * Zero runtime dependencies. The tool uses the standard library only and never
   imports the modules it describes; it reads source files with `ast`.
 :::

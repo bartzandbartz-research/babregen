@@ -186,7 +186,7 @@ for title, body in sections.items():
 #| echo: false
 # Every section of the tutorial that runs a command has a section of the script with the
 # same title, in the same order. The script does not use `run`, `rescore` and
-# `report` (steps of the study), the two commands that need a person, `gate` and `coding`,
+# `report` (steps of the study), the call without a command, which asks a person,
 # `init`, `redraft`, `graph`, `stale`, `trace`, `observe`, `runs` and `records`.
 # The study of the tutorial is a procedure for a person with a model server, two agent
 # sessions and a browser. The tutorial does not run it, and the script does not either.

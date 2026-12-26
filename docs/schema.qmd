@@ -510,7 +510,6 @@ stability contract below.
 | `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
 | `score`, `run` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
-| `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a number, a hash, a proposer that did not deliver, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
 
 : Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
 
@@ -623,8 +622,30 @@ to the file; `line` and `end_line` refer to the file.
 
 The walk ([`babregen`](commands.qmd#walk)) keeps what a person answered on surviving
 mutants and on rejected runs in the file `decisions.toml`, directly below the study
-directory. The file starts with `format = 1` and holds one `[[decision]]` block for each
-answer. Blocks are only appended.
+directory. The file starts with `format = 1` and holds one `[[advice]]` block for each advice
+of the model and then one `[[decision]]` block for each answer of the person. Blocks are only
+appended.
+
+A `[[advice]]` block:
+
+| key | holds |
+|:--|:--|
+| `id` | the question |
+| `n` | 1 for the advice, 2 for a second answer |
+| `answer` | a verdict or a category; `""` if no reply could be used |
+| `reason` | why, in the words of the model |
+| `module` | first and last line of the module (at the gate) or of the rebuild (at the coding) |
+| `original` | the same place in the original module; at the coding only |
+| `records` | first and last line of the records that speak about it |
+| `problem` | why no reply could be used; `""` otherwise |
+| `seed`, `model`, `prompt_sha256` | the seed, the build of the model and the hash of the messages of the request |
+| `tokens`, `reasoning_tokens`, `seconds` | the tokens of the reply, those of its reasoning, and the time |
+
+A line range that the reply does not name, or names wrongly, is left out. The requests and
+replies, with the reasoning, are in `advice.jsonl` beside the file, one JSON object a line, as
+`sessions.jsonl` of a run.
+
+A `[[decision]]` block:
 
 | key | holds |
 |:--|:--|
@@ -635,7 +656,7 @@ answer. Blocks are only appended.
 | `members` | what the answer covers: the ids of the mutants or the names of the runs |
 | `answer` | a verdict, a category, `unknown` or `one by one` |
 | `reason` | why, in the words of the person |
-| `followed` | whether the answer is that of the advice; only where there was an advice and the person could decide |
+| `followed` | whether the answer is that of the first advice; only where the question had a usable advice of its own and the person could decide |
 | `decided_by`, `decided_at` | who answered, and when in UTC |
 
 ## The failing evaluations of `evaluations-<n>.txt` {#sec-failing-evaluations}
@@ -660,14 +681,17 @@ study in these files. The study directory is `regen/runs/<study>/`.
 | `<study>/mutation/<unit>.toml` | the mutation report of one unit |
 | `<study>/<unit>-<bundle>-seed<n>-try<k>/` | one run, with `driver.log` |
 | `<study>/rescore/` | the second scoring of every rebuilt module |
-| `<study>/decisions.toml` | the answers of a person: `[[decision]]` with `id`, `place`, `unit`, `names`, `members`, `answer`, `reason`, `decided_by`, `decided_at` |
+| `<study>/decisions.toml` and `advice.jsonl` | the advice of the model and the answers of a person ([the answers of a study](#sec-decisions-toml)), and the log of the requests |
 | `<study>/deviations.toml` | what differs from the protocol, also a seed that was left out |
 | `regen/runs/state.json` and `walk.lock` | where the study stands and the lock of the running walk; not committed |
 
 The document `state.json` is for a program that watches a walk. babregen writes it and
 never reads it to decide anything. It is one JSON object with `format`, `written_at`,
 `babregen`, `project`, `study`, `place`, `headline`, `pid`, `steps`, `model`, `running`,
-`decision` and `results` (`babregen.state.document`).
+`decision` and `results` (`babregen.state.document`). The `decision` of a question on a change
+or a rebuild holds `advice`, null or `answer`, `reason`, `model`, `seed` and `seconds`;
+`second` of the same shape for a second answer; and `differ`, null, true or false.
+`results.advice` counts `followed`, `not_followed`, `undecided`, `second` and `differ`.
 
 ## What the tests pin {#sec-stability}
 

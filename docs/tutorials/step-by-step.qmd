@@ -1325,7 +1325,8 @@ an example.
 
 A study fixes the generator. [Scoring and regeneration](../drivers.qmd) lists the options of
 `babregen run` and defines the hash of a model that is a folder. The gate and the coding are
-questions that `babregen` asks a person; the answers go to `decisions.toml`.
+questions that `babregen` asks a person, after a model has given its advice on each of them;
+the advice and the answers go to `decisions.toml`.
 
 ## Summary {#sec-summary}
 
@@ -1357,6 +1358,7 @@ tutorial of their own, [Write the records](write-records.qmd). To type the comma
 this page yourself, take the [exercise sheet](step-by-step-exercises.qmd); to watch them
 run in a terminal, take the [walkthrough](walkthrough.qmd).
 
-A study adds two commands that @tbl-summary does not list: `gate`, with which a person
-says what a surviving mutant means, and `coding`, with which a person says why a run was
-rejected. @sec-study lists the stages of a study that uses both.
+A study needs what @tbl-summary does not list: `babregen` without a command, which walks the
+study and asks a person what a surviving mutant means and why a run was rejected. The page
+[A study in the terminal](study.qmd) shows these questions, and @sec-study lists the stages of
+a study.

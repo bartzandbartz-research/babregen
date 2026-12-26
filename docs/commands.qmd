@@ -157,7 +157,10 @@ babregen("check", "--measures", "--format", "json", keep=lambda x: x.startswith(
 
 `babregen`, typed in the project, reads where the study stands, does the next thing and
 stops where a person is needed: the approval of the plan, the changes of the code that no
-evaluation noticed, the failed rebuilds and a fault. Typed again, it goes on. Before a study
+evaluation noticed, the failed rebuilds and a fault. Before the questions on the changes and
+the rebuilds, the model reads each case and gives one advice; a second answer comes only on
+request. At the end the walk says how often the advice was followed, which does not show
+whether it was right. Typed again, it goes on. Before a study
 is possible it names the command that the project still needs, such as `babregen init`. The page [A study in the terminal](tutorials/study.qmd) shows a
 whole walk.
 
@@ -576,7 +579,8 @@ deviation.
 
 The sections on the gate and on the coding come from the answers in `decisions.toml`: one
 row for each survivor and for each rejected run that a person answered. A run that was made
-under the contract bundle is not asked.
+under the contract bundle is not asked. The limits of the report say how often the person
+followed the advice of the model, and that this does not show whether the advice was right.
 
 The section on the changes reads the directory `change/` below the study directory. Each
 change of a record after the runs has one directory there, `change/<name>/`. It holds
@@ -646,7 +650,7 @@ The command finds the files by their place:
 | `<run>/bundle.md` | the bundle that the run was given | `babregen run` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
 | `deviations.toml` | the deviations that a person recorded | `babregen add deviation` |
-| `decisions.toml` | the answers of a person on the surviving mutants and on the rejected runs | [`babregen`](#walk) |
+| `decisions.toml` | the advice of the model and the answers of a person on the surviving mutants and on the rejected runs | [`babregen`](#walk) |
 
 : Where `babregen report` reads. {#tbl-report-places}
 
@@ -656,7 +660,8 @@ whether a case was planned: a unit and seed with two completed runs, more than o
 commit or generator, a protocol record without an approver or without a citation at the
 base commit. A report is no check of the study: it recomputes the hashes of
 the part on the integrity of the archive and trusts the other numbers of the files.
-`rescore` verifies the reproduction; the answers are the judgement of a person.
+`rescore` verifies the reproduction; the answers are the judgement of a person, who saw the
+advice of a model before each of them.
 
 The recommendations come from fixed rules (@tbl-report-rules), and the tool acts on none.
 Each one has a number (R1, R2, ...), a priority, the finding with its counts, the evidence
