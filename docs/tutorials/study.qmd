@@ -82,6 +82,7 @@ pushed.
   1  start this study
   2  choose the units
   3  open the plan in the editor
+     Nothing is frozen or committed until you start the study.
   4  not now
 > 1
 The study is frozen and committed (git tag babregen-study-protocol).
@@ -103,8 +104,9 @@ core.calc, seed 4: failed after less than a minute. 3 of 4 runs failed so far.
 core.calc, seed 5: rebuilding. So far 4 runs, 3 failed.
 core.calc, seed 5: failed after less than a minute. 4 of 5 runs failed so far.
 core.calc, seed 6: rebuilding. So far 5 runs, 4 failed.
-core.calc, seed 6: failed after less than a minute. 5 of 6 runs failed, stopped by the
-rule; failure rate about 0.80 (0.36 to 1.00).
+core.calc, seed 6: failed after less than a minute. 5 of 6 runs failed. It stopped
+because a unit stops at 5 failed runs. About 80% of rebuilds would fail; with 6 runs,
+the true share can lie anywhere between 36% and 100%.
 Scoring every rebuilt module again, to see that each verdict holds.
 The results are committed (regen/runs/study). Nothing is pushed.
 Before I ask you, the model reads each case and gives its advice. This takes about 1 to
@@ -120,20 +122,37 @@ Advice: 3, no behaviour changes. Both changes alter what _helper returns. No pub
 function calls _helper, and no record speaks about it, so no evaluation can tell them
 apart.
 
-The code (src/samplepkg/core/calc.py):
+The code; > marks the changed lines (src/samplepkg/core/calc.py):
          9  def _helper():
     >   10      return 1
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
 The changes:
     M003, line 10: return 1 becomes return None
     M004, line 10: 1 becomes 2
+What the records demand:
+    C-1: add(a, b) == a + b
 
   1  an evaluation is missing
+     A test (an evaluation) is missing: a program that calls this code would now get
+        another result or error. babregen keeps your answer and writes no test.
   2  only text changes that no record states
+     Only a message or wording differs, and the records (the files in regen/ that say
+        what the code must do) do not ask for that text. babregen keeps your answer; no
+        test is owed.
   3  no behaviour changes
+     No program that calls this code could tell the two apart, so no test could fail.
+        babregen keeps your answer; no test is owed.
   4  I cannot decide
+     What you see does not settle it. babregen keeps your answer and does not ask again.
   5  answer the changes one by one
+     Choose it if the changes are not all of one kind. babregen then asks about each
+        change by itself.
   6  ask the model a second time (about 1 min)
+     The model answers this question once more, so that you can compare. You still
+        decide.
   7  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
 > 6
 Asking the model. This takes a few minutes.
 
@@ -144,21 +163,39 @@ function calls _helper, and no record speaks about it, so no evaluation can tell
 apart.
 The second answer is the same. It comes from the same model, so this is weak support.
 
-The code (src/samplepkg/core/calc.py):
+The code; > marks the changed lines (src/samplepkg/core/calc.py):
          9  def _helper():
     >   10      return 1
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
 The changes:
     M003, line 10: return 1 becomes return None
     M004, line 10: 1 becomes 2
+What the records demand:
+    C-1: add(a, b) == a + b
 
   1  an evaluation is missing
+     A test (an evaluation) is missing: a program that calls this code would now get
+        another result or error. babregen keeps your answer and writes no test.
   2  only text changes that no record states
+     Only a message or wording differs, and the records (the files in regen/ that say
+        what the code must do) do not ask for that text. babregen keeps your answer; no
+        test is owed.
   3  no behaviour changes
+     No program that calls this code could tell the two apart, so no test could fail.
+        babregen keeps your answer; no test is owed.
   4  I cannot decide
+     What you see does not settle it. babregen keeps your answer and does not ask again.
   5  answer the changes one by one
+     Choose it if the changes are not all of one kind. babregen then asks about each
+        change by itself.
   6  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
 > 3
 Why? One line: Nothing public reaches _helper.
+Noted as no change of behaviour, which needs no test, in
+regen/runs/study/decisions.toml; to change your answer, delete the block with id
+"gate-samplepkg.core.calc-10" there, and babregen asks you again.
 Your answers are committed.
 Now the failed rebuilds, one case of each kind.
 
@@ -169,30 +206,67 @@ reason.
 Advice: 2, the records say it, the rebuild does not do it. The rebuild subtracts b where
 the module adds it, so add(2, 3) gives -1. Intent item C-1 says add(a, b) == a + b.
 
-The rebuild (calc-3.py):
-         6      return a - b
-The original (src/samplepkg/core/calc.py):
-         6      return a + b
-The records (C-1):
-        23  - invariant: add(a, b) == a + b
+The rebuild (calc-3.py); > marks the lines that the advice names:
+         4  def add(a: int, b: int) -> int:
+            ...
+    >    6      return a - b
+    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/calc-3.py:6
+The original; > marks the lines that the advice names (src/samplepkg/core/calc.py):
+         4  def add(a: int, b: int) -> int:
+            ...
+    >    6      return a + b
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:6
+The records, C-1; > marks the lines that the advice names:
+        20  ### C-1
+        21
+        22  - scope: add
+    >   23  - invariant: add(a, b) == a + b
+        24  - reason: arithmetic
+        25  - evaluations: test_add
+        26  - decisions: why-add
+        27
+    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/bundle.md:23
 What failed: test_add
+Compare both in VS Code (command code needed): code --diff src/samplepkg/core/calc.py regen/runs/study/core.calc-full-seed2-try1/calc-3.py
 
   1  the records are silent or unclear
+     The fault lies in the records (the files in regen/ that say what the code must do):
+        a careful reader could have written this rebuild (the module the model wrote
+        from them). babregen keeps your answer and changes no record.
   2  the records say it, the rebuild does not do it
+     The fault lies in the model: the records say clearly what the rebuild does not do.
+        babregen keeps your answer and leaves the records as they are.
   3  an evaluation demands what no record states
+     The fault lies in a test (an evaluation): it asks for something that no record
+        says. babregen keeps your answer and changes no test.
   4  I cannot decide
+     The lines do not settle it, or the failed runs of this kind have different causes.
+        babregen keeps your answer and does not ask again.
   5  ask the model a second time (about 1 min)
+     The model answers this question once more, so that you can compare. You still
+        decide.
   6  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
+Type w and press return to print the whole functions and records here.
 > 2
 Why? One line: The rebuild subtracts; C-1 says a + b.
+Noted as a mistake of the model, so the records can stay, in
+regen/runs/study/decisions.toml; to change your answer, delete the block with id
+"coding-samplepkg.core.calc-2" there, and babregen asks you again.
 Your answers are committed.
 The study is complete.
-  core.calc: 5 of 6 runs failed, stopped by the rule; failure rate about 0.80 (0.36 to
-     1.00).
+A run is one attempt of the model to write a unit anew from its records (a rebuild). It
+is accepted if the new module passes the tests.
+  core.calc: 5 of 6 runs failed. It stopped because a unit stops at 5 failed runs. About
+     80% of rebuilds would fail; with 6 runs, the true share can lie anywhere between
+     36% and 100%.
 You followed the advice in 2 of 2 questions. You asked for a second answer once, and it
 did not differ. These counts do not show whether the advice was right.
 The results are in regen/runs/study. The written account of a study comes in a later
 version of babregen.
+What to do now: where a rebuild failed or you said that a test is missing, improve the
+records or the tests. A new study then shows whether fewer rebuilds fail.
 ```
 
 ## The advice

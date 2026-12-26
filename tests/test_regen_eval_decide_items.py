@@ -155,6 +155,15 @@ def test_a_passage_of_a_function_is_part_of_the_whole_function():
         f"def f():\n{body}\n\ndef g():\n    pass\n",
     )
     piece = advised(item, {"module": [30, 31]})[0]
+    signature = f"def f(\n    a,\n    b,\n):\n{body}"
+    item["material"]["module"] = ("update.py", signature)
+    short = advised(item, {"module": [30, 31]})[0]["short"].splitlines()
+    assert [x[8:] for x in short[:4]] == [
+        "def f(",
+        "    a,",
+        "    b,",
+        "):",
+    ]
     rows = piece["short"].splitlines()
     assert rows[0].endswith("def f():") and rows[1].strip() == "..."
     assert len(rows) == 2 + 8 + 2 + 8

@@ -90,7 +90,7 @@ def _window(source: str, first: int, code: str, marked: set[int]) -> str:
         if ast.get_docstring(node) is not None:
             doc = set(range(node.body[0].lineno, (node.body[0].end_lineno or 0) + 1))
             keep -= set() if doc & marked else doc
-        keep.add(node.lineno)
+        keep.update(range(node.lineno, max(node.body[0].lineno, node.lineno + 1)))
     shown: list[str] = []
     last = 0
     for number, row in enumerate(code.split("\n"), first):

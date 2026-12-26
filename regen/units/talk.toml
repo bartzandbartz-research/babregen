@@ -17,7 +17,8 @@ invariant = """
 A question is asked with its evidence and numbered choices, and another answer is asked again.
 A question that needs a reason asks for one line, and a question that takes several choices
 says how to type them. End of input, Ctrl-C and a standard input
-that is no terminal leave the question open. A headline is printed once."""
+that is no terminal leave the question open. A headline is printed once, and no line of it is broken at
+a hyphen."""
 reason = """
 The terminal is the basic interface. A free text that is read as a command, or an answer taken
 from a pipe, would decide for the person."""
@@ -28,6 +29,7 @@ evaluations = [
     "test_end_of_input_leaves_the_question_open",
     "test_without_a_terminal_nothing_is_read",
     "test_a_headline_is_printed_once",
+    "test_a_hyphen_does_not_break_an_id",
 ]
 decisions = ["walk-to-the-next-decision"]
 

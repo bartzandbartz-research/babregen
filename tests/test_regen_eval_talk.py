@@ -194,3 +194,9 @@ def test_a_piece_with_a_file_says_how_to_open_it():
     view, out = terminal("1")
     view.ask(QUESTION)
     assert "code --" not in out.getvalue()
+
+
+def test_a_hyphen_does_not_break_an_id(monkeypatch):
+    view, out = terminal()
+    view.show({"headline": "x " * 40 + 'the block with id "gate-samplepkg-10"'})
+    assert "gate-samplepkg-10" in out.getvalue()

@@ -44,7 +44,7 @@ id = "STATE-4"
 scope = "gate_items, coding_items"
 invariant = """
 Each piece of evidence holds its full text, and a short form where the full text is long. Of
-the code the short form is the def line of the function and at most eight lines before the
+the code the short form is the whole signature of the function and at most eight lines before the
 first and after the last changed line, every changed line marked, without an unchanged
 docstring. Of a change it is its removed and added lines alone, since the code stands above
 it. Of the failures it is at most three, each with its name and one line. Of the

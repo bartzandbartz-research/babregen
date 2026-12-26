@@ -47,6 +47,7 @@ def _wrapped(text: str, indent: str = "") -> str:
                 _WIDTH,
                 initial_indent=own,
                 subsequent_indent=own + ("   " if own else ""),
+                break_on_hyphens=False,  # an id and a path stay whole
             )
         )
     return "\n".join(filled)
