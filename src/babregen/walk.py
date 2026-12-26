@@ -714,8 +714,14 @@ class _Walk:
             "Before I ask you, the model reads each case and gives its advice. This takes "
             "about 1 to 3 minutes a case, and you need not wait at the screen.",
         )
-        kind = "changes of" if item["place"] == "gate" else "failed rebuild of"
-        self.tell(f"Advice {done + 1} of {total}: the {kind} {_short(item['unit'])}.")
+        unit = _short(item["unit"])
+        if item["place"] == "gate":
+            names = [str(name) for name in item["names"]]
+            more = " and more" if len(names) > 2 else ""
+            case = f"the changes of {unit} ({', '.join(names[:2])}{more})"
+        else:
+            case = f"the failed rebuild of {unit}, seed {item['seed']}"
+        self.tell(f"Advice {done + 1} of {total}: {case}.")
         self.give_advice(item, loaded, n=1, seed=1)
         if len(self.found.items) == 1:
             self.commit_answers(

@@ -107,8 +107,8 @@ Scoring every rebuilt module again, to see that each verdict holds.
 The results are committed (regen/runs/study). Nothing is pushed.
 Before I ask you, the model reads each case and gives its advice. This takes about 1 to
 3 minutes a case, and you need not wait at the screen.
-Advice 1 of 2: the changes of core.calc.
-Advice 2 of 2: the failed rebuild of core.calc.
+Advice 1 of 2: the changes of core.calc (M003, M004).
+Advice 2 of 2: the failed rebuild of core.calc, seed 2.
 The advice is written down and committed.
 Now I need you. First the changes of the code that no evaluation noticed.
 

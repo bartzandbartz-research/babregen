@@ -40,16 +40,19 @@ scope = "read, Advice"
 invariant = """
 read takes the text from the first { to the last }. The reply cannot be used, and Advice has a
 problem and no answer, if that is no JSON object, the answer is not one of the three words of
-the place or the reason is empty; unknown is no answer of a model. A line range that is not
-two whole numbers, in order, inside its file and at most six lines is left out, and the advice
-stays."""
+the place or the reason is empty; unknown is no answer of a model. Line numbers that are not
+whole numbers inside their file, beginning with the first line, are left out, and the advice
+stays. A passage of more than six lines, or a list of more than two lines, is cut after the
+sixth line from the first."""
 reason = """
 A wrong answer must not be shown as advice, and a wrong line number must not hide a usable one.
+A real model named lists of lines and long passages, and a question without lines is long.
 A person who is offered doubt as a proposal has nothing to test."""
 evaluations = [
     "test_a_reply_gives_the_answer_the_reason_and_the_lines",
     "test_a_reply_without_a_valid_answer_or_reason_is_not_usable",
-    "test_a_range_that_fails_its_check_is_dropped_and_the_advice_stays",
+    "test_lines_that_are_not_in_the_file_are_dropped_and_the_advice_stays",
+    "test_a_long_passage_or_a_list_of_lines_is_cut_after_six_lines",
     "test_a_run_without_a_module_has_no_rebuild_to_show",
 ]
 decisions = ["one-advice-counted"]

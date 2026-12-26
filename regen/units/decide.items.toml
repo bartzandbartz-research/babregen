@@ -66,12 +66,13 @@ invariant = """
 advised shows the lines that an advice names: the code of the module or of the rebuild, for a
 coding the original, and the records under the heading that stands above them; for a gate the
 changes, the first two and the count of the rest, and for a coding the first failed evaluation
-and the count of the rest. The lines of code and records are cut to 6 for a gate and 8 for a
-coding, and a cut piece says how many lines it has. An advice without a line range leaves the
-evidence of the item. A question with advice fits in 25 lines of 88 columns when the ranges
-have two lines, and in 28 when they have six."""
+and the count of the rest. A gate shows its passages whole. The lines of code and records of
+a coding are cut to 12, and a cut piece says how many lines it has. An advice without a line
+range leaves the evidence of the item. A question with advice fits in 25 lines of 88 columns
+when the ranges have two lines, and in 32 when they have six."""
 reason = """
-A person decides on one screen. The whole case stays one choice away."""
+A person decides on one screen, and the whole case stays one choice away. In a real walk a cut
+to eight lines hid the one line of the rebuild that the advice was about."""
 evaluations = [
     "test_the_evidence_of_an_advice_shows_the_lines_it_names",
     "test_a_question_with_advice_fits_on_one_screen",

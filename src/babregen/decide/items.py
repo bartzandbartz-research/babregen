@@ -27,9 +27,9 @@ from babregen.spec import RegenSpec
 
 __all__ = ["advised", "coding_items", "gate_items"]
 
-# The lines of code and records that a question with an advice shows at most, so that the
-# whole question stays on one screen of a terminal.
-_LINES = {"gate": 6, "coding": 8}
+# The lines of code and records that a question with an advice shows at most. A gate shows
+# its two passages whole; the three of a coding are cut to four lines each if all are long.
+_LINES = {"gate": 12, "coding": 12}
 
 
 def _item(

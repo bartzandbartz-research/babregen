@@ -80,10 +80,23 @@ def test_a_reply_without_a_valid_answer_or_reason_is_not_usable(reply):
     assert found.answer == "" and found.problem
 
 
-@pytest.mark.parametrize(
-    "lines", [[0, 1], [3, 2], [20, 21], [1, 7], [1], [1, 2.5], [True, 2], "1-2"]
-)
-def test_a_range_that_fails_its_check_is_dropped_and_the_advice_stays(lines):
+@pytest.mark.parametrize("lines", [[0, 1], [20, 21], [], [1, 2.5], [True, 2], "1-2", 3])
+def test_lines_that_are_not_in_the_file_are_dropped_and_the_advice_stays(lines):
     reply = json.dumps({"answer": "gap", "reason": "r", "module": lines})
     found = read(reply, GATE)
     assert found.answer == "gap" and found.ranges == {}
+
+
+@pytest.mark.parametrize(
+    ("lines", "shown"),
+    [
+        ([1, 7], (1, 6)),
+        ([3, 20], (3, 8)),
+        ([4], (4, 4)),
+        ([3, 2], (3, 3)),
+        ([2, 9, 11, 12], (2, 7)),
+    ],
+)
+def test_a_long_passage_or_a_list_of_lines_is_cut_after_six_lines(lines, shown):
+    reply = json.dumps({"answer": "gap", "reason": "r", "module": lines})
+    assert read(reply, GATE).ranges == {"module": shown}

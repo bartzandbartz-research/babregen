@@ -64,9 +64,11 @@ Reply with one JSON object and nothing else:
 answer: one of the words above.
 reason: one to three plain sentences for a developer who has not read the code. Say what
 is different and which record speaks about it.
-module: first and last line of the module (or of the rebuild) that show it, at most 6.
-original: the same place in the original module. Leave it out if there is no rebuild.
-records: the lines of the records that speak about it, at most 6. Leave it out if none do.
+module: two numbers, the first and the last line of the one passage of the module (or of
+the rebuild) that shows it best. A passage has at most 6 lines.
+original: the same passage in the original module. Leave it out if there is no rebuild.
+records: the one passage of the records that speaks about it, also two numbers and at
+most 6 lines. Leave it out if none does.
 Use the line numbers that are printed in front of the lines."""
 
 
@@ -79,7 +81,8 @@ class Advice:
         reason (str): Why, on one line.
         ranges (Mapping[str, tuple[int, int]]): The first and last line that the reply
             names in the module, the original module and the records, under ``module``,
-            ``original`` and ``records``; a range that fails its check is not there.
+            ``original`` and ``records``, at most six lines each; lines that are not in the
+            file are not there.
         problem (str): Why the reply cannot be used; ``""`` if it can.
 
     Examples:
@@ -153,16 +156,13 @@ def request(item: Mapping[str, object]) -> tuple[str, str]:
 
 
 def _range(found: object, source: str) -> tuple[int, int] | None:
-    """`found` if it is two whole numbers, in order, inside `source`, at most 6 lines."""
-    if not (
-        isinstance(found, list)
-        and len(found) == 2
-        and all(type(n) is int for n in found)
-    ):
+    """The passage that the line numbers `found` name in `source`, cut after 6 lines."""
+    if not (isinstance(found, list) and found and all(type(n) is int for n in found)):
         return None
-    first, last = found
-    inside = 1 <= first <= last <= len(split_lines(source))
-    return (first, last) if inside and last - first < _MOST else None
+    first, last = found[0], max(found)
+    if not 1 <= first <= last <= len(split_lines(source)):
+        return None
+    return first, min(last, first + _MOST - 1)
 
 
 def read(reply: str, item: Mapping[str, object]) -> Advice:
@@ -175,7 +175,8 @@ def read(reply: str, item: Mapping[str, object]) -> Advice:
     Returns:
         Advice: With `problem` and no answer if the text from the first ``{`` to the last
             ``}`` is no JSON object, ``answer`` is no word of the place or ``reason`` is
-            no text. A line range that fails its check is left out; the advice stays.
+            no text. Lines that are not in their file are left out, a longer passage
+            is cut after six lines, and the advice stays.
 
     Examples:
         ```{python}

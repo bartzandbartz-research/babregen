@@ -236,7 +236,8 @@ def test_every_advice_is_there_before_the_first_question(tmp_path, model):
     assert git(root, "status", "--porcelain") == ""
     assert (root / "regen/runs/study/advice.jsonl").is_file()
     said = "\n".join(person.lines)
-    assert "Advice 2 of 2: the failed rebuild of core.calc." in said
+    assert "Advice 1 of 2: the changes of core.calc (M0" in said
+    assert "Advice 2 of 2: the failed rebuild of core.calc, seed " in said
     (root / "regen/runs/study/advice.jsonl").write_text("{}\n")
     assert study_changes(root, "regen/runs/study") == []
     assert walk(root, Person()) == "gate" and len(model.advised) == 2

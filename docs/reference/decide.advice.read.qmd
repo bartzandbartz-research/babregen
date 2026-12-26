@@ -15,9 +15,9 @@ The advice that the text `reply` of a model holds.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                      | Description                                                                                                                                                                                                                      |
-|--------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Advice | [Advice](`babregen.decide.advice.Advice`) | With `problem` and no answer if the text from the first ``{`` to the last ``}`` is no JSON object, ``answer`` is no word of the place or ``reason`` is no text. A line range that fails its check is left out; the advice stays. |
+| Name   | Type                                      | Description                                                                                                                                                                                                                                                                   |
+|--------|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Advice | [Advice](`babregen.decide.advice.Advice`) | With `problem` and no answer if the text from the first ``{`` to the last ``}`` is no JSON object, ``answer`` is no word of the place or ``reason`` is no text. Lines that are not in their file are left out, a longer passage is cut after six lines, and the advice stays. |
 
 ## Examples {.doc-section .doc-section-examples}
 

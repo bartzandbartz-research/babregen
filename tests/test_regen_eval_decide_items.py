@@ -141,7 +141,7 @@ def test_a_question_with_advice_fits_on_one_screen(place, monkeypatch):
     if place == "coding":
         short["original"], longest["original"] = [171, 172], [171, 176]
     assert len(_lines(_case(place), short)) <= 25
-    assert len(_lines(_case(place), longest)) <= 28
+    assert len(_lines(_case(place), longest)) <= 32
 
 
 def test_the_evidence_of_an_advice_shows_the_lines_it_names():
@@ -151,12 +151,15 @@ def test_the_evidence_of_an_advice_shows_the_lines_it_names():
         {"module": [8, 13], "original": [1, 6], "records": [6, 11]},
     )
     assert [p["title"] for p in shown] == [
-        "The rebuild (update.py, first 2 of 6 lines)",
-        "The original, first 3 of 6 lines",
-        "The records (UPD-4, first 3 of 6 lines)",
+        "The rebuild (update.py, first 4 of 6 lines)",
+        "The original, first 4 of 6 lines",
+        "The records (UPD-4, first 4 of 6 lines)",
         "What failed",
     ]
-    assert shown[0]["text"] == "     8  line_8 = 8\n     9  line_9 = 9"
+    assert shown[0]["text"].splitlines()[0::3] == [
+        "     8  line_8 = 8",
+        "    11  line_11 = 11",
+    ]
     assert shown[1]["file"] == "src/cmaregen/update.py"
     assert shown[3]["text"] == "test_0 and 2 more"
     changes = advised(_case("gate"), {"module": [159, 159]})
