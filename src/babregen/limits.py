@@ -348,8 +348,15 @@ def sentence(c: Course) -> str:
     found = estimate(c)
     if found is None:
         return stopped
+    runs = f"with {c.runs} run{'s' if c.runs != 1 else ''}"
+    span = f"anywhere between {found.low:.0%} and {found.high:.0%}"
+    # a stop at the first failure gives the rate 0, which no "0%" may say beside it
+    if c.failed and not found.rate:
+        return (
+            f"{stopped} A stop at the first failed run gives no single share; {runs}, "
+            f"the true share of failing rebuilds can lie {span}."
+        )
     return (
-        f"{stopped} About {found.rate:.0%} of rebuilds would fail; with {c.runs} "
-        f"run{'s' if c.runs != 1 else ''}, the true share can lie anywhere between "
-        f"{found.low:.0%} and {found.high:.0%}."
+        f"{stopped} About {found.rate:.0%} of rebuilds would fail; {runs}, the true "
+        f"share can lie {span}."
     )

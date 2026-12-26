@@ -108,14 +108,16 @@ invariant = """
 The sentence of an arm names the failed runs and the runs. A stopped arm says why it stopped:
 the number of failed runs at which a unit stops, all runs done or the time limit used up. It
 says the failure rate as the share of rebuilds that would fail and the interval as the range
-in which the true share can lie with that many runs, both in percent. An open arm says "so far"
-and no rate. TIME_NOTE says that the time limit is not
+in which the true share can lie with that many runs, both in percent. An arm with a failed run
+whose rate is 0, which a stop at the first failure gives, says that there is no single share and
+names the range only. An open arm says "so far" and no rate. TIME_NOTE says that the time limit is not
 part of the exact calculation."""
 reason = """
 A count without why it ended is read as a finished number, and a rate without its interval as
 an exact one."""
 evaluations = [
     "test_the_sentence_of_an_arm",
+    "test_a_stop_at_the_first_failure_names_no_share_of_zero",
     "test_an_arm_without_a_run_has_no_estimate",
     "test_the_note_below_a_table_with_a_row_stopped_by_time",
 ]

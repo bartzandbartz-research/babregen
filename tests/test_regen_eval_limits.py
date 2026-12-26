@@ -231,3 +231,11 @@ def test_paired_counts_and_p_are_exact():
     # units are pooled by keys of unit and seed
     pooled = {("a", 1): True, ("b", 1): True}
     assert paired(pooled, dict.fromkeys(pooled, False)).first_only == 2
+
+
+def test_a_stop_at_the_first_failure_names_no_share_of_zero():
+    said = sentence(Course(5, 1, "failures"))
+    assert said.startswith("1 of 5 runs failed.")
+    assert "0% of rebuilds" not in said
+    assert "gives no single share" in said
+    assert "between 1% and 72%" in said
