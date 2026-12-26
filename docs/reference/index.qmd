@@ -39,7 +39,8 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 
 ## Stopping rule
 
-Which run of a study comes next, when an arm stops and what its runs say.
+Which run of a study comes next, when an arm stops, what its runs say and how two
+arms compare.
 
 
 | | |
@@ -48,6 +49,7 @@ Which run of a study comes next, when an arm stops and what its runs say.
 | [limits.Course, limits.course](limits.counting.qmd) | How far one arm of a study has come. |
 | [limits.Estimate, limits.estimate](limits.rate.qmd) | The failure rate of an arm with its interval. |
 | [limits.next_run](limits.next_run.qmd#babregen.limits.next_run) | The run that comes next in a study. |
+| [limits.Paired, limits.paired](limits.comparison.qmd) | Two arms compared seed by seed. |
 | [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | One sentence that says what the runs of an arm show. |
 | [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
 

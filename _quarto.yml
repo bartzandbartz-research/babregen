@@ -184,6 +184,8 @@ website:
                 file: docs/reference/limits.rate.qmd
               - text: "next_run"
                 file: docs/reference/limits.next_run.qmd
+              - text: "Paired, paired"
+                file: docs/reference/limits.comparison.qmd
               - text: "sentence"
                 file: docs/reference/limits.sentence.qmd
               - text: "TIME_NOTE"
@@ -637,7 +639,8 @@ quartodoc:
         - spec.toml_string
     - title: "Stopping rule"
       desc: |
-        Which run of a study comes next, when an arm stops and what its runs say.
+        Which run of a study comes next, when an arm stops, what its runs say and how two
+        arms compare.
       contents:
         - limits.Limits
         # A class and the function of the same name share a page: on a file system that
@@ -659,6 +662,14 @@ quartodoc:
             - limits.Estimate
             - limits.estimate
         - limits.next_run
+        - kind: page
+          path: limits.comparison
+          summary:
+            name: limits.Paired, limits.paired
+            desc: Two arms compared seed by seed.
+          contents:
+            - limits.Paired
+            - limits.paired
         - limits.sentence
         - limits.TIME_NOTE
     - title: "Walk"

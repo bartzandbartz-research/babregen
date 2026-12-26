@@ -1,0 +1,62 @@
+# limits.Paired, limits.paired
+
+Two arms compared seed by seed.
+
+# limits.Paired { #babregen.limits.Paired }
+
+```python
+limits.Paired(both, first_only, second_only, neither, p)
+```
+
+Two arms compared seed by seed.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name        | Type             | Description                                                                                                                 |
+|-------------|------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| both        | [int](`int`)     | The seeds that both arms accepted.                                                                                          |
+| first_only  | [int](`int`)     | The seeds that only the first arm accepted.                                                                                 |
+| second_only | [int](`int`)     | The seeds that only the second arm accepted.                                                                                |
+| neither     | [int](`int`)     | The seeds that both arms rejected.                                                                                          |
+| p           | [float](`float`) | The p value of the exact two-sided sign test of the seeds that only one arm accepted (McNemar); 1 if there is no such seed. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Paired
+
+print(Paired(both=4, first_only=6, second_only=0, neither=5, p=0.03125))
+```
+
+# limits.paired { #babregen.limits.paired }
+
+```python
+limits.paired(first, second)
+```
+
+Compare the outcomes of two arms on the seeds that both have.
+
+A seed that one arm lacks or left out is not compared. The keys are seeds, or for a
+comparison that pools several units pairs of unit and seed. Give only the outcomes
+that count, without the runs past the stop of an arm.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                                             | Description                                            | Default    |
+|--------|--------------------------------------------------------------------------------------------------|--------------------------------------------------------|------------|
+| first  | [Mapping](`collections.abc.Mapping`)\[[K](`babregen.limits.paired[K]`), [bool](`bool`) \| None\] | The outcomes of the first arm, as `course` reads them. | _required_ |
+| second | [Mapping](`collections.abc.Mapping`)\[[K](`babregen.limits.paired[K]`), [bool](`bool`) \| None\] | The outcomes of the second arm.                        | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                               | Description                      |
+|--------|------------------------------------|----------------------------------|
+| Paired | [Paired](`babregen.limits.Paired`) | The four counts and the p value. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import paired
+
+print(paired({1: True, 2: True, 3: False}, {1: False, 2: True, 4: True}))
+```

@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The stopping rule of a study: how many seeds an arm, which is one unit with one bundle,
-gets, which run comes next, what failure rate the runs give and in which words it is said.
+The stopping rule of a study: how many seeds an arm, which is one unit that one model rebuilds
+from one bundle, gets, which run comes next, what failure rate the runs give, in which words it
+is said and how two arms compare seed by seed.
 The module computes from outcomes that it is given. It reads no file and imports nothing of
 babregen."""
 pace = "slow"
@@ -12,9 +13,11 @@ public = [
     "Course",
     "Estimate",
     "Limits",
+    "Paired",
     "course",
     "estimate",
     "next_run",
+    "paired",
     "sentence",
 ]
 depends_on = []
@@ -82,6 +85,20 @@ evaluations = [
     "test_an_arm_without_a_run_has_no_estimate",
 ]
 decisions = ["stopping-rule"]
+
+[[intent]]
+id = "LIM-5"
+scope = "Paired, paired"
+invariant = """
+paired counts the keys for which both arms have an outcome that is not None: both accepted,
+only the first, only the second, neither. p is that of the exact two-sided sign test of the
+keys that only one arm accepted: twice the probability, with one half for each side, of at most
+as many on the rarer side, at most 1, and 1 if no key differs."""
+reason = """
+Arms that run the same seeds are compared pair by pair, so only the seeds that differ say which
+arm is better. With few of them the test has to be exact: 5 one-sided seeds give p = 0.0625 and
+6 give 0.03125."""
+evaluations = ["test_paired_counts_and_p_are_exact"]
 
 [[intent]]
 id = "LIM-4"

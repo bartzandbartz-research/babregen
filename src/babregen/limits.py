@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The stopping rule of a study: which run comes next, and what the runs say.
+"""The stopping rule of a study: which run comes next, what the runs say, and how two arms
+compare.
 
-An arm is one unit that one model rebuilds from one bundle. It runs seed after seed and stops at the first of
-three limits: a number of failed runs, a number of runs, or the time limit of the study.
+An arm is one unit that one model rebuilds from one bundle. It runs seed after seed and
+stops at the first of three limits: a number of failed runs, a number of runs, or the time limit of the study.
 The outcomes of an arm are a mapping of the seed to whether the run was accepted. A seed
 that the person left out as a deviation maps to None: it is passed over and not counted.
 
@@ -24,9 +25,11 @@ __all__ = [
     "Course",
     "Estimate",
     "Limits",
+    "Paired",
     "course",
     "estimate",
     "next_run",
+    "paired",
     "sentence",
 ]
 
@@ -243,6 +246,73 @@ def estimate(c: Course) -> Estimate | None:
     low = 0.0 if x == 0 else _rate_with(x, n, _TAIL)
     high = 1.0 if x == n else _rate_with(x + 1, n, 1 - _TAIL)
     return Estimate(rate, low, high)
+
+
+@dataclass(frozen=True)
+class Paired:
+    """Two arms compared seed by seed.
+
+    Attributes:
+        both (int): The seeds that both arms accepted.
+        first_only (int): The seeds that only the first arm accepted.
+        second_only (int): The seeds that only the second arm accepted.
+        neither (int): The seeds that both arms rejected.
+        p (float): The p value of the exact two-sided sign test of the seeds that only
+            one arm accepted (McNemar); 1 if there is no such seed.
+
+    Examples:
+        ```{python}
+        from babregen.limits import Paired
+
+        print(Paired(both=4, first_only=6, second_only=0, neither=5, p=0.03125))
+        ```
+    """
+
+    both: int
+    first_only: int
+    second_only: int
+    neither: int
+    p: float
+
+
+def paired[K: Hashable](
+    first: Mapping[K, bool | None], second: Mapping[K, bool | None]
+) -> Paired:
+    """Compare the outcomes of two arms on the seeds that both have.
+
+    A seed that one arm lacks or left out is not compared. The keys are seeds, or for a
+    comparison that pools several units pairs of unit and seed. Give only the outcomes
+    that count, without the runs past the stop of an arm.
+
+    Args:
+        first: The outcomes of the first arm, as `course` reads them.
+        second: The outcomes of the second arm.
+
+    Returns:
+        Paired: The four counts and the p value.
+
+    Examples:
+        ```{python}
+        from babregen.limits import paired
+
+        print(paired({1: True, 2: True, 3: False}, {1: False, 2: True, 4: True}))
+        ```
+    """
+    seen = [
+        (first[key], second[key])
+        for key in first
+        if first[key] is not None and second.get(key) is not None
+    ]
+    one, other = seen.count((True, False)), seen.count((False, True))
+    differ = one + other
+    tail = sum(math.comb(differ, k) for k in range(min(one, other) + 1))
+    return Paired(
+        seen.count((True, True)),
+        one,
+        other,
+        seen.count((False, False)),
+        min(1.0, 2 * tail / 2**differ),
+    )
 
 
 def sentence(c: Course) -> str:

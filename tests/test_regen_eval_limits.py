@@ -13,9 +13,11 @@ from babregen.limits import (
     TIME_NOTE,
     Course,
     Limits,
+    Paired,
     course,
     estimate,
     next_run,
+    paired,
     sentence,
 )
 
@@ -186,3 +188,36 @@ def test_the_note_below_a_table_with_a_row_stopped_by_time():
         "The time limit is not part of the exact calculation, because a failed run takes "
         "longer than an accepted one. Read that rate as a description."
     )
+
+
+def test_paired_counts_and_p_are_exact():
+    """The expected values are computed by hand: with n differing seeds, of which m are on
+    the rarer side, p is 2 * (C(n, 0) + ... + C(n, m)) / 2**n, at most 1."""
+    first = {1: True, 2: True, 3: True, 4: False, 5: False, 6: True, 7: None, 8: True}
+    second = {
+        1: True,
+        2: False,
+        3: False,
+        4: False,
+        5: True,
+        6: False,
+        7: True,
+        9: False,
+    }
+    # seed 7 is left out of one arm, 8 and 9 are in one arm only; 2 * (1 + 4) / 16
+    assert paired(first, second) == Paired(1, 3, 1, 1, 0.625)
+    assert paired(second, first) == Paired(1, 1, 3, 1, 0.625)
+
+    def differing(one: int, other: int) -> float:
+        a = {seed: seed < one for seed in range(one + other)}
+        return paired(a, {seed: not accepted for seed, accepted in a.items()}).p
+
+    assert differing(5, 0) == 0.0625
+    assert differing(6, 0) == 0.03125
+    assert differing(8, 2) == 112 / 1024  # 2 * (1 + 10 + 45)
+    assert differing(3, 3) == 1.0  # 84 / 64, cut at 1
+    assert differing(0, 0) == 1.0
+    assert paired({}, {}) == Paired(0, 0, 0, 0, 1.0)
+    # units are pooled by keys of unit and seed
+    pooled = {("a", 1): True, ("b", 1): True}
+    assert paired(pooled, dict.fromkeys(pooled, False)).first_only == 2
