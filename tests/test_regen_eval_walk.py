@@ -650,3 +650,12 @@ def test_the_runs_say_what_they_are_and_what_to_do_next(tmp_path, model):
             f"What to do now: {start}"
         )
     assert "description" in runs_said([{"stop": "time"}], "done")[1]
+
+
+def test_the_protocol_names_the_person_who_started_the_study(tmp_path, model):
+    root = project(tmp_path / "demo")
+    person = Person(plan="1")
+    walk(root, person)
+    assert "put your name (Ada) on it" in person.asked[0]["question"]
+    record = (root / "regen/decisions/study-protocol.toml").read_text()
+    assert 'approved_by = "Ada, ' in record

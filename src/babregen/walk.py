@@ -692,7 +692,7 @@ class _Walk:
                 'approved it: git config user.name "Your Name"'
             )
         units = ", ".join(_short(u) for u in plan.units)
-        models = [name for m in plan.models if (name := plan.label(m.model))]
+        models = [label for m in plan.models if (label := plan.label(m.model))]
         by = (
             f"Each unit is rebuilt by each of {len(models)} models: "
             f"{', '.join(models)}.\n"

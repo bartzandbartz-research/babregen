@@ -259,6 +259,17 @@ them."""
 evaluations = ["test_the_runs_say_what_they_are_and_what_to_do_next"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "WALK-14"
+scope = "walk"
+invariant = """
+The plan names the person by the git name, and the protocol record that the start of a study
+writes has that name as its approver, also in a study of one model."""
+reason = """
+A record without the name of the person approves nothing."""
+evaluations = ["test_the_protocol_names_the_person_who_started_the_study"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/page.py"
 kind = "code"
