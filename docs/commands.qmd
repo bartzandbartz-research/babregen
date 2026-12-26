@@ -174,6 +174,12 @@ the address and one line for each step and reads nothing: a question is answered
 "Stop babregen" on the page or Ctrl-C in the terminal ends the program, and the next
 `babregen page` goes on from the files. A closed tab changes nothing.
 
+`babregen page MACHINE` follows a study on another machine, named in
+`~/.config/babregen/machines.toml` with `ssh` and `project`. It starts the program there over
+ssh, or finds it, and brings the page here through an ssh tunnel. `--away` is what it runs on
+the other machine. The page [A study on a page in the browser](tutorials/study-page.qmd) shows
+both.
+
 ```{python}
 babregen("page", "--help")
 ```
@@ -1065,9 +1071,7 @@ the editor" and change the file before the study starts.
 
 The protocol record states the plan of a study in words. The table `[plan]` of
 `regen/ui.toml` repeats what a program must count and compare. It is read by
-[`babregen report`](#report), by [`babregen`](#walk) and by the graphical
-interface of the package babregen-slm (`babregen-slm start`), which counts the stages of a
-study against it. The file looks like this:
+[`babregen report`](#report) and by [`babregen`](#walk). The file looks like this:
 
 ```toml
 format = 1

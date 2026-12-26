@@ -63,9 +63,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # coding start ask. study takes from studyfacts the rules of one record (the expectation of a
 # control, the reproduction of a run, the survivors of a mutation report) and from studyplan
 # the plan of regen/ui.toml (decision report-shares-the-study-rules), so that the report and the
-# pages count alike. Both are imported by the modules of `commands` and by the graphical
-# interface, which is the package babregen-slm since 0.12.0 (decision
-# interface-moves-to-babregen-slm); neither imports a driver, a judge or a mutation module.
+# pages count alike. Both are imported by the modules of `commands` and by the walk;
+# neither imports a driver, a judge or a mutation module.
 # observe (ADR 0004, decision observations-are-settled-by-a-person) runs the durable
 # evaluations through the judge against the package that is installed, writes evidence
 # records through write and lists them; it asks no model and reads no trace.

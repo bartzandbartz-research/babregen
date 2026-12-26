@@ -4,8 +4,7 @@
 summary = """
 The facts of a study: what its directory below regen/runs/ holds, found by name and counted
 against the plan of regen/ui.toml, and the files of its machine part that are not committed.
-Nothing below sealed/ is opened. The graphical interface of the package
-babregen-slm builds its pages on the same functions."""
+Nothing below sealed/ is opened."""
 pace = "slow"
 public = [
     "DEVIATIONS",

@@ -622,8 +622,8 @@ def run() -> int:
 
     An exception that no command expected is a crash: its traceback is printed and the
     exit code is `CRASH_CODE`. Exit code 1 stays the answer of a command (findings,
-    survivors, a rejected candidate), so whoever starts the command, a script or the
-    graphical interface of the package babregen-slm, never reads a crash as a result.
+    survivors, a rejected candidate), so a script that starts the command never reads a
+    crash as a result.
 
     Returns:
         int: The exit code of `main`, or `CRASH_CODE` after a crash.

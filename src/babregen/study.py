@@ -1543,7 +1543,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
 
     The verdict that a control must give, the reproduction of a run and the survivors of
     a mutation report are the rules of `babregen.studyfacts`, which the commands and the
-    pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
+    walk count with. If `directory` is the study of ``regen/ui.toml``,
     the plan of that file states the expectation of a control before its name does, and
     the completed runs are compared with its stopping rule.
 

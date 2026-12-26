@@ -123,8 +123,7 @@ of its record, its id and path, the days from the observation to its settlement 
 the mark due for an observed record past review_after. A status and a unit narrow the list, and
 an unknown unit is a SpecError."""
 reason = """
-The queue is what a person and the interface of babregen-slm read, and the report of a study
-will count from it. One document keeps the terminal, the interface and the report from counting
-differently."""
+The queue is what a person reads, and the report of a study will count from it. One document
+keeps the terminal and the report from counting differently."""
 evaluations = ["test_the_queue_lists_the_observed_records_oldest_first_with_their_age"]
 decisions = ["observations-are-settled-by-a-person"]

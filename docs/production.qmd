@@ -207,7 +207,8 @@ step of a person, and the record shows the day on which it was taken.
 
 ## What is not part of babregen {#sec-not-in-babregen}
 
-babregen reads no traces and asks no model. The package babregen-slm has the command
+babregen reads no traces and asks no model. The package babregen-slm belongs to babregen 3.x
+and does not run with babregen 4. It has the command
 `babregen-slm live`, which reads the spans of a consumer in the file format of
 OpenTelemetry, asks a local model which intent item a call is about, and writes evidence
 records with the writer of `add evidence`. These records enter the same queue. ADR 0003

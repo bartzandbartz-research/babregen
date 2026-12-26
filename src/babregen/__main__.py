@@ -5,8 +5,8 @@
 
 An exception that no command expected is a crash: its traceback is printed and the exit
 code is 70. Exit code 1 stays the answer of a command (findings, survivors, a rejected
-candidate), so whoever starts a command this way, as the graphical interface of the
-package babregen-slm does, never reads a traceback as a result.
+candidate), so a program that starts a command this way never reads a traceback as a
+result.
 """
 
 import sys

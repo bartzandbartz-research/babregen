@@ -7,6 +7,8 @@ A *study* asks one question: can a model write the units of your project anew fr
 records alone? You answer it with one command. Type `babregen` in the project. It reads
 where the study stands, does the next thing and stops when it needs you. Type it again and
 it goes on.
+The same walk runs in the browser with `babregen page`, see
+[A study on a page in the browser](study-page.qmd).
 
 ## Before the first call
 

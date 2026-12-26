@@ -84,6 +84,8 @@ website:
             file: docs/tutorials/step-by-step-exercises.qmd
           - text: "A study in the terminal"
             file: docs/tutorials/study.qmd
+          - text: "A study on a page in the browser"
+            file: docs/tutorials/study-page.qmd
           - text: "Step by step: in a terminal"
             file: docs/tutorials/walkthrough.qmd
           - text: "Write the records"

@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The tracked file of a study, regen/ui.toml: the default protocol of local, the study directory and the plan of a study as data. babregen without a command writes it, and
-so does the graphical interface of the package babregen-slm. The file is loaded strictly and
-written in one step. The strict reader and the writer are public, because the settings of one
-machine, which babregen-slm keeps below the git directory, are read by the same rules."""
+The tracked file of a study, regen/ui.toml: the default protocol of local, the study directory and the plan of a study as data. babregen without a command writes it.
+The file is loaded strictly and written in one step. The strict reader and the writer are
+public."""
 pace = "slow"
 public = [
     "DEFAULT_PROTOCOL",

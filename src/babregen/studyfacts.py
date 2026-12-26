@@ -9,8 +9,7 @@ reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_coun
 rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
 the report and the walk cannot count differently. `study_changes` lists the files of the
 machine part that are not committed. Nothing below ``sealed/`` is
-opened. The graphical interface of the package babregen-slm builds its pages on the same
-functions, so that it counts as the commands do.
+opened.
 """
 
 from __future__ import annotations

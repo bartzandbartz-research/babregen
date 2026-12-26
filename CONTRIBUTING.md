@@ -42,8 +42,7 @@ make test-fast       # tests without the slow end-to-end tests
   (`babregen.walk.View`), so a step or a sentence is written once.
 * `babregen.studyplan` reads and writes `regen/ui.toml`, the tracked file of a study with its
   plan. `babregen.studyfacts` counts what a study directory holds against that plan. Neither imports a driver, a judge or a
-  mutation module. Each has a unit record, and babregen-slm builds on both, so a change of
-  their public names is a change for that package too.
+  mutation module. Each has a unit record.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core
   module imports `babregen.drivers`; `judge` holds what `local`, `score` and `mutate`
   share.

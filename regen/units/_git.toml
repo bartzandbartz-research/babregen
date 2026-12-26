@@ -166,8 +166,8 @@ invariant = """
 The public names of the module are the fifteen names of its __all__: the two limits
 TIMEOUT and WORKTREE_TIMEOUT, and thirteen functions."""
 reason = """
-babregen-slm imports the module and calls these functions for its page views. A name that goes
-away breaks the interface at import or at the first page."""
+Many modules call these functions. A name that goes away breaks them at import or at the first
+call."""
 evaluations = ["test_the_public_names_are_pinned"]
 decisions = ["git-has-one-starter"]
 

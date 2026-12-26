@@ -112,9 +112,9 @@ model gives its advice with the lines that show it, if the machine can hold `mis
 The advice and the answers are kept in
 `decisions.toml` of the study.
 
-babregen is a command line tool. The graphical interface is the separate package
-babregen-slm (`babregen-slm start`), which shows the same steps as pages in a browser and
-calls these commands.
+`babregen page` runs the same walk on a page in the browser, served on your machine only, and
+`babregen page MACHINE` follows a study on another machine over ssh: see
+[A study on a page in the browser](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/tutorials/study-page.html).
 
 `score`, `run` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it. A git call that

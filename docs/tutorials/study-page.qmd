@@ -1,0 +1,135 @@
+---
+title: "A study on a page in the browser"
+subtitle: "The same walk as in the terminal, with the code, the records and the runs side by side"
+---
+
+A *study* asks one question: can a model write the units of your project anew from their
+records alone? A *unit* is one module with its *records*, the files below `regen/` that say
+what the module must do, and its *evaluations*, the tests that check it. A *rebuild* is one
+attempt of the model to write the module from the records.
+
+This page shows how you run a study in the browser. It does what the command `babregen`
+does in the terminal. The page [A study in the terminal](study.qmd) shows the same study
+and explains its steps, the questions and the advice. Read it for the meaning, and this one
+for the handling.
+
+## Start the page
+
+The project needs what a study in the terminal needs: a git repository with a commit,
+records with evaluations, and [LM Studio](https://lmstudio.ai). Type in the project:
+
+```text
+$ babregen page
+The page is at http://127.0.0.1:51636/<token>/
+Press Ctrl-C to stop.
+samplepkg, 1 unit.
+Getting the model mistral-5-nano ready in LM Studio. The first time, this takes a few minutes.
+Model loaded: mistral-5-nano.
+A question waits on the page.
+```
+
+The browser opens. The terminal prints one line for each step and reads nothing: you answer
+on the page. Only this machine can reach the page, and only with the address, which holds a
+secret. Do not pass it on.
+
+On the left is the conversation, with the open question at its end. On the right is one
+panel. It shows what belongs to the question, or what runs now.
+
+The first question is the plan. The panel lists the units, the seeds, the stopping rule and
+the time limit. A *seed* is the number that fixes the random choices of the model. The
+button *start this study* writes the plan and the protocol record, puts your git name on the
+record as its approver and commits both. Nothing is pushed.
+
+While the study runs, the panel shows the current rebuild with its time, and one row of
+squares for each unit, one square for each run. A filled square is an accepted run, a
+crossed one a failed run, a dashed one runs now. When a unit has stopped, a line from 0 to 1
+beside the row shows its failure rate with the interval.
+
+You need not watch. When a question has waited for 60 seconds, the terminal rings its bell,
+and on macOS you get one notification. The title of the tab begins with `Needs you:`.
+
+## Answer a question
+
+After the rebuilds you say what two kinds of cases are. The first are changes of the code
+that no evaluation noticed, the second are failed rebuilds. Above the buttons stands the
+*advice* of the model. It is a proposal. Check it against the lines in the panel: the code
+with the changed lines marked, the changes, and the lines of the records. The fold *The
+whole case* holds everything that the short form leaves out.
+
+No button is chosen for you. Click the answer that you find right. A judgement then asks
+why, in one line. Type it and press *Answer*. An answer that was taken cannot be changed on
+the page. If several tabs are open, the first answer counts.
+
+*ask the model a second time* lets you see whether the model says the same again. It takes a
+few minutes.
+
+## Open a file in VS Code
+
+Each piece of code in the panel that has a file has the button *Open in VS Code*. It opens
+the file at the line. *Compare in VS Code* shows a rebuild beside the original. Both need
+the command `code` (in VS Code: *Shell Command: Install 'code' command in PATH*). Without it
+the page names the file.
+
+You edit in VS Code, not on the page. To change the plan, choose *open the plan in the
+editor*, save the file and click *go on*.
+
+## Stop and come back
+
+| what you do | what happens |
+|:--|:--|
+| close the tab | nothing: the study goes on |
+| type `babregen page` while it runs | the browser opens the running page |
+| click *Stop babregen*, press Ctrl-C or close the terminal | the program ends |
+| type `babregen page` again | it goes on from the files |
+
+A rebuild that was running when you stopped is repeated with its seed. A question that was
+open is asked again, and an advice that was given is not computed again. The address stays
+the same if the port is free, so an open tab connects again.
+
+A question can be answered in one place only. While `babregen` runs in a terminal on the
+same project, the page shows the study without buttons. Stop that program with Ctrl-C and
+click *go on*.
+
+## Follow a study on another machine
+
+A study takes hours, and the machine with the large model is often not the one you sit at.
+You type one command here, and the study runs there.
+
+The other machine needs:
+
+* a login from here by ssh key, without a password,
+* the project as a git checkout with a committed state, and babregen of the same version in
+  its `.venv`,
+* LM Studio with the model, and your name in the git settings (`git config user.name`).
+
+This machine needs VS Code with the extension Remote-SSH, if you want to open files.
+
+Name the machine in `~/.config/babregen/machines.toml` on this machine. `ssh` is what you
+would type after the command `ssh`. `project` is the folder of the project on the other
+machine.
+
+```toml
+[maans08]
+ssh = "maans08"
+project = "~/regen-study/myproject"
+```
+
+Then type:
+
+```text
+$ babregen page maans08
+The study on maans08: http://127.0.0.1:51636/<token>/
+Press Ctrl-C to close the connection; the study goes on there.
+```
+
+The first time, this starts babregen there; later it finds the running program. An ssh
+tunnel brings its page to your browser. The title names the machine. Notifications arrive
+here, and *Open in VS Code* opens the file of the other machine in your VS Code.
+
+Ctrl-C closes the connection only, and you may shut this machine down. Type the command
+again to see the study. If the connection breaks, the command opens it again by itself.
+*Stop babregen* on the page ends the program on the other machine.
+
+babregen copies no project and no results. Fetch the branch of the study from there with
+git. If babregen does not start there, the command prints what ssh said; the log of the
+program is in `~/.cache/babregen/` on the other machine.

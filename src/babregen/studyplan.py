@@ -8,8 +8,7 @@ protocol of ``run``, the study directory and the plan of a study. ``babregen`` w
 command writes it, through `write_ui`, when a study is frozen. It is not a record. It is read against a fixed table of keys: an
 unknown key, a wrong type or a value out of range is a `ConfigurationError` that names the
 file. `read_strict`, `strict_keys` and `write_file` are the reader and the writer of such a
-file; the settings of one machine, which babregen-slm keeps below the git directory, use
-them too.
+file.
 """
 
 from __future__ import annotations
