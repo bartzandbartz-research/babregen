@@ -34,7 +34,7 @@ ITEM = {
 ADVICE = '[[advice]]\nid = "gate-calc-6"\nn = {n}\nanswer = "{answer}"\n'
 
 
-def decide(study, answer="gap", item=ITEM, reason="no test adds"):
+def decide(study, answer="evaluation-gap", item=ITEM, reason="no test adds"):
     add_decision(
         study,
         item,
@@ -50,7 +50,7 @@ def test_an_answer_is_read_back_as_it_was_given(tmp_path):
     decide(tmp_path, reason="no test\nadds  one")
     answers = read(tmp_path)
     assert answers.decisions["gate-calc-6"] == ITEM | {
-        "answer": "gap",
+        "answer": "evaluation-gap",
         "reason": "no test adds one",
         "decided_by": 'A "Q" Person',
         "decided_at": "2026-12-26T10:00:00Z",
@@ -69,16 +69,21 @@ def test_a_second_answer_is_appended_and_changes_no_byte_of_the_first(tmp_path):
 
 @pytest.mark.parametrize(
     ("answer", "followed"),
-    [("gap", True), ("output", False), ("unknown", None), ("one by one", None)],
+    [
+        ("evaluation-gap", True),
+        ("record-gap", False),
+        ("undecided", None),
+        ("one by one", None),
+    ],
 )
 def test_followed_compares_the_answer_with_the_first_advice(tmp_path, answer, followed):
     (tmp_path / FILE).write_text(
         "format = 1\n"
-        + ADVICE.format(n=1, answer="gap")
-        + ADVICE.format(n=2, answer="output")
+        + ADVICE.format(n=1, answer="evaluation-gap")
+        + ADVICE.format(n=2, answer="record-gap")
     )
     decide(tmp_path, answer)
-    assert read(tmp_path).advice["gate-calc-6"]["answer"] == "gap"
+    assert read(tmp_path).advice["gate-calc-6"]["answer"] == "evaluation-gap"
     assert read(tmp_path).decisions["gate-calc-6"].get("followed") is followed
 
 
@@ -100,13 +105,15 @@ def test_a_file_that_is_no_toml_is_refused_and_not_appended_to(tmp_path):
 def test_an_advice_is_written_with_the_lines_it_names(tmp_path):
     facts = {"n": 1, "seed": 2, "model": "m@bf16", "prompt_sha256": "ab" * 32}
     facts |= {"tokens": 30, "reasoning_tokens": 12, "seconds": 94.24}
-    given = Advice("gap", 'no "test" adds', {"module": (168, 170), "records": (3, 3)})
+    given = Advice(
+        "evaluation-gap", 'no "test" adds', {"module": (168, 170), "records": (3, 3)}
+    )
     add_advice(tmp_path, "gate-calc-6", given, **facts)
     add_advice(tmp_path, "gate-calc-9", Advice(problem="no JSON"), **facts)
     block = read(tmp_path).advice["gate-calc-6"]
     assert block == {
         "id": "gate-calc-6",
-        "answer": "gap",
+        "answer": "evaluation-gap",
         "reason": 'no "test" adds',
         "module": [168, 170],
         "records": [3, 3],
@@ -117,15 +124,19 @@ def test_an_advice_is_written_with_the_lines_it_names(tmp_path):
 
 
 def test_the_counts_take_the_first_advice_and_name_a_second_answer():
-    advice = {key: {"answer": "gap"} for key in "abcd"}
+    advice = {key: {"answer": "evaluation-gap"} for key in "abcd"}
     decisions = {
-        "a": {"answer": "gap", "followed": True},
-        "b": {"answer": "output", "followed": False},
-        "c": {"answer": "unknown"},
+        "a": {"answer": "evaluation-gap", "followed": True},
+        "b": {"answer": "record-gap", "followed": False},
+        "c": {"answer": "undecided"},
         "d": {"answer": "one by one"},
-        "e": {"answer": "unknown"},  # no advice to follow
+        "e": {"answer": "undecided"},  # no advice to follow
     }
-    second = {"a": {"answer": "gap"}, "b": {"answer": "output"}, "c": {"answer": ""}}
+    second = {
+        "a": {"answer": "evaluation-gap"},
+        "b": {"answer": "record-gap"},
+        "c": {"answer": ""},
+    }
     counts = count(Answers(decisions, advice, second))
     assert counts == {
         "followed": 1,

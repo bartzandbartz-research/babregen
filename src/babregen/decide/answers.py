@@ -18,7 +18,7 @@ from pathlib import Path
 
 from babregen._tools import read_toml
 from babregen.decide.advice import Advice
-from babregen.decide.words import ONE_BY_ONE
+from babregen.decide.words import ONE_BY_ONE, UNDECIDED
 from babregen.spec import toml_string
 
 __all__ = [
@@ -143,7 +143,7 @@ def add_decision(
         item = {"id": "gate-calc-6", "place": "gate", "unit": "calc",
                 "names": ["M002"], "members": ["M002"]}
         with TemporaryDirectory() as tmp:
-            add_decision(Path(tmp), item, "gap", "no test adds",
+            add_decision(Path(tmp), item, "evaluation-gap", "no test adds",
                          decided_by="me", decided_at="2026-12-26T10:00:00Z")
             print(read(Path(tmp)).decisions["gate-calc-6"]["answer"])
         ```
@@ -153,7 +153,7 @@ def add_decision(
     }
     block |= {"answer": answer, "reason": " ".join(reason.split())}
     proposed = read(study).advice.get(str(item["id"]), {}).get("answer")
-    if proposed and answer not in ("unknown", ONE_BY_ONE):
+    if proposed and answer not in (UNDECIDED, ONE_BY_ONE):
         block["followed"] = answer == proposed
     block |= {"decided_by": decided_by, "decided_at": decided_at}
     _append(study, "decision", block)
@@ -201,7 +201,7 @@ def add_advice(
         from babregen.decide.answers import add_advice, read
 
         with TemporaryDirectory() as tmp:
-            add_advice(Path(tmp), "gate-calc-6", Advice("gap", "no test adds"), n=1,
+            add_advice(Path(tmp), "gate-calc-6", Advice("evaluation-gap", "no test adds"), n=1,
                        seed=1, model="m@bf16", prompt_sha256="0" * 64, tokens=30,
                        reasoning_tokens=12, seconds=2.0)
             print(read(Path(tmp)).advice["gate-calc-6"]["answer"])
@@ -277,7 +277,7 @@ def count(answers: Answers) -> dict[str, int]:
         "followed": taken.count(True),
         "not_followed": taken.count(False),
         "undecided": sum(
-            b.get("answer") == "unknown"
+            b.get("answer") == UNDECIDED
             and bool(answers.advice.get(i, {}).get("answer"))
             for i, b in answers.decisions.items()
         ),

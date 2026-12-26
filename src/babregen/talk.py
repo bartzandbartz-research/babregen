@@ -167,9 +167,9 @@ class Terminal:
         self._print(_wrapped(number + str(decision["question"])))
         if "advice" in decision:
             self._print()
-            self._print(_short(advice_said(decision["advice"], options), 5))  # type: ignore[arg-type]
+            self._print(_short(advice_said(decision["advice"]), 5))  # type: ignore[arg-type]
         if second := decision.get("second"):
-            said = second_said(second, decision.get("differ"), options)  # type: ignore[arg-type]
+            said = second_said(second, decision.get("differ"))  # type: ignore[arg-type]
             self._print(_short(said, 6))
         width = shutil.get_terminal_size().columns - 4
         if decision.get("evidence"):
@@ -221,6 +221,8 @@ class Terminal:
             self._print(_wrapped(f"  {number}  {option['label']}"))
             if option.get("hint"):
                 self._print(_wrapped(option["hint"], "     "))
+            if option.get("example"):
+                self._print(_wrapped(f"Example: {option['example']}", "     "))
 
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))

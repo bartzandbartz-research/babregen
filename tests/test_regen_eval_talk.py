@@ -16,8 +16,12 @@ pytestmark = pytest.mark.regen
 QUESTION = {
     "question": "What is it?",
     "options": [
-        {"key": "gap", "label": "gap", "hint": "an evaluation is missing."},
-        {"key": "equivalent", "label": "equivalent", "hint": ""},
+        {
+            "key": "evaluation-gap",
+            "label": "Evaluation gap",
+            "hint": "a test is missing.",
+        },
+        {"key": "harmless", "label": "Harmless change", "hint": ""},
     ],
     "evidence": [{"title": "The code", "text": "return a + b", "file": "calc.py"}],
 }
@@ -37,11 +41,12 @@ def terminal(*typed: str, interactive: bool = True):
 
 
 def test_the_answers_are_numbered_and_anything_else_is_asked_again():
-    view, out = terminal("gap", "3", "2")
-    assert view.ask(QUESTION).choice == "equivalent"
+    view, out = terminal("evaluation-gap", "3", "2")
+    assert view.ask(QUESTION).choice == "harmless"
     said = out.getvalue()
     assert (
-        "  1  gap\n     an evaluation is missing.\n" in said and "return a + b" in said
+        "  1  Evaluation gap\n     a test is missing.\n" in said
+        and "return a + b" in said
     )
     assert said.count("Type a number from the list above") == 2
 
@@ -49,13 +54,16 @@ def test_the_answers_are_numbered_and_anything_else_is_asked_again():
 def test_a_judgement_asks_for_a_reason_in_one_line():
     view, _ = terminal("1", "", "no test calls it")
     answer = view.ask(QUESTION | {"needs_reason": True})
-    assert (answer.choice, answer.reason) == ("gap", "no test calls it")
+    assert (answer.choice, answer.reason) == ("evaluation-gap", "no test calls it")
 
 
 def test_several_numbers_answer_a_question_that_takes_several():
     hint = "Type their numbers with spaces between them."
     view, out = terminal("2 1 2")
-    assert view.ask(QUESTION | {"multiple": True}).picked == ("equivalent", "gap")
+    assert view.ask(QUESTION | {"multiple": True}).picked == (
+        "harmless",
+        "evaluation-gap",
+    )
     assert hint in out.getvalue()
     view, out = terminal("1")
     view.ask(QUESTION)
@@ -103,9 +111,9 @@ def test_an_option_that_needs_no_reason_is_not_asked_why():
     assert (answer.choice, answer.reason) == ("case", "")
 
 
-def test_the_advice_names_the_number_of_its_choice():
+def test_the_advice_names_the_label_of_its_verdict():
     view, out = terminal("1")
-    advice = {"answer": "equivalent", "reason": "Both ways give one result."}
+    advice = {"answer": "harmless", "reason": "Both ways give one result."}
     shown = QUESTION["evidence"] + [
         {"title": "What failed", "text": "t", "inline": True}
     ]
@@ -113,12 +121,19 @@ def test_the_advice_names_the_number_of_its_choice():
         QUESTION | {"advice": advice, "evidence": shown, "position": 4, "total": 4}
     )
     said = out.getvalue()
-    assert "Question 4 of 4. What is it?\n\nAdvice: 2, equivalent. Both" in said
+    assert "Question 4 of 4. What is it?\n\nAdvice: Harmless change. Both" in said
     assert "\nWhat failed: t\n" in said
-    assert said.index("Advice:") < said.index("return a + b") < said.index("  1  gap")
+    assert (
+        said.index("Advice:")
+        < said.index("return a + b")
+        < said.index("  1  Evaluation gap")
+    )
     view, out = terminal("1")
     view.ask(QUESTION | {"advice": advice | {"group": 11}})
-    assert "Advice for the 11 changes of this place together: 2," in out.getvalue()
+    assert (
+        "Advice for the 11 changes of this place together: Harmless change."
+        in out.getvalue()
+    )
 
 
 def test_a_question_without_usable_advice_says_so():
@@ -128,12 +143,12 @@ def test_a_question_without_usable_advice_says_so():
 
 
 def test_a_second_answer_is_shown_below_the_first():
-    advice = {"answer": "gap", "reason": "No call."}
-    second = {"answer": "equivalent", "reason": "Both give one result."}
+    advice = {"answer": "evaluation-gap", "reason": "No call."}
+    second = {"answer": "harmless", "reason": "Both give one result."}
     view, out = terminal("1")
     view.ask(QUESTION | {"advice": advice, "second": second, "differ": True})
     said = " ".join(out.getvalue().split())
-    assert "The second answer differs: 2, equivalent. Both give one result." in said
+    assert "The second answer differs: Harmless change. Both give one result." in said
     assert "The model is not sure here, so decide from the lines below." in said
     view, out = terminal("1")
     view.ask(QUESTION | {"advice": advice, "second": advice, "differ": False})
@@ -168,11 +183,11 @@ def test_w_prints_the_whole_of_what_the_screen_shows_in_part():
     part = {"title": "The code", "text": "def f():\n    return 1", "short": "return 1"}
     shown = [part | {"unfold": "The whole function"}]
     view, out = terminal("w", "1")
-    assert view.ask(QUESTION | {"evidence": shown}).choice == "gap"
+    assert view.ask(QUESTION | {"evidence": shown}).choice == "evaluation-gap"
     said = out.getvalue()
     assert "Type w and press return" in said
     assert "The whole function (The code):\ndef f():\n    return 1\n" in said
-    assert said.count("  1  gap") == 2
+    assert said.count("  1  Evaluation gap") == 2
     view, out = terminal("w", "1")
     view.ask(QUESTION)
     assert "Type w" not in out.getvalue() and "Type a number" in out.getvalue()

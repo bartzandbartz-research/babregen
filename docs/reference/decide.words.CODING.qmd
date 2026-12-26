@@ -2,4 +2,4 @@
 
 `decide.words.CODING`
 
-What a coder can answer for a failure pattern: a category, or ``unknown``.
+What a coder can answer for a failed rebuild: a verdict, or ``undecided``.

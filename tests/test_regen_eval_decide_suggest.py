@@ -108,10 +108,10 @@ def gate(alive):
             "changes": [{"id": i, "diff": "-a\n+b"} for i in alive],
         },
     }
-    return item, decided("gate", "gap", alive) | {"reason": "why"}
+    return item, decided("gate", "evaluation-gap", alive) | {"reason": "why"}
 
 
-def coding(answer: str = "records"):
+def coding(answer: str = "record-gap"):
     """The question of a failed rebuild and its answer."""
     item = {
         "id": "coding-x",
@@ -182,6 +182,19 @@ def test_no_intent_item_promises_is_listed_and_not_asked_again(made):
     assert len(model.asked) == 1
 
 
+def test_a_record_gap_of_a_change_asks_for_a_sentence(made):
+    spec, study, alive = made
+    item, decision = gate(alive)
+    decision |= {"answer": "record-gap", "reason": "add them"}
+    assert suggest.kind(decision) == "sentence"
+    model = Model(sentence("The result is the sum of both numbers."))
+    block = suggest.make(spec, item, decision, study=study, ask=model)
+    assert block["problem"] == ""
+    system, user, _, _ = model.asked[0]
+    assert "The records do not state what matters here. Reason: add them" in user
+    assert "no evaluation noticed" in user and "return a + b" not in system + user
+
+
 def test_the_role_for_a_sentence_never_sees_the_module(made):
     spec, study, _ = made
     item, decision = coding()
@@ -246,9 +259,9 @@ def suggested(ident, asked, notices, problem=""):
 
 def test_a_covered_gap_gets_no_request_and_comes_back_if_refused():
     decisions = {
-        "gate-a": decided("gate", "gap", ["M001"]),
-        "gate-b": decided("gate", "gap", ["M002"]),
-        "gate-c": decided("gate", "output", ["M003"]),
+        "gate-a": decided("gate", "evaluation-gap", ["M001"]),
+        "gate-b": decided("gate", "evaluation-gap", ["M002"]),
+        "gate-c": decided("gate", "harmless", ["M003"]),
     }
     first = {"gate-a": suggested("suggest-gate-a", "gate-a", ["M001", "M002"])}
     assert suggest.pending(decisions, {}) == ["gate-a", "gate-b"]
@@ -283,7 +296,7 @@ def test_an_accepted_suggestion_is_written_under_its_intent_item(made):
 
 def test_a_new_sentence_replaces_the_invariant_alone(made):
     spec, study, _ = made
-    item, decision = coding("evaluation")
+    item, decision = coding("overstrict-evaluation")
     model = Model(sentence("The result is the sum of both numbers."))
     block = suggest.make(spec, item, decision, study=study, ask=model)
     assert "An evaluation demands what no record states." in model.asked[0][1]

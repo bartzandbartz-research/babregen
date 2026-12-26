@@ -36,12 +36,12 @@ CODING = {
 def test_the_request_holds_the_role_and_every_line_with_its_number():
     system, user = request(GATE)
     assert system.startswith("You advise a developer")
-    assert "- equivalent: no behaviour changes." in system
+    assert "- harmless: Harmless change." in system
     assert "Reply with one JSON object and nothing else:" in system
     assert "    3  ### C-1" in user and "   20  x20 = 20" in user
     assert "### M001\n\n-x1 = 1\n+x1 = 2" in user
     system, user = request(CODING)
-    assert "- generator: the records say it" in system
+    assert "- model-gap: Model gap." in system
     assert "## The original module (src/calc.py)" in user
     assert "## The rebuild (calc-1.py)\n\n     1  y = 1" in user
     assert "tests/t.py::test_a\n    assert 1 == 2" in user
@@ -50,17 +50,21 @@ def test_the_request_holds_the_role_and_every_line_with_its_number():
 def test_a_run_without_a_module_has_no_rebuild_to_show():
     item = {"place": "coding", "material": CODING["material"] | {"module": None}}
     assert "The model wrote no module." in request(item)[1]
-    reply = '{"answer": "generator", "reason": "r", "module": [1, 1]}'
+    reply = '{"answer": "model-gap", "reason": "r", "module": [1, 1]}'
     assert read(reply, item).ranges == {}
 
 
 def test_a_reply_gives_the_answer_the_reason_and_the_lines():
     reply = (
-        'Here it is:\n```json\n{"answer": "gap", "reason": "no\\ntest", '
+        'Here it is:\n```json\n{"answer": "evaluation-gap", "reason": "no\\ntest", '
         '"module": [2, 7], "records": [3, 3]}\n```'
     )
     found = read(reply, GATE)
-    assert (found.answer, found.reason, found.problem) == ("gap", "no test", "")
+    assert (found.answer, found.reason, found.problem) == (
+        "evaluation-gap",
+        "no test",
+        "",
+    )
     assert found.ranges == {"module": (2, 7), "records": (3, 3)}
 
 
@@ -69,10 +73,10 @@ def test_a_reply_gives_the_answer_the_reason_and_the_lines():
     [
         "I think an evaluation is missing.",
         "{not json}",
-        '{"answer": "generator", "reason": "a word of the other place"}',
-        '{"answer": "unknown", "reason": "not offered"}',
-        '{"answer": "gap", "reason": " "}',
-        '{"answer": "gap"}',
+        '{"answer": "model-gap", "reason": "a word of the other place"}',
+        '{"answer": "undecided", "reason": "not offered"}',
+        '{"answer": "evaluation-gap", "reason": " "}',
+        '{"answer": "evaluation-gap"}',
     ],
 )
 def test_a_reply_without_a_valid_answer_or_reason_is_not_usable(reply):
@@ -82,9 +86,9 @@ def test_a_reply_without_a_valid_answer_or_reason_is_not_usable(reply):
 
 @pytest.mark.parametrize("lines", [[0, 1], [20, 21], [], [1, 2.5], [True, 2], "1-2", 3])
 def test_lines_that_are_not_in_the_file_are_dropped_and_the_advice_stays(lines):
-    reply = json.dumps({"answer": "gap", "reason": "r", "module": lines})
+    reply = json.dumps({"answer": "evaluation-gap", "reason": "r", "module": lines})
     found = read(reply, GATE)
-    assert found.answer == "gap" and found.ranges == {}
+    assert found.answer == "evaluation-gap" and found.ranges == {}
 
 
 @pytest.mark.parametrize(
@@ -98,7 +102,7 @@ def test_lines_that_are_not_in_the_file_are_dropped_and_the_advice_stays(lines):
     ],
 )
 def test_a_long_passage_or_a_list_of_lines_is_cut_after_six_lines(lines, shown):
-    reply = json.dumps({"answer": "gap", "reason": "r", "module": lines})
+    reply = json.dumps({"answer": "evaluation-gap", "reason": "r", "module": lines})
     assert read(reply, GATE).ranges == {"module": shown}
 
 

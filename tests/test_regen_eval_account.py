@@ -74,8 +74,8 @@ def finished(tmp_path):
         "names": ["test_add"],
         "members": names[1:],
     }
-    add_decision(study, gate, "gap", "no test adds", **who)
-    add_decision(study, coding, "generator", "the records say it", **who)
+    add_decision(study, gate, "evaluation-gap", "no test adds", **who)
+    add_decision(study, coding, "model-gap", "the records say it", **who)
     return root
 
 
@@ -91,20 +91,19 @@ def test_the_account_has_the_numbers_of_the_files(tmp_path):
     assert unit["outcomes"] == [True, False, False]
     assert [s["minutes"] for s in unit["seeds"]] == [6.0, 6.0, 6.0]
     (entry,) = n["mutation"]
-    assert entry["judged"] == {"gap": ["M001"]} and entry["places"] == 1
+    assert entry["judged"] == {"evaluation-gap": ["M001"]} and entry["places"] == 1
     (failed,) = n["failures"]
     assert (failed["failed"], failed["kinds"]) == (2, 1)
-    assert failed["answers"] == {"generator": {"kinds": 1, "runs": 2}}
+    assert failed["answers"] == {"model-gap": {"kinds": 1, "runs": 2}}
     said = text(n)
     assert f"core.calc: {unit['sentence']}" in said
     assert "did the 3 runs in 18 minutes" in said
     assert "noticed 1 of 2 planted faults" in said
-    assert "for it, an evaluation is missing" in said
+    assert "for it, Evaluation gap" in said
     assert "2 failed runs of 1 kind. By your answers: for each of the 2 runs" in said
-    assert "where an evaluation is missing: core.calc M001" in said
+    assert "with the verdict Evaluation gap: core.calc M001" in said
     assert (
-        "Change nothing for the failures that are a mistake of the model (core.calc)"
-        in said
+        "Change nothing for the failures with the verdict Model gap (core.calc)" in said
     )
     assert "2 of 2 gave that result" in said
     # the counts of the state document are the counts of the account
@@ -147,7 +146,7 @@ def test_a_second_walk_leaves_the_account_as_it_is(tmp_path, model):
     root = project(tmp_path / "demo")
     small(root, failures=1, runs=3)
     model.modules = [GOOD_CALC, BAD_CALC]
-    person = Person(plan="1", gate="gap", coding="generator")
+    person = Person(plan="1", gate="evaluation-gap", coding="model-gap")
     assert walk(root, person) == "account", person.lines[-3:]
     study = root / "regen/runs/study"
     for name in ("account.json", "account.md", "account.svg"):

@@ -4,8 +4,11 @@
 """The answers that a person can give.
 
 The words are fixed here and not per project, so that counts from different projects stay
-comparable: "the records" means ``bundle.md``, "output" means text that no intent item
-pins.
+comparable. The verdicts have one label each, which the question, the advice, the account and
+the documentation use: of a change that no evaluation noticed "Evaluation gap", "Record gap"
+or "Harmless change", of a failed rebuild "Record gap", "Model gap" or "Overstrict
+evaluation", and beside them "Cannot decide". "Record gap" has one meaning at both: the
+records do not say what matters here.
 """
 
 from __future__ import annotations
@@ -18,9 +21,10 @@ __all__ = [
     "CATEGORIES",
     "CODING",
     "GATE",
-    "NOTED",
+    "LABELS",
     "ONE_BY_ONE",
     "ONE_BY_ONE_HINT",
+    "UNDECIDED",
     "VERDICTS",
     "Term",
     "marks",
@@ -33,10 +37,11 @@ class Term:
     """One word of a vocabulary, as a person reads it at a question.
 
     Attributes:
-        name (str): The word as written in files.
-        choice (str): The answer in plain words.
-        hint (str): What the answer means and what babregen does with it. A word that it
-            uses and the question does not show is explained in it.
+        name (str): The key as written in files.
+        choice (str): The label, as a person reads it.
+        hint (str): What the answer means, on what to base it and what babregen does with
+            it. A word that it uses and the question does not show is explained in it.
+        example (str): One short example, or ``""``.
 
     Examples:
         ```{python}
@@ -49,80 +54,103 @@ class Term:
     name: str
     choice: str
     hint: str
+    example: str = ""
 
 
-_RECORDS = "the records (the files in regen/ that say what the code must do)"
+UNDECIDED = "undecided"
+"""The key of the answer "Cannot decide"."""
+
+_AFTER = "After the account, babregen can let a model suggest"
 
 CATEGORIES: tuple[Term, ...] = (
     Term(
-        "records",
-        "the records are silent or unclear",
-        f"The fault lies in {_RECORDS}: a careful reader could have written this "
-        "rebuild (the module the model wrote from them). babregen keeps your answer. "
-        "After the account, a model can suggest a new sentence for the records, and you "
-        "accept it or not.",
+        "record-gap",
+        "Record gap",
+        "The specification is missing. Compare the failed evaluations (tests) with the "
+        "records (the files in regen/ that say what the code must do): the records are "
+        "silent or unclear there, and a careful reader could have written this rebuild "
+        f"(the module that the model wrote from them). {_AFTER} a sentence for the "
+        "records, and you accept it or not.",
+        "A test expects a tuple, and no record says which type the function returns.",
     ),
     Term(
-        "generator",
-        "the records say it, the rebuild does not do it",
-        "The fault lies in the model: the records say clearly what the rebuild does "
-        "not do. babregen keeps your answer and leaves the records as they are.",
+        "model-gap",
+        "Model gap",
+        "The model did not do what is written. Compare the rebuild with the records: "
+        "they say it clearly, and the rebuild does not do it. babregen leaves the "
+        "records as they are.",
+        "A record says that the weights sum to 1, and the rebuild returns weights that "
+        "sum to 2.",
     ),
     Term(
-        "evaluation",
-        "an evaluation demands what no record states",
-        "The fault lies in a test (an evaluation): it asks for something that no record "
-        "says. babregen keeps your answer and changes no test. After the account, a "
-        "model can suggest a sentence for the records that states the demand, and you "
-        "accept it or not.",
+        "overstrict-evaluation",
+        "Overstrict evaluation",
+        "A test asks for too much. Compare the failed evaluations with the records: an "
+        f"evaluation demands something that no record states. {_AFTER} a sentence that "
+        "states the demand, or you loosen the test yourself.",
+        "A test expects one exact error message, and no record states its words.",
     ),
 )
-"""The categories of a failure pattern: what a suggestion can be."""
+"""The verdicts on a failed rebuild: what an advice can say."""
+
+_CANNOT = "babregen keeps your answer and does not ask again."
 
 CODING: tuple[Term, ...] = (
     *CATEGORIES,
     Term(
-        "unknown",
-        "I cannot decide",
-        "The lines do not settle it, or the failed runs of this kind have different "
-        "causes. babregen keeps your answer and does not ask again.",
+        UNDECIDED,
+        "Cannot decide",
+        "The records, the evaluations and the rebuild do not settle it, or the failed "
+        f"runs of this kind have different causes. {_CANNOT}",
     ),
 )
-"""What a coder can answer for a failure pattern: a category, or ``unknown``."""
+"""What a coder can answer for a failed rebuild: a verdict, or ``undecided``."""
 
 VERDICTS: tuple[Term, ...] = (
     Term(
-        "gap",
-        "an evaluation is missing",
-        "A test (an evaluation) is missing: a program that calls this code would now "
-        "get another result or error. babregen keeps your answer. After the account, "
-        "a model can suggest such a test, and you accept it or not.",
+        "evaluation-gap",
+        "Evaluation gap",
+        "A test is missing. Compare the original code and the code with the change, then "
+        "read the records (the files in regen/ that say what the code must do): they "
+        "demand the behaviour that the change alters, and no evaluation (test) checks "
+        f"it. {_AFTER} such a test, and you accept it or not.",
+        "The records say that an empty list raises ValueError; with the change it "
+        "returns 0, and every test still passes.",
     ),
     Term(
-        "output",
-        "only text changes that no record states",
-        f"Only a message or wording differs, and {_RECORDS} do not ask for that text. "
-        "babregen keeps your answer; no test is owed.",
+        "record-gap",
+        "Record gap",
+        "The specification is missing. Compare the original code and the code with the "
+        "change with the records: the change alters something that no record states, so "
+        f"no test could be owed yet. {_AFTER} a sentence for the records, and you "
+        "accept it or not.",
+        "The change returns two equal results in another order, and no record says "
+        "which order to return.",
     ),
     Term(
-        "equivalent",
-        "no behaviour changes",
-        "No program that calls this code could tell the two apart, so no test could "
-        "fail. babregen keeps your answer; no test is owed.",
+        "harmless",
+        "Harmless change",
+        "Compare the original code and the code with the change: both behave alike for "
+        "every call, or differ only in a detail that nobody needs fixed. babregen "
+        "changes nothing.",
+        "`x < n + 1` becomes `x <= n` for a whole number x, or only the wording of an "
+        "error message changes.",
     ),
 )
-"""The verdicts on a surviving mutant: what a proposal can be."""
+"""The verdicts on a surviving mutant: what an advice can say."""
 
 GATE: tuple[Term, ...] = (
     *VERDICTS,
     Term(
-        "unknown",
-        "I cannot decide",
-        "What you see does not settle it. babregen keeps your answer and does not ask "
-        "again.",
+        UNDECIDED,
+        "Cannot decide",
+        f"The code, the records and the evaluations do not settle it. {_CANNOT}",
     ),
 )
-"""What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
+"""What a rater can answer for a surviving mutant: a verdict, or ``undecided``."""
+
+LABELS = {term.name: term.choice for term in (*GATE, *CODING)}
+"""The label of each key."""
 
 ONE_BY_ONE = "one by one"
 """The answer at the gate that asks the changes of a place singly."""
@@ -142,30 +170,19 @@ CASE_HINT = (
     "The question stays open."
 )
 
-
-NOTED = {
-    "gap": "Noted as a missing test, which a model can suggest after the account",
-    "output": "Noted as a change of wording that needs no test",
-    "equivalent": "Noted as no change of behaviour, which needs no test",
-    "records": "Noted as a weak place of the records, for which a model can suggest a "
-    "sentence after the account",
-    "generator": "Noted as a mistake of the model, so the records can stay",
-    "evaluation": "Noted as a test that asks more than the records say, for which a model "
-    "can suggest a sentence after the account",
-    "unknown": "Noted as undecided",
-    ONE_BY_ONE: "Noted, so each change of this place is asked by itself",
+_MARKS = {
+    "changed": "- is a line as it is, + the line with the change",
+    "named": "> marks the lines that the advice names",
+    "listed": "> marks the changed lines",
 }
-"""What an answer is used for, by the answer: the start of the sentence that follows it."""
-
-_MARKS = {"changed": "the changed lines", "named": "the lines that the advice names"}
 
 
 def marks(title: str, what: str) -> str:
-    """The title of a passage, with what the sign ``>`` in front of its lines means.
+    """The title of a passage, with what the signs in front of its lines mean.
 
     Args:
         title: The title of the passage.
-        what: ``changed`` or ``named``.
+        what: ``changed``, ``named`` or ``listed``.
 
     Returns:
         str: The title.
@@ -177,7 +194,7 @@ def marks(title: str, what: str) -> str:
         print(marks("The code", "changed"))
         ```
     """
-    return f"{title}; > marks {_MARKS[what]}"
+    return f"{title}; {_MARKS[what]}"
 
 
 def names(terms: tuple[Term, ...]) -> tuple[str, ...]:

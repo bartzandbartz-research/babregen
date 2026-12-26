@@ -24,7 +24,7 @@ What is wrong with `answer` to the question `decision`, or ``""``.
 ```{python}
 from babregen.walk import Answer, check
 
-asked = {"options": [{"key": "gap"}], "needs_reason": True}
-print(check(asked, Answer("gap")))
-print(repr(check(asked, Answer("gap", "no test adds"))))
+asked = {"options": [{"key": "evaluation-gap"}], "needs_reason": True}
+print(check(asked, Answer("evaluation-gap")))
+print(repr(check(asked, Answer("evaluation-gap", "no test adds"))))
 ```

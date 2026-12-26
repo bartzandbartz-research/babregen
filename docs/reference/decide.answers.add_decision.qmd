@@ -45,7 +45,7 @@ from babregen.decide.answers import add_decision, read
 item = {"id": "gate-calc-6", "place": "gate", "unit": "calc",
         "names": ["M002"], "members": ["M002"]}
 with TemporaryDirectory() as tmp:
-    add_decision(Path(tmp), item, "gap", "no test adds",
+    add_decision(Path(tmp), item, "evaluation-gap", "no test adds",
                  decided_by="me", decided_at="2026-12-26T10:00:00Z")
     print(read(Path(tmp)).decisions["gate-calc-6"]["answer"])
 ```

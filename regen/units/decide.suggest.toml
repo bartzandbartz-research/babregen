@@ -28,15 +28,16 @@ unit_tests = []
 id = "SUG-1"
 scope = "GO, kind, pending"
 invariant = """
-A gap of the gate asks for an evaluation; records and evaluation of a failed rebuild ask for a
-new sentence. No other answer asks for anything. pending gives the answers without a suggestion
-and those whose suggestion the person asked to have written again. A gap whose changes are all
+An evaluation-gap of the gate asks for an evaluation; a record-gap of the gate or of a failed
+rebuild and an overstrict-evaluation ask for a new sentence, and for a change that no evaluation
+noticed the request holds no code of it. No other answer asks for anything. pending gives the answers without a suggestion
+and those whose suggestion the person asked to have written again. An evaluation-gap whose changes are all
 noticed by a suggestion that passed its check and was not dropped gets none, and it comes back
 if that suggestion is not accepted."""
 reason = """
 A second test for changes that a first one notices would cost a request and a question and
 guard nothing more."""
-evaluations = ["test_a_covered_gap_gets_no_request_and_comes_back_if_refused"]
+evaluations = ["test_a_covered_gap_gets_no_request_and_comes_back_if_refused", "test_a_record_gap_of_a_change_asks_for_a_sentence"]
 decisions = ["suggestions-close-the-loop"]
 
 [[intent]]

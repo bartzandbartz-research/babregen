@@ -2,4 +2,4 @@
 
 `decide.words.GATE`
 
-What a rater can answer for a surviving mutant: a verdict, or ``unknown``.
+What a rater can answer for a surviving mutant: a verdict, or ``undecided``.

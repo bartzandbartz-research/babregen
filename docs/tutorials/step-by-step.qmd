@@ -786,9 +786,9 @@ the last point, babregen plants faults.
 fixed set of operators, and runs the durable evaluations on each. A mutant is *killed*
 if an evaluation fails or ends in an error, or if the run exceeds its time limit, and
 *survives* otherwise. The *mutation score* is the share of killed mutants among all
-mutants. Every survivor then needs a verdict by a person: *gap* (an evaluation is
-missing), *output* (the mutant changes only text that no intent item pins) or
-*equivalent* (no promised behaviour changes).
+mutants. Every survivor then needs a verdict by a person: *Evaluation gap* (a test is
+missing), *Record gap* (the records do not say what matters at the change) or
+*Harmless change* (no behaviour changes, or only a detail that nobody needs fixed).
 
 :::
 
@@ -837,7 +837,7 @@ string, `None` and a list still pass. The reason is that Python raises a `TypeEr
 itself a few lines later, when it compares a string with 0 or calls `range` with a
 `float`. Only a
 `bool` gets through. The explicit type check exists for the `bool` alone, and only the
-`bool` evaluation proves that it is there. Both survivors have the verdict gap, and the
+`bool` evaluation proves that it is there. Both survivors have the verdict Evaluation gap, and the
 remedy is the evaluation that we restore now.
 
 ```{python}
@@ -845,7 +845,7 @@ remedy is the evaluation that we restore now.
 sb.reset()
 ```
 
-Not every survivor is a gap. The unit `primes` keeps three:
+Not every survivor is an Evaluation gap. The unit `primes` keeps three:
 
 ```{python}
 sb.babregen("mutate", "primes", "--timeout", "5", drop="failed)")
@@ -863,7 +863,7 @@ All three sit in the private helper `_is_prime`. `M003` and `M004` change what t
 returns for a number below 2, and `nth_prime` never asks it about such a number. `M010`
 returns `None` in place of `False`, which the caller cannot tell apart. No evaluation
 through the public function can kill these mutants, and none should: they change
-nothing that the contract promises. Their verdict is equivalent. Equivalent mutants stay
+nothing that the contract promises. Their verdict is Harmless change. Equivalent mutants stay
 in the denominator of the score, so 28 of 31 is a lower bound: all 28 mutants that are
 not equivalent are killed. A survivor is a question to a person, and the answer is a
 judgement that draws the line between a promise of the unit and a habit of its code.

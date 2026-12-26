@@ -51,7 +51,7 @@ from babregen.decide.advice import Advice
 from babregen.decide.answers import add_advice, read
 
 with TemporaryDirectory() as tmp:
-    add_advice(Path(tmp), "gate-calc-6", Advice("gap", "no test adds"), n=1,
+    add_advice(Path(tmp), "gate-calc-6", Advice("evaluation-gap", "no test adds"), n=1,
                seed=1, model="m@bf16", prompt_sha256="0" * 64, tokens=30,
                reasoning_tokens=12, seconds=2.0)
     print(read(Path(tmp)).advice["gate-calc-6"]["answer"])

@@ -96,7 +96,7 @@ Where a study stands and what comes next.
 | [desk.HELD](desk.HELD.qmd#babregen.desk.HELD) | The signals that stop babregen; `_git.commit` holds them back while it commits. |
 | [desk.compare_in_code](desk.compare_in_code.qmd#babregen.desk.compare_in_code) | Show the difference of two files in VS Code. |
 | [desk.call_later](desk.call_later.qmd#babregen.desk.call_later) | Call the person if a question waits for 60 seconds. |
-| [walk.advice_said](walk.advice_said.qmd#babregen.walk.advice_said) | The advice of the model as a person reads it, with the number of its choice. |
+| [walk.advice_said](walk.advice_said.qmd#babregen.walk.advice_said) | The advice of the model as a person reads it, with the label of its verdict. |
 | [walk.second_said](walk.second_said.qmd#babregen.walk.second_said) | What the second answer of the model says beside its first. |
 | [walk.runs_said](walk.runs_said.qmd#babregen.walk.runs_said) | The sentences around the runs of a study: what a run is, and what to do next. |
 | [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
@@ -315,12 +315,12 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.answers.LOG](decide.answers.LOG.qmd#babregen.decide.answers.LOG) | The name of the log of the requests for advice, beside `FILE`. |
 | [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary, as a person reads it at a question. |
 | [decide.words.names](decide.words.names.qmd#babregen.decide.words.names) | The words of a vocabulary. |
-| [decide.words.marks](decide.words.marks.qmd#babregen.decide.words.marks) | The title of a passage, with what the sign ``>`` in front of its lines means. |
+| [decide.words.marks](decide.words.marks.qmd#babregen.decide.words.marks) | The title of a passage, with what the signs in front of its lines mean. |
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
-| [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The categories of a failure pattern: what a suggestion can be. |
-| [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failure pattern: a category, or ``unknown``. |
-| [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what a proposal can be. |
-| [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``unknown``. |
+| [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The verdicts on a failed rebuild: what an advice can say. |
+| [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failed rebuild: a verdict, or ``undecided``. |
+| [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what an advice can say. |
+| [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``undecided``. |
 | [decide.runs.SUMMARY](decide.runs.SUMMARY.qmd#babregen.decide.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
 | [decide.runs.Run](decide.runs.Run.qmd#babregen.decide.runs.Run) | A run directory, read. |
 | [decide.runs.Attempt](decide.runs.Attempt.qmd#babregen.decide.runs.Attempt) | One ``[[attempt]]`` of ``run.toml``. |

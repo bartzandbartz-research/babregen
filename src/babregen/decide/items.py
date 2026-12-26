@@ -50,7 +50,10 @@ def _item(
         "members": members,
         "question": question,
         "evidence": evidence,
-        "options": [{"key": t.name, "label": t.choice, "hint": t.hint} for t in terms],
+        "options": [
+            {"key": t.name, "label": t.choice, "hint": t.hint, "example": t.example}
+            for t in terms
+        ],
         "needs_reason": True,
         "material": material,
     }
@@ -357,7 +360,7 @@ def advised(
         ```{python}
         from babregen.decide.items import advised
 
-        print(advised({"evidence": []}, {"answer": "gap", "reason": "..."}))
+        print(advised({"evidence": []}, {"reason": "..."}))
         ```
     """
     ranges = {k: advice[k] for k in ("module", "original", "records") if k in advice}

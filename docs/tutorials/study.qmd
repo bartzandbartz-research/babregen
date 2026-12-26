@@ -350,10 +350,10 @@ changed.
 
 ## The suggestions
 
-Some answers leave something for you to repair: *an evaluation is missing*, *the records are
-silent or unclear* and *an evaluation demands what no record states*. After the account,
-`babregen` asks whether the model shall suggest a change for each of them. For a missing
-evaluation it writes one test, for the other two a new wording of one sentence of the records.
+Some verdicts leave something for you to repair: *Evaluation gap*, *Record gap* and
+*Overstrict evaluation*. After the account,
+`babregen` asks whether the model shall suggest a change for each of them. For an
+Evaluation gap it writes one test, for the other two a new wording of one sentence of the records.
 The model that writes a sentence sees the record and the signatures and docstrings of the unit,
 never the code. Where your reason names no value and no name from the code, `babregen` first
 asks you what the records should say.

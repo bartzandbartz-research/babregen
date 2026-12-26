@@ -22,7 +22,7 @@ evidence = [
 ]
 assumes = [
     "a person answers in the terminal with the evidence that an item shows",
-    "a person who cannot decide says so if unknown is one of the answers",
+    "a person who cannot decide says so if Cannot decide is one of the answers",
 ]
 review_after = 2027-06-30
 

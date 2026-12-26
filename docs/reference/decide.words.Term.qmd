@@ -1,18 +1,19 @@
 # decide.words.Term { #babregen.decide.words.Term }
 
 ```python
-decide.words.Term(name, choice, hint)
+decide.words.Term(name, choice, hint, example='')
 ```
 
 One word of a vocabulary, as a person reads it at a question.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name   | Type         | Description                                                                                                                  |
-|--------|--------------|------------------------------------------------------------------------------------------------------------------------------|
-| name   | [str](`str`) | The word as written in files.                                                                                                |
-| choice | [str](`str`) | The answer in plain words.                                                                                                   |
-| hint   | [str](`str`) | What the answer means and what babregen does with it. A word that it uses and the question does not show is explained in it. |
+| Name    | Type         | Description                                                                                                                                      |
+|---------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| name    | [str](`str`) | The key as written in files.                                                                                                                     |
+| choice  | [str](`str`) | The label, as a person reads it.                                                                                                                 |
+| hint    | [str](`str`) | What the answer means, on what to base it and what babregen does with it. A word that it uses and the question does not show is explained in it. |
+| example | [str](`str`) | One short example, or ``""``.                                                                                                                    |
 
 ## Examples {.doc-section .doc-section-examples}
 

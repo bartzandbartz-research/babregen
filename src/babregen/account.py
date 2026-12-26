@@ -52,10 +52,6 @@ RUN_SAID = (
 )
 """What a run is, in the words of the walk, the page and the account."""
 
-# What a person answered, as a clause about one or several cases.
-_ANSWERED = {t.name: t.choice for t in (*words.GATE, *words.CODING)} | {
-    "unknown": "you could not decide"
-}
 _BUNDLES = {
     "full": "the full bundle (all records of the unit)",
     "contract": "the contract bundle (only the signatures and docstrings of the unit)",
@@ -280,8 +276,8 @@ def _suggestions(stored: Answers) -> dict[str, object]:
     asked: dict[str, list[bool]] = {}
     for ident, block in stored.decisions.items():
         if block.get("place") == "coding" and block.get("answer") in (
-            "records",
-            "evaluation",
+            "record-gap",
+            "overstrict-evaluation",
         ):
             latest = stored.suggestions.get(ident)
             done = latest is not None and answer(latest) == "accept"
@@ -404,9 +400,9 @@ def _each(sizes: Mapping[str, int], word: str) -> str:
     total = sum(sizes.values())
     if len(sizes) == 1:
         whom = "it" if total == 1 else f"each of the {total} {word}s"
-        return f"for {whom}, {_ANSWERED[next(iter(sizes))]}"
+        return f"for {whom}, {words.LABELS[next(iter(sizes))]}"
     return "; ".join(
-        f"for {_many(n, word)}, {_ANSWERED[answer]}"
+        f"for {_many(n, word)}, {words.LABELS[answer]}"
         for answer, n in sorted(sizes.items())
     )
 
@@ -585,28 +581,28 @@ def _next(n: Mapping, study: str) -> list[str]:
         if (
             left := [
                 name
-                for name in m["judged"].get("gap", [])
+                for name in m["judged"].get("evaluation-gap", [])
                 if name not in done["closed"].get(m["unit"], [])
             ]
         )
     ]
     if gaps:
         lines.append(
-            "- Write tests for the changes where an evaluation is missing: "
+            "- Write tests for the changes with the verdict Evaluation gap: "
             f"{'; '.join(gaps)}. Each change is shown under its name in the files of "
             f"{study}/mutation/."
         )
     advice = {
-        "records": (
-            "- Say more clearly in the records what the code must do (the intent items "
+        "record-gap": (
+            "- Record gap: say more clearly in the records what the code must do (the intent items "
             "in regen/units/), for {}."
         ),
-        "evaluation": (
-            "- Loosen the tests that ask for something that no record states, or write "
+        "overstrict-evaluation": (
+            "- Overstrict evaluation: loosen the tests that ask for something that no record states, or write "
             "the demand into the records, for {}."
         ),
-        "generator": (
-            "- Change nothing for the failures that are a mistake of the model ({}): "
+        "model-gap": (
+            "- Change nothing for the failures with the verdict Model gap ({}): "
             "your records say what the code must do."
         ),
     }
@@ -615,11 +611,11 @@ def _next(n: Mapping, study: str) -> list[str]:
             short_name(f["unit"])
             for f in n["failures"]
             if answer in f["answers"]
-            and (answer == "generator" or f["unit"] not in done["reworded"])
+            and (answer == "model-gap" or f["unit"] not in done["reworded"])
         ]:
             lines.append(said_so.format(" and ".join(units)))
     undecided = sum(
-        "unknown" in part
+        words.UNDECIDED in part
         for part in (
             *(m["judged"] for m in n["mutation"]),
             *(f["answers"] for f in n["failures"]),
@@ -630,7 +626,7 @@ def _next(n: Mapping, study: str) -> list[str]:
             "- Look again at what you could not decide: delete those blocks in "
             f"{study}/decisions.toml, and babregen asks you again."
         )
-    open_ = gaps or any(line.startswith(("- Say", "- Loosen")) for line in lines)
+    open_ = gaps or any(line.startswith(("- Record", "- Overstrict")) for line in lines)
     if not (open_ or done["accepted"]):
         lines.insert(0, "Your answers ask for no change of your records or tests.")
     else:

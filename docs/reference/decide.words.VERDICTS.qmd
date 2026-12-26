@@ -2,4 +2,4 @@
 
 `decide.words.VERDICTS`
 
-The verdicts on a surviving mutant: what a proposal can be.
+The verdicts on a surviving mutant: what an advice can say.

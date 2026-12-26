@@ -1,17 +1,16 @@
 # walk.advice_said { #babregen.walk.advice_said }
 
 ```python
-walk.advice_said(advice, options)
+walk.advice_said(advice)
 ```
 
-The advice of the model as a person reads it, with the number of its choice.
+The advice of the model as a person reads it, with the label of its verdict.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name    | Type                                         | Description                                                                                                                    | Default    |
-|---------|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|------------|
-| advice  | [Mapping](`collections.abc.Mapping`) \| None | The advice with ``answer`` and ``reason``, and ``group`` if it is about several changes; None if the model gave no usable one. | _required_ |
-| options | [list](`list`)\[[dict](`dict`)\]             | The choices of the question.                                                                                                   | _required_ |
+| Name   | Type                                         | Description                                                                                                                    | Default    |
+|--------|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|------------|
+| advice | [Mapping](`collections.abc.Mapping`) \| None | The advice with ``answer`` and ``reason``, and ``group`` if it is about several changes; None if the model gave no usable one. | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -24,6 +23,5 @@ The advice of the model as a person reads it, with the number of its choice.
 ```{python}
 from babregen.walk import advice_said
 
-options = [{"key": "gap", "label": "an evaluation is missing"}]
-print(advice_said({"answer": "gap", "reason": "No call adds."}, options))
+print(advice_said({"answer": "evaluation-gap", "reason": "No call adds."}))
 ```

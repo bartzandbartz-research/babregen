@@ -455,7 +455,7 @@ Now delete the function `test_a_bool_index_raises_type_error` from
 (a) What is the mutation score before and after?
 (b) One survivor replaces `raise TypeError(...)` by `pass`. Five evaluations with values
 that are not integers still pass on it. Why?
-(c) Give each survivor one of the verdicts gap, output or equivalent.
+(c) Give each survivor one of the verdicts Evaluation gap, Record gap or Harmless change.
 (d) Return to the last commit. Then run `uv run babregen mutate primes --timeout 5`
 and give its three survivors a verdict.
 
@@ -469,10 +469,10 @@ and give its three survivors a verdict.
 (b) Python raises a `TypeError` by itself a few lines later, when it compares a string
 with 0 or calls `range` with a `float`. Only a `bool` gets through, so only the `bool`
 evaluation proves that the explicit type check is there.
-(c) Both are gaps: the unit promises a `TypeError` for a `bool` (intent item `FIB-3`),
+(c) Both have the verdict Evaluation gap: the unit promises a `TypeError` for a `bool` (intent item `FIB-3`),
 and no evaluation is left that checks it.
 (d) 28/31. All three survivors sit in the private helper `_is_prime` and change nothing
-that `nth_prime` promises: equivalent. Equivalent mutants stay in the denominator, so
+that `nth_prime` promises: Harmless change. Equivalent mutants stay in the denominator, so
 the score is a lower bound.
 
 :::

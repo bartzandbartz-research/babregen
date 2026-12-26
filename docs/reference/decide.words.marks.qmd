@@ -4,14 +4,14 @@
 decide.words.marks(title, what)
 ```
 
-The title of a passage, with what the sign ``>`` in front of its lines means.
+The title of a passage, with what the signs in front of its lines mean.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type         | Description               | Default    |
-|--------|--------------|---------------------------|------------|
-| title  | [str](`str`) | The title of the passage. | _required_ |
-| what   | [str](`str`) | ``changed`` or ``named``. | _required_ |
+| Name   | Type         | Description                           | Default    |
+|--------|--------------|---------------------------------------|------------|
+| title  | [str](`str`) | The title of the passage.             | _required_ |
+| what   | [str](`str`) | ``changed``, ``named`` or ``listed``. | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

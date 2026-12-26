@@ -38,22 +38,28 @@ _ROLES = {
 Below are the records of a unit, its module, and one or more small changes of the module
 that no evaluation noticed. Decide what they are:
 
-- gap: an evaluation is missing. Some call through a public name gives another result, or
-  another type of error, than the original.
-- output: only text changes, such as a message, and no record states that text.
-- equivalent: no behaviour changes. No call through a public name can tell the two apart.
+- evaluation-gap: Evaluation gap, a test is missing. Some call through a public name gives
+  another result, or another type of error, than the original, and the records demand the
+  behaviour that the change alters.
+- record-gap: Record gap, the specification is missing. The change alters something that the
+  records do not state, so no evaluation could be owed yet.
+- harmless: Harmless change. No call through a public name can tell the original and the
+  changed module apart, or they differ only in a detail that nobody needs fixed, such as
+  the wording of a message.
 
-Before you choose equivalent, look for a call that tells them apart. If the changes are
-not all of one kind, answer for most of them and name the others in the reason.""",
+Before you choose harmless, look for a call that tells the original and the changed module
+apart. If the changes are not all of one kind, answer for most of them and name the others
+in the reason.""",
     "coding": """\
 Below are the records that a model was given, the original module, which it did not see,
 the module that it wrote (the rebuild), and the evaluations that the rebuild fails. Decide
 why it fails:
 
-- records: the records are silent, or a careful reader could have understood them as the
-  rebuild does.
-- generator: the records say it, and the rebuild does not do it.
-- evaluation: an evaluation demands something that no record states.
+- record-gap: Record gap. The records are silent or unclear, or a careful reader could have
+  understood them as the rebuild does.
+- model-gap: Model gap. The records say it, and the rebuild does not do it.
+- overstrict-evaluation: Overstrict evaluation. An evaluation demands something that no
+  record states.
 
 First find the difference that makes the evaluations fail. Ignore names, layout and order.""",
 }
@@ -99,7 +105,7 @@ class Advice:
         ```{python}
         from babregen.decide.advice import Advice
 
-        print(Advice("gap", "no test calls it with zero").answer)
+        print(Advice("evaluation-gap", "no test calls it with zero").answer)
         ```
     """
 
@@ -193,7 +199,7 @@ def read(reply: str, item: Mapping[str, object]) -> Advice:
         from babregen.decide.advice import read
 
         item = {"place": "gate", "material": {"records": "r", "module": ("m.py", "x = 1")}}
-        print(read('{"answer": "gap", "reason": "no test", "module": [1, 9]}', item))
+        print(read('{"answer": "evaluation-gap", "reason": "no test", "module": [1, 9]}', item))
         print(read("I think it is a gap.", item).problem)
         ```
     """

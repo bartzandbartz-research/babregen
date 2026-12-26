@@ -58,7 +58,12 @@ from babregen.decide.answers import (
 from babregen.decide.answers import read as read_answers
 from babregen.decide.items import advised
 from babregen.decide.runs import candidate_file
-from babregen.decide.words import AGAIN_HINT, CASE_HINT, NOTED, ONE_BY_ONE
+from babregen.decide.words import (
+    AGAIN_HINT,
+    CASE_HINT,
+    LABELS,
+    ONE_BY_ONE,
+)
 from babregen.drivers import lms
 from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
@@ -120,7 +125,7 @@ class Answer:
         ```{python}
         from babregen.walk import Answer
 
-        print(Answer("gap", "no test calls it with zero"))
+        print(Answer("evaluation-gap", "no test calls it with zero"))
         ```
     """
 
@@ -180,9 +185,9 @@ def check(decision: Mapping[str, object], answer: Answer) -> str:
         ```{python}
         from babregen.walk import Answer, check
 
-        asked = {"options": [{"key": "gap"}], "needs_reason": True}
-        print(check(asked, Answer("gap")))
-        print(repr(check(asked, Answer("gap", "no test adds"))))
+        asked = {"options": [{"key": "evaluation-gap"}], "needs_reason": True}
+        print(check(asked, Answer("evaluation-gap")))
+        print(repr(check(asked, Answer("evaluation-gap", "no test adds"))))
         ```
     """
     options = {str(o["key"]): o for o in decision["options"]}  # type: ignore[index, attr-defined]
@@ -203,22 +208,12 @@ def _span(seconds: float) -> str:
     return f"{hours} h {minutes} min" if hours else f"{minutes} min"
 
 
-def _named(key: object, options: list[dict]) -> str:
-    """The number and the words of the choice whose key is `key`."""
-    return next(
-        f"{n}, {option['label']}"
-        for n, option in enumerate(options, 1)
-        if option["key"] == key
-    )
-
-
-def advice_said(advice: Mapping | None, options: list[dict]) -> str:
-    """The advice of the model as a person reads it, with the number of its choice.
+def advice_said(advice: Mapping | None) -> str:
+    """The advice of the model as a person reads it, with the label of its verdict.
 
     Args:
         advice: The advice with ``answer`` and ``reason``, and ``group`` if it is about
             several changes; None if the model gave no usable one.
-        options: The choices of the question.
 
     Returns:
         str: The sentences.
@@ -227,8 +222,7 @@ def advice_said(advice: Mapping | None, options: list[dict]) -> str:
         ```{python}
         from babregen.walk import advice_said
 
-        options = [{"key": "gap", "label": "an evaluation is missing"}]
-        print(advice_said({"answer": "gap", "reason": "No call adds."}, options))
+        print(advice_said({"answer": "evaluation-gap", "reason": "No call adds."}))
         ```
     """
     if not advice:
@@ -238,16 +232,17 @@ def advice_said(advice: Mapping | None, options: list[dict]) -> str:
         if advice.get("group")
         else "Advice"
     )
-    return f"{whom}: {_named(advice['answer'], options)}. {advice['reason']}"
+    return (
+        f"{whom}: {LABELS.get(advice['answer'], advice['answer'])}. {advice['reason']}"
+    )
 
 
-def second_said(second: Mapping, differ: bool | None, options: list[dict]) -> str:
+def second_said(second: Mapping, differ: bool | None) -> str:
     """What the second answer of the model says beside its first.
 
     Args:
         second: The second answer with ``answer`` and ``reason``.
         differ: Whether it names another choice; None if it is not usable.
-        options: The choices of the question.
 
     Returns:
         str: The sentences.
@@ -256,14 +251,14 @@ def second_said(second: Mapping, differ: bool | None, options: list[dict]) -> st
         ```{python}
         from babregen.walk import second_said
 
-        print(second_said({}, False, []))
+        print(second_said({}, False))
         ```
     """
     if differ is None:
         return "The model gave no usable second answer."
     if differ:
         return (
-            f"The second answer differs: {_named(second['answer'], options)}. "
+            f"The second answer differs: {LABELS.get(second['answer'], second['answer'])}. "
             f"{second['reason']} The model is not sure here, so decide from the lines "
             "below."
         )
@@ -1083,10 +1078,11 @@ class _Walk:
         if answer is None:
             return False
         self._decide(item, answer.choice, answer.reason)
+        said = LABELS.get(answer.choice, "one by one")
         self.tell(
-            f"{NOTED[answer.choice]}, in {ui.study_dir}/{ANSWERS}; to change your "
-            f'answer, delete the block with id "{item["id"]}" there, and babregen asks '
-            "you again."
+            f'babregen stored your answer "{said}" in {ui.study_dir}/{ANSWERS}. To '
+            f'change it, you delete the block with id "{item["id"]}" there; babregen '
+            "then asks you again."
         )
         if len(self.found.items) == 1 and answer.choice != ONE_BY_ONE:
             self.commit_answers()

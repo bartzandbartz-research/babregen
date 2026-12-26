@@ -42,7 +42,7 @@ scope = "read, Advice"
 invariant = """
 read takes the text from the first { to the last }. The reply cannot be used, and Advice has a
 problem and no answer, if that is no JSON object, the answer is not one of the three words of
-the place or the reason is empty; unknown is no answer of a model. Line numbers that are not
+the place or the reason is empty; undecided is no answer of a model. Line numbers that are not
 whole numbers inside their file, beginning with the first line, are left out, and the advice
 stays. A passage of more than six lines, or a list of more than two lines, is cut after the
 sixth line from the first."""

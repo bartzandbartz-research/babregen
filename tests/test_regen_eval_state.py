@@ -65,14 +65,14 @@ def test_the_place_follows_from_the_files_alone(tmp_path):
     assert found.place == "gate"
     assert [i["id"] for i in found.items] == [f"gate-{UNIT}-2"]
     said = " ".join(o["label"] for o in found.items[0]["options"])
-    assert "no record states" in said and "mutant" not in said
+    assert "Record gap" in said and "mutant" not in said
     with (root / "regen/runs/study/decisions.toml").open("a") as file:
-        file.write(f'[[decision]]\nid = "gate-{UNIT}-2"\nanswer = "gap"\n')
+        file.write(f'[[decision]]\nid = "gate-{UNIT}-2"\nanswer = "evaluation-gap"\n')
     found = state.position(root)
     assert found.place == "coding"
     assert [i["id"] for i in found.items] == [f"coding-{UNIT}-2"]
     with (root / "regen/runs/study/decisions.toml").open("a") as file:
-        file.write(f'[[decision]]\nid = "coding-{UNIT}-2"\nanswer = "generator"\n')
+        file.write(f'[[decision]]\nid = "coding-{UNIT}-2"\nanswer = "model-gap"\n')
     assert place(root) == "done"
 
 
@@ -94,12 +94,12 @@ def test_the_answers_lead_through_account_improve_and_suggestions(tmp_path):
         append(f'[[advice]]\nid = "{item["id"]}"\nn = 1\n')
     (gate,) = state.position(root).items
     append(
-        f'[[decision]]\nid = "{gate["id"]}"\nplace = "gate"\nanswer = "gap"\n'
+        f'[[decision]]\nid = "{gate["id"]}"\nplace = "gate"\nanswer = "evaluation-gap"\n'
         f'unit = "{UNIT}"\nmembers = ["M001"]\n'
     )
     append(
         f'[[decision]]\nid = "coding-{UNIT}-2"\nplace = "coding"\n'
-        f'answer = "generator"\nunit = "{UNIT}"\nmembers = []\n'
+        f'answer = "model-gap"\nunit = "{UNIT}"\nmembers = []\n'
     )
     found = state.position(root)
     assert found.place == "account"

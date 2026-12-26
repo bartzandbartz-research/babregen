@@ -28,7 +28,7 @@ decided_by and decided_at of the question, the reason on one line, and changes n
 the file held. read gives the decisions and the first advice (n = 1) by the id of the question,
 and the second answers (n = 2) alike, all empty without a file. A file that is not TOML is a ConfigurationError and is not appended
 to. A block holds followed, whether the answer is that of the first advice, only if that advice
-has an answer and the person neither answered unknown nor one by one."""
+has an answer and the person neither answered undecided nor one by one."""
 reason = """
 The walk writes the answers, and the walk and the state read them. One module for the format
 keeps them from drifting apart. followed is set when the answer is given, so that a later
@@ -61,7 +61,7 @@ id = "ANS-3"
 scope = "count, said"
 invariant = """
 count gives how often an answer was that of the first advice (followed), was another
-(not_followed) or was unknown where there was a usable advice (undecided), for how many
+(not_followed) or was undecided where there was a usable advice (undecided), for how many
 questions a second answer was asked (second) and in how many of them it was another one
 (differ). said puts these counts into sentences that end with the statement that they do not
 show whether the advice was right, and gives an empty text if no advice could be followed."""

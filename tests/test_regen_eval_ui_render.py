@@ -13,8 +13,8 @@ pytestmark = pytest.mark.regen
 
 BAD = "<script>alert('x')</script>"
 OPTIONS = [
-    {"key": "gap", "label": "an evaluation is missing", "hint": ""},
-    {"key": "equivalent", "label": "no behaviour changes", "hint": ""},
+    {"key": "evaluation-gap", "label": "Evaluation gap", "hint": ""},
+    {"key": "harmless", "label": "Harmless change", "hint": ""},
     {"key": "case", "label": "show the whole case in the editor", "reason": False},
 ]
 
@@ -29,7 +29,7 @@ def question(**more: object) -> dict:
         "question": "What is it?",
         "options": OPTIONS,
         "needs_reason": True,
-        "advice": {"answer": "equivalent", "reason": "One result."},
+        "advice": {"answer": "harmless", "reason": "One result."},
         "evidence": [piece("code", "  1  x")],
         "position": 2,
         "total": 4,
@@ -131,12 +131,12 @@ def test_the_chart_has_a_square_for_each_run_and_the_rate_of_a_stopped_arm():
 
 
 def test_the_question_has_numbered_choices_and_none_is_marked():
-    second = {"answer": "gap", "reason": "No call."}
+    second = {"answer": "evaluation-gap", "reason": "No call."}
     state = {"decision": question(second=second, differ=True)}
     html = ask_html(state, 7, 0.0)
     assert 'data-turn="7"' in html and "Question 2 of 4" in html
-    assert "Advice: 2, no behaviour changes. One result." in html
-    assert "The second answer differs: 1, an evaluation is missing. No call." in html
+    assert "Advice: Harmless change. One result." in html
+    assert "The second answer differs: Evaluation gap. No call." in html
     assert html.count("data-choice=") == 2 and "whole case" not in html
     assert html.count('data-reason="1"') == 2 and "picked" not in html
     waiting = ask_html(state, 7, 0.0, elsewhere=4711)
@@ -157,7 +157,7 @@ def test_the_end_has_no_second_button_to_stop():
 
 
 def test_a_choice_shows_its_hint_below_its_words():
-    options = [{"key": "equivalent", "label": "missing", "hint": "A test is missing."}]
+    options = [{"key": "harmless", "label": "missing", "hint": "A test is missing."}]
     html = ask_html({"decision": question(options=options)}, 1, 0.0)
     assert 'missing<span class="hint">A test is missing.</span></button>' in html
 

@@ -19,5 +19,5 @@ What a person answered to a question of the walk.
 ```{python}
 from babregen.walk import Answer
 
-print(Answer("gap", "no test calls it with zero"))
+print(Answer("evaluation-gap", "no test calls it with zero"))
 ```

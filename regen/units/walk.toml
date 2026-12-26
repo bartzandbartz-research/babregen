@@ -224,9 +224,13 @@ id = "WALK-11"
 scope = "walk"
 invariant = """
 
-Every choice of a question of the gate or of the coding has a hint of one or two sentences:
-what the choice means and what babregen does with it, and it explains a word that the question
-does not show. The choices for a second answer and for the whole case have one too."""
+The choices of a question of the gate are Evaluation gap, Record gap, Harmless change and
+Cannot decide, those of a coding Record gap, Model gap, Overstrict evaluation and Cannot decide;
+the same labels stand in the advice, the account and the documentation. Each has a hint that says
+what the choice means, which of the code, the records and the evaluations to compare and what
+babregen does with it, and the three verdicts have one example. It explains a word that the
+question does not show. The choices for a second answer and for the whole case have a hint
+too."""
 reason = """
 
 A person who is new to the method cannot choose between words that are not explained where
@@ -240,9 +244,8 @@ decisions = ["walk-to-the-next-decision"]
 id = "WALK-12"
 scope = "walk"
 invariant = """
-After each answer to a question of the gate or of the coding, one sentence says what the
-answer is noted as, the file that holds it and that deleting its block makes babregen ask
-again."""
+After each answer to a question of the gate or of the coding, two sentences say that babregen
+stored the answer under its label in a named file, and what the person can do to change it."""
 reason = """
 A person who does not know what an answer does, and whether it can be taken back, does not
 dare to give one."""

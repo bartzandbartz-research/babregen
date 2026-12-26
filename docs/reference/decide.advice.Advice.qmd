@@ -20,5 +20,5 @@ The reply of a model to one question, checked.
 ```{python}
 from babregen.decide.advice import Advice
 
-print(Advice("gap", "no test calls it with zero").answer)
+print(Advice("evaluation-gap", "no test calls it with zero").answer)
 ```

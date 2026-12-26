@@ -144,7 +144,7 @@ def test_the_evidence_of_an_advice_shows_the_lines_it_names():
         "and 9 more",
     ]
     item = _case("gate") | {"evidence": [{"title": "the evidence of the item"}]}
-    assert advised(item, {"answer": "gap"}) == item["evidence"]
+    assert advised(item, {"answer": "evaluation-gap"}) == item["evidence"]
 
 
 def test_a_passage_of_a_function_is_part_of_the_whole_function():

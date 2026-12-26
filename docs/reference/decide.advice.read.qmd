@@ -25,6 +25,6 @@ The advice that the text `reply` of a model holds.
 from babregen.decide.advice import read
 
 item = {"place": "gate", "material": {"records": "r", "module": ("m.py", "x = 1")}}
-print(read('{"answer": "gap", "reason": "no test", "module": [1, 9]}', item))
+print(read('{"answer": "evaluation-gap", "reason": "no test", "module": [1, 9]}', item))
 print(read("I think it is a gap.", item).problem)
 ```

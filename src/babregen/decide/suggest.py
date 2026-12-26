@@ -4,10 +4,9 @@
 """What a model suggests after a person answered a question, checked by code, and how an
 accepted suggestion is written into the project.
 
-Two answers ask for a repair. ``an evaluation is missing`` asks for one test and the intent
-item that it guards. ``the records are silent or unclear`` and ``an evaluation demands what no
-record states`` ask for a new wording of the invariant of one intent item, and the model that
-writes it never sees a function body. `make` checks each reply and asks once more with what
+Three verdicts ask for a repair. "Evaluation gap" asks for one test and the intent item that
+it guards. "Record gap" and "Overstrict evaluation" ask for a new wording of the invariant of
+one intent item, and the model that writes it never sees a function body. `make` checks each reply and asks once more with what
 was wrong. This module sends nothing: the walk gives `make` a function that does.
 """
 
@@ -136,10 +135,11 @@ _NONE = "no intent item promises this behaviour"
 _DROPPED = ("leave", "another", "not applied")  # answers that drop a suggestion
 
 
-# What a failed rebuild was answered with, as the role for a sentence reads it.
+# The verdicts that ask for a sentence, as the role for a sentence reads them.
 _SENTENCE_FOR = {
-    "records": "The records are at fault, not the rebuild.",
-    "evaluation": "An evaluation demands what no record states.",
+    ("gate", "record-gap"): "The records do not state what matters here.",
+    ("coding", "record-gap"): "The records are at fault, not the rebuild.",
+    ("coding", "overstrict-evaluation"): "An evaluation demands what no record states.",
 }
 
 
@@ -150,20 +150,21 @@ def kind(decision: Mapping[str, object]) -> str:
         decision: The block of an answer (`babregen.decide.answers.read`).
 
     Returns:
-        str: ``evaluation`` for a ``gap`` of the gate, ``sentence`` for ``records`` or
-            ``evaluation`` of a failed rebuild, ``""`` for every other answer.
+        str: ``evaluation`` for an ``evaluation-gap``, ``sentence`` for a ``record-gap``
+            of either place and for an ``overstrict-evaluation``, ``""`` for every other
+            answer.
 
     Examples:
         ```{python}
         from babregen.decide.suggest import kind
 
-        print(kind({"place": "gate", "answer": "gap"}))
+        print(kind({"place": "gate", "answer": "evaluation-gap"}))
         ```
     """
     place, answer = decision.get("place"), str(decision.get("answer"))
-    if (place, answer) == ("gate", "gap"):
+    if (place, answer) == ("gate", "evaluation-gap"):
         return "evaluation"
-    return "sentence" if place == "coding" and answer in _SENTENCE_FOR else ""
+    return "sentence" if (place, answer) in _SENTENCE_FOR else ""
 
 
 def pending(
@@ -272,20 +273,8 @@ def _evidence(text: str) -> dict[str, list[str]]:
     return out
 
 
-def _request(
-    spec: RegenSpec,
-    item: Mapping[str, object],
-    decision: Mapping[str, object],
-    study: Path,
-    said: str,
-) -> tuple[str, str]:
-    """The system and the user message of the request for one suggestion."""
-    asks, reason = kind(decision), str(decision.get("reason", ""))
-    system = _SYSTEM[asks]
-    if asks == "evaluation":
-        _, user = advice.request(item)
-        return system, f"{user}\n## The reason of the developer\n\n{reason}\n"
-    unit = spec.units[str(decision["unit"])]
+def _failed(item: Mapping[str, object], study: Path) -> str:
+    """The evaluations that the run of a question failed, with their error lines."""
     run = runs.read_run(study / str(item["members"][0]))  # type: ignore[index]
     final = run.final
     errors: dict[str, list[str]] = {}
@@ -301,17 +290,42 @@ def _request(
     lines = []
     for name in sorted({str(n).split("::")[-1] for n in item["names"]}):  # type: ignore[attr-defined]
         lines += [f"- {name}", *(f"    {line}" for line in errors.get(name, []))]
+    return (
+        f"{counted}For each failed test, its name and the error lines:\n\n"
+        + "\n".join(lines)
+    )
+
+
+def _request(
+    spec: RegenSpec,
+    item: Mapping[str, object],
+    decision: Mapping[str, object],
+    study: Path,
+    said: str,
+) -> tuple[str, str]:
+    """The system and the user message of the request for one suggestion."""
+    asks, reason = kind(decision), str(decision.get("reason", ""))
+    system = _SYSTEM[asks]
+    if asks == "evaluation":
+        _, user = advice.request(item)
+        return system, f"{user}\n## The reason of the developer\n\n{reason}\n"
+    unit = spec.units[str(decision["unit"])]
+    failed = (
+        _failed(item, study)
+        if decision["place"] == "coding"
+        else "None: the developer found the gap at a change of the module that no "
+        "evaluation noticed."
+    )
     words = f"\nWhat the records should say: {said}" if said else ""
     user = (
         f"## The records of the unit `{unit.name}` (regen/units/{unit.source.name})\n\n"
         f"{unit.source.read_text('utf-8')}\n"
         "## The public contract of the unit (signatures and docstrings, no bodies)\n\n"
         f"```python\n{public_contract(spec, unit.name).rstrip()}\n```\n\n"
-        "## The evaluations that failed on the rebuild\n\n"
-        f"{counted}For each failed test, its name and the error lines:\n\n"
-        + "\n".join(lines)
-        + "\n\n## The answer of the developer\n\n"
-        f"{_SENTENCE_FOR[str(decision['answer'])]} Reason: {reason}{words}\n"
+        f"## The evaluations that failed on the rebuild\n\n{failed}"
+        "\n\n## The answer of the developer\n\n"
+        f"{_SENTENCE_FOR[str(decision['place']), str(decision['answer'])]} "
+        f"Reason: {reason}{words}\n"
     )
     return system, user
 

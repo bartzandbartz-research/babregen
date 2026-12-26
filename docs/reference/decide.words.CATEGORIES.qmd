@@ -2,4 +2,4 @@
 
 `decide.words.CATEGORIES`
 
-The categories of a failure pattern: what a suggestion can be.
+The verdicts on a failed rebuild: what an advice can say.

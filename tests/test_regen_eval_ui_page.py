@@ -64,8 +64,8 @@ def test_the_page_and_the_terminal_are_one_walk(tmp_path, model, monkeypatch):
 
     def answers(client):
         client.answer(client.asked("plan"), "1")
-        client.answer(client.asked("gate"), "gap", "no test adds")
-        client.answer(client.asked("coding"), "generator", "it subtracts")
+        client.answer(client.asked("gate"), "evaluation-gap", "no test adds")
+        client.answer(client.asked("coding"), "model-gap", "it subtracts")
         client.answer(client.asked("after"), "3")
         client.asked("end")
 
@@ -95,13 +95,13 @@ def test_a_question_takes_one_answer_and_checks_it(tmp_path, model, monkeypatch)
         client.answer(client.asked("plan"), "1")
         gate = client.asked("gate")
         assert client.answer(gate, "no such choice")[0] == 422
-        status, said = client.answer(gate, "gap")
+        status, said = client.answer(gate, "evaluation-gap")
         assert status == 422 and "reason" in said["problem"]
         other = gate | {"turn": gate["turn"] + 1}
-        assert client.answer(other, "gap", "x")[0] == 409
+        assert client.answer(other, "evaluation-gap", "x")[0] == 409
         assert client.asked("gate")["turn"] == gate["turn"]  # still open
-        assert client.answer(gate, "gap", "first")[0] == 200
-        status, said = client.answer(gate, "equivalent", "second")
+        assert client.answer(gate, "evaluation-gap", "first")[0] == 200
+        status, said = client.answer(gate, "harmless", "second")
         assert status == 409 and "answered already" in said["problem"]
         client.asked("coding")
 
@@ -109,7 +109,7 @@ def test_a_question_takes_one_answer_and_checks_it(tmp_path, model, monkeypatch)
     (block,) = tomllib.loads((root / "regen/runs/study/decisions.toml").read_text())[
         "decision"
     ]
-    assert (block["answer"], block["reason"]) == ("gap", "first")
+    assert (block["answer"], block["reason"]) == ("evaluation-gap", "first")
     waiting = "samplepkg: a question waits for you."
     assert calls[:4] == [waiting, "cancelled", waiting, "cancelled"]
 
@@ -135,8 +135,8 @@ def test_a_closed_tab_changes_nothing_and_the_end_is_a_question(
         assert "Model loaded" in later["html"]["talk"]
         assert "Your answer: start this study." in later["html"]["talk"]
         assert "Question 1 of" not in later["html"]["ask"]  # one gate question
-        client.answer(later, "gap", "no test adds")
-        client.answer(client.asked("coding"), "generator", "it subtracts")
+        client.answer(later, "evaluation-gap", "no test adds")
+        client.answer(client.asked("coding"), "model-gap", "it subtracts")
         client.answer(client.asked("after"), "3")
         end = client.asked("end")
         keys = [o["key"] for o in end["state"]["decision"]["options"]]

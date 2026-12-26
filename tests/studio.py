@@ -108,7 +108,9 @@ def studio(tmp_path: Path, monkeypatch):
                         text, status = "", text
                 else:
                     gate = "Decide what they are" in system
-                    text = advice_reply("gap" if gate else "generator", module=[1, 2])
+                    text = advice_reply(
+                        "evaluation-gap" if gate else "model-gap", module=[1, 2]
+                    )
             elif system.startswith(("You write one test", "You propose a new")):
                 fake.suggested.append(body)
                 one_test = system.startswith("You write one test")

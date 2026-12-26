@@ -54,14 +54,14 @@ decisions = ["walk-to-the-next-decision"]
 id = "TALK-3"
 scope = "Terminal"
 invariant = """
-The question comes first, then the advice of the model in at most five lines with the number of
-the choice that it names, or the sentence that there is no usable advice, then the evidence and
+The question comes first, then the advice of the model in at most five lines with the label of
+the verdict that it names, or the sentence that there is no usable advice, then the evidence and
 the choices. An advice for all changes of a place says so."""
 reason = """
 The advice is a proposal to test against the lines below it, so it stands above them and names
-the key to press."""
+the verdict in the words of its choice."""
 evaluations = [
-    "test_the_advice_names_the_number_of_its_choice",
+    "test_the_advice_names_the_label_of_its_verdict",
     "test_a_question_without_usable_advice_says_so",
 ]
 decisions = ["one-advice-counted"]
@@ -70,7 +70,7 @@ decisions = ["one-advice-counted"]
 id = "TALK-4"
 scope = "Terminal"
 invariant = """
-A second answer stands below the first. If it differs, it is shown with the number of its choice
+A second answer stands below the first. If it differs, it is shown with the label of its verdict
 and its reason and the person is told to decide from the lines below. If it is the same, the
 person is told that this is weak support."""
 reason = """

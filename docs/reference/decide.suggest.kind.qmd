@@ -14,14 +14,14 @@ What the answer of a person asks a model for.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                                                                                  |
-|--------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| str    | [str](`str`) | ``evaluation`` for a ``gap`` of the gate, ``sentence`` for ``records`` or ``evaluation`` of a failed rebuild, ``""`` for every other answer. |
+| Name   | Type         | Description                                                                                                                                                      |
+|--------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | ``evaluation`` for an ``evaluation-gap``, ``sentence`` for a ``record-gap`` of either place and for an ``overstrict-evaluation``, ``""`` for every other answer. |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
 from babregen.decide.suggest import kind
 
-print(kind({"place": "gate", "answer": "gap"}))
+print(kind({"place": "gate", "answer": "evaluation-gap"}))
 ```

@@ -209,6 +209,8 @@ def _choices(decision: Mapping) -> str:
     for number, option in enumerate(options, 1):
         hint = escape(option.get("hint", ""))
         hint = hint and f'<span class="hint">{hint}</span>'
+        if example := option.get("example"):
+            hint += f'<span class="hint">Example: {escape(example)}</span>'
         reason = decision.get("needs_reason") and option.get("reason", True)
         label = f'<span class="n">{number}</span> {escape(option["label"])}{hint}'
         buttons.append(
@@ -258,11 +260,10 @@ def ask_html(state: Mapping, turn: int, now: float, elsewhere: int = 0) -> str:
     if total > 1:
         shown.append(_p(f"Question {decision['position']} of {total}", "number"))
     shown.append(_p(decision["question"], "question"))
-    options = decision["options"]
     if "advice" in decision:
-        shown.append(_p(advice_said(decision["advice"], options), "advice"))
+        shown.append(_p(advice_said(decision["advice"]), "advice"))
     if second := decision.get("second"):
-        said = second_said(second, decision.get("differ"), options)
+        said = second_said(second, decision.get("differ"))
         shown.append(_p(said, "advice"))
     if elsewhere:
         shown.append(
