@@ -9,6 +9,7 @@ numbered choices and nothing else. End of input or Ctrl-C at a question leaves i
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import sys
 import textwrap
@@ -16,9 +17,11 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import TextIO
 
-from babregen.walk import Answer
+from babregen.desk import open_in_code
+from babregen.walk import Answer, check
 
 __all__ = ["Terminal"]
 
@@ -120,6 +123,9 @@ class Terminal:
         ```
     """
 
+    go_on = "type babregen again"
+    stay_open = "this terminal open"
+
     def __init__(
         self,
         read: Callable[[str], str] = input,
@@ -136,7 +142,8 @@ class Terminal:
         self.ticker: threading.Thread | None = None
 
     def _print(self, text: str = "") -> None:
-        with self.lock:
+        # a closed terminal must not turn a stop into a crash
+        with self.lock, contextlib.suppress(OSError):
             if self.drawn:  # the running line goes before anything else is printed
                 self.out.write("\r" + " " * self.drawn + "\r")
                 self.drawn = 0
@@ -171,6 +178,10 @@ class Terminal:
             if self.ticker is None or not self.ticker.is_alive():
                 self.ticker = threading.Thread(target=self._tick, daemon=True)
                 self.ticker.start()
+
+    def open(self, path: Path, line: int = 0) -> bool:
+        """Open the file in VS Code, if it is there."""
+        return open_in_code(path, line)
 
     def ask(self, decision: dict[str, object]) -> Answer | None:
         """Print the question with its evidence and read the numbered answer."""
@@ -231,10 +242,9 @@ class Terminal:
                 break
             self._print("Type a number from the list above, then press return.")
         keys = tuple(dict.fromkeys(options[int(t) - 1]["key"] for t in typed))
-        reason = ""
-        if decision.get("needs_reason") and options[int(typed[0]) - 1].get(
-            "reason", True
-        ):
-            while not reason:
-                reason = self.read("Why? One line: ").strip()
-        return Answer(keys[0], reason, keys)
+        answer = Answer(keys[0], "", keys)
+        while check(
+            decision, answer
+        ):  # the choices are right, so the reason is missing
+            answer = Answer(keys[0], self.read("Why? One line: ").strip(), keys)
+        return answer

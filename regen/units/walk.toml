@@ -5,7 +5,7 @@ summary = """
 The driver of babregen without a command: it takes the next step of a study until a person is
 needed, asks the questions through a view and keeps every result in the files of the study."""
 pace = "slow"
-public = ["Answer", "View", "walk"]
+public = ["Answer", "View", "check", "walk"]
 depends_on = [
     "babregen._git",
     "babregen._tools",
@@ -44,6 +44,7 @@ evaluations = [
     "test_the_walk_goes_to_the_first_question_and_a_second_call_goes_on",
     "test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing",
     "test_an_interrupted_run_is_repeated_with_its_seed",
+    "test_a_closed_terminal_records_the_run_as_interrupted",
 ]
 decisions = ["walk-to-the-next-decision"]
 
@@ -135,6 +136,25 @@ evaluations = [
     "test_a_change_asked_singly_can_get_an_advice_of_its_own",
 ]
 decisions = ["one-advice-counted"]
+
+[[intent]]
+id = "WALK-7"
+scope = "walk, View, check"
+invariant = """
+A file is opened through the view alone, and every text that says how to go on takes the words
+of the view. A walk on a project on which another walk works shows the state, starts nothing and
+returns the place busy. check refuses a choice that the question does not offer, several choices
+for a question that takes one, and a missing reason where the choice asks for one."""
+reason = """
+The walk is shown in a terminal and on a page, and later on another machine. A text that names a
+command is wrong on a page, and an editor that the walk starts would open on the screen of the
+machine that runs it. One rule for a valid answer keeps the two views from drifting apart."""
+evaluations = [
+    "test_the_view_opens_the_files_and_says_how_to_go_on",
+    "test_only_one_walk_works_on_a_project",
+    "test_an_answer_is_checked_against_the_question",
+]
+decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]
 ref = "src/babregen/cli.py"

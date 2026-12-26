@@ -34,6 +34,7 @@ class Studio:
         self.advice: list[str | int] = []  # a number is an HTTP status
         self.built: list[str] = []  # the model of each request for a module
         self.advised: list[dict] = []  # the bodies of the requests for advice
+        self.on_build = lambda: None  # called when a module is asked for
 
 
 @contextlib.contextmanager
@@ -90,6 +91,7 @@ def studio(tmp_path: Path, monkeypatch):
                     gate = "Decide what they are" in system
                     text = advice_reply("gap" if gate else "generator", module=[1, 2])
             elif system != "Answer briefly.":
+                fake.on_build()
                 fake.generated += 1
                 fake.built.append(body["model"])
                 module = fake.modules[0]

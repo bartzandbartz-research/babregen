@@ -1,0 +1,12 @@
+{
+  "hash": "792d717363af60b3d7c8fe22574c6294",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: desk.stop_like_ctrl_c\n---\n\n\n\n```python\ndesk.stop_like_ctrl_c()\n```\n\nLet SIGHUP and SIGTERM raise `KeyboardInterrupt`, as Ctrl-C does.\n\nA closed terminal window then records a run that was going as interrupted. The second\nsignal is ignored, so that it cannot cut off that record. A signal that was ignored\nbefore, as under ``nohup``, stays ignored. Only the main thread may call this.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                 | Description                                      |\n|--------|------------------------------------------------------|--------------------------------------------------|\n|        | [Callable](`collections.abc.Callable`)\\[\\[\\], None\\] | Callable[[], None]: What puts the handlers back. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d668f60a .cell execution_count=1}\n``` {.python .cell-code}\nimport signal\n\nfrom babregen.desk import stop_like_ctrl_c\n\nrestore = stop_like_ctrl_c()\ntry:\n    signal.raise_signal(signal.SIGTERM)\nexcept KeyboardInterrupt:\n    print(\"stopped\")\nrestore()\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nstopped\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "desk.stop_like_ctrl_c_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

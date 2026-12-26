@@ -212,10 +212,7 @@ def position(root: Path, *, advises: bool = True) -> Position:
     except (SpecError, ConfigurationError) as exc:
         return Position("fault", f"A file cannot be read: {exc}", root)
     if _git.run(root, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
-        said = (
-            "This project has no git commit yet. Commit its files with git, "
-            "then type babregen again."
-        )
+        said = "This project has no git commit yet. Commit its files with git."
         return Position("fault", said, root, spec, ui)
     files = ("regen/ui.toml", f"regen/decisions/{ui.protocol}.toml")
     planned = ui.plan is not None and ui.plan.units
@@ -232,8 +229,7 @@ def position(root: Path, *, advises: bool = True) -> Position:
         return at(
             "fault",
             f"A control has the wrong verdict: {'; '.join(facts.wrong)}. Repair the "
-            f"evaluations or the module, commit, delete {ui.study_dir}/controls and "
-            "type babregen again.",
+            f"evaluations or the module, commit and delete {ui.study_dir}/controls.",
         )
     if missing := tuple(c.name for c in plan.controls if c.name not in facts.controls):
         return at("controls", f"Next: {len(missing)} controls.", names=missing)

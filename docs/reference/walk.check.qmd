@@ -1,0 +1,30 @@
+# walk.check { #babregen.walk.check }
+
+```python
+walk.check(decision, answer)
+```
+
+What is wrong with `answer` to the question `decision`, or ``""``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                     | Description                                                                                 | Default    |
+|----------|--------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|------------|
+| decision | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The question, with ``options`` and, if it asks for them, ``multiple`` and ``needs_reason``. | _required_ |
+| answer   | [Answer](`babregen.walk.Answer`)                                         | What the person answered.                                                                   | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                |
+|--------|--------------|------------------------------------------------------------|
+| str    | [str](`str`) | One sentence for the person, or ``""`` for a valid answer. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import Answer, check
+
+asked = {"options": [{"key": "gap"}], "needs_reason": True}
+print(check(asked, Answer("gap")))
+print(repr(check(asked, Answer("gap", "no test adds"))))
+```

@@ -65,9 +65,12 @@ Where a study stands and what comes next.
 | [freeze.propose](freeze.propose.qmd#babregen.freeze.propose) | The study that the tool proposes, as the content of ``regen/ui.toml``. |
 | [freeze.freeze](freeze.freeze.qmd#babregen.freeze.freeze) | Write plan and protocol record, commit them and tag the commit. |
 | [walk.walk](walk.walk.qmd#babregen.walk.walk) | Walk the study of the project at `root` until a person is needed or it is complete. |
-| [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study and asks its questions. |
+| [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study, asks its questions and opens its files. |
 | [walk.Answer](walk.Answer.qmd#babregen.walk.Answer) | What a person answered to a question of the walk. |
+| [walk.check](walk.check.qmd#babregen.walk.check) | What is wrong with `answer` to the question `decision`, or ``""``. |
 | [talk.Terminal](talk.Terminal.qmd#babregen.talk.Terminal) | The view of a walk in a terminal. |
+| [desk.open_in_code](desk.open_in_code.qmd#babregen.desk.open_in_code) | Open the file `path` in VS Code, at the line `line` if it is given. |
+| [desk.stop_like_ctrl_c](desk.stop_like_ctrl_c.qmd#babregen.desk.stop_like_ctrl_c) | Let SIGHUP and SIGTERM raise `KeyboardInterrupt`, as Ctrl-C does. |
 
 ## Checks
 

@@ -72,7 +72,7 @@ from babregen.studyfacts import (
 )
 from babregen.studyplan import Control, StudyPlan, write_ui
 
-__all__ = ["Answer", "View", "walk"]
+__all__ = ["Answer", "View", "check", "walk"]
 
 _LOCK = "regen/runs/walk.lock"
 
@@ -104,26 +104,71 @@ class Answer:
 
 
 class View(Protocol):
-    """What shows a study and asks its questions.
+    """What shows a study, asks its questions and opens its files.
+
+    ``go_on`` says in the middle of a sentence how the person goes on after the walk has
+    ended, and ``stay_open`` what has to stay open while it runs.
 
     Examples:
         ```{python}
         from babregen.walk import Answer, View
 
         class Silent:
+            go_on = "call walk again"
+            stay_open = "this program running"
+
             def show(self, state: dict[str, object]) -> None: ...
             def ask(self, decision: dict[str, object]) -> Answer | None: ...
+            def open(self, path: Path, line: int = 0) -> bool: ...
 
         view: View = Silent()
         print(view.ask({}))
         ```
     """
 
+    go_on: str
+    stay_open: str
+
     def show(self, state: dict[str, object]) -> None:
         """Show the state document (`babregen.state.document`)."""
 
     def ask(self, decision: dict[str, object]) -> Answer | None:
         """Ask a question; None leaves it open."""
+
+    def open(self, path: Path, line: int = 0) -> bool:
+        """Show the file `path` to the person in an editor, and say whether it opened."""
+
+
+def check(decision: Mapping[str, object], answer: Answer) -> str:
+    """What is wrong with `answer` to the question `decision`, or ``""``.
+
+    Args:
+        decision: The question, with ``options`` and, if it asks for them, ``multiple``
+            and ``needs_reason``.
+        answer: What the person answered.
+
+    Returns:
+        str: One sentence for the person, or ``""`` for a valid answer.
+
+    Examples:
+        ```{python}
+        from babregen.walk import Answer, check
+
+        asked = {"options": [{"key": "gap"}], "needs_reason": True}
+        print(check(asked, Answer("gap")))
+        print(repr(check(asked, Answer("gap", "no test adds"))))
+        ```
+    """
+    options = {str(o["key"]): o for o in decision["options"]}  # type: ignore[index, attr-defined]
+    picked = answer.picked or (answer.choice,)
+    if not {answer.choice, *picked} <= set(options):
+        return "That is not one of the choices."
+    if len(picked) > 1 and not decision.get("multiple"):
+        return "Choose one of the choices."
+    needed = decision.get("needs_reason") and options[answer.choice].get("reason", True)
+    if needed and not answer.reason.strip():
+        return "Give a reason in one line."
+    return ""
 
 
 def _numbered(*labels: str) -> list[dict[str, str]]:
@@ -402,7 +447,7 @@ class _Walk:
     # -- the places --------------------------------------------------------------
 
     def setup(self) -> bool:
-        self.tell(f"{self.found.headline}\nThen type babregen again.")
+        self.tell(f"{self.found.headline}\nThen {self.view.go_on}.")
         return False
 
     def plan(self) -> bool:
@@ -423,8 +468,7 @@ class _Walk:
             self.tell(
                 "A study starts from committed files, and these have changes: "
                 f"{', '.join(dirty[:5])}{' and more' if len(dirty) > 5 else ''}.\n"
-                "Commit them (or set them aside with git stash), then type babregen "
-                "again.",
+                f"Commit them (or set them aside with git stash), then {self.view.go_on}.",
                 place="fault",
             )
             self.stopped = "fault"
@@ -454,7 +498,7 @@ class _Walk:
             f"The study takes at most {_count(limits.hours, 'hour')}. "
             f"{_time_hint(root, plan)}\n"
             "Before the rebuilds I test your evaluations, which takes some minutes. "
-            "Keep this machine on and this terminal open.\n"
+            f"Keep this machine on and {self.view.stay_open}.\n"
             "Afterwards I ask you about changes of the code that the evaluations did "
             "not notice, and about failed rebuilds, one case of each kind. "
             + (
@@ -489,7 +533,9 @@ class _Walk:
             )
         )
         if answer is None or answer.choice == "4":
-            self.tell("Nothing was changed. Type babregen when you want to go on.")
+            self.tell(
+                f"Nothing was changed. When you want to go on, {self.view.go_on}."
+            )
             return False
         if answer.choice == "2":
             every = [n for n, u in spec.units.items() if u.evaluations]
@@ -506,22 +552,15 @@ class _Walk:
             return True
         if answer.choice == "3":
             path = write_ui(root, proposed)
-            self.open(
-                path,
+            self.view.open(path)
+            self.tell(
                 f"The plan is in {path.relative_to(root)}. Change it and save it, then "
-                "type babregen again. Nothing is frozen yet.",
+                f"{self.view.go_on}. Nothing is frozen yet."
             )
             return False
         tag = freeze(root, proposed, f"{name}, {datetime.now(UTC):%Y-%m-%d}")
         self.tell(f"The study is frozen and committed (git tag {tag}).")
         return True
-
-    def open(self, path: Path, said: str) -> None:
-        """Open a file in the editor, if there is one, and say which file it is."""
-        editor = shutil.which("code")
-        if editor:
-            subprocess.run([editor, "--goto", str(path)], check=False)
-        self.tell(said)
 
     def controls(self) -> bool:
         ui, spec = self.found.ui, self.found.spec
@@ -872,7 +911,8 @@ class _Walk:
             pieces.append("The records and the rebuild:\n" + "\n".join(paths))
         text = "\n\n".join([*pieces, str(asked["question"])])
         case.write_text(text + "\n", encoding="utf-8")
-        self.open(case, f"The whole case is in {case.relative_to(self.root)}.")
+        self.view.open(case)
+        self.tell(f"The whole case is in {case.relative_to(self.root)}.")
 
     def commit_answers(
         self,
@@ -915,7 +955,7 @@ class _Walk:
     def fault(self) -> bool:
         found = self.found
         if found.run is None:
-            self.tell(found.headline)
+            self.tell(f"{found.headline}\nThen {self.view.go_on}.")
             return False
         assert found.ui is not None
         unit, bundle, seed = found.run
@@ -963,8 +1003,7 @@ class _Walk:
                     return self.stopped or self.found.place
             except (SpecError, ConfigurationError, ExternalToolError, OSError) as exc:
                 self.tell(
-                    f"I cannot go on: {exc}\nWhen this is repaired, type babregen "
-                    "again.",
+                    f"I cannot go on: {exc}\nWhen this is repaired, {self.view.go_on}.",
                     place="fault",
                 )
                 return "fault"
@@ -973,14 +1012,16 @@ class _Walk:
 def walk(root: Path, view: View) -> str:
     """Walk the study of the project at `root` until a person is needed or it is complete.
 
-    Only one walk works on a project at a time: a second one shows the state and ends.
+    Only one walk works on a project at a time: a second one shows the state and ends at the
+    place ``busy``.
 
     Args:
         root: The project root.
         view: What shows the study and asks the questions.
 
     Returns:
-        str: The place where the walk stopped, of `babregen.state.PLACES` or ``fault``.
+        str: The place where the walk stopped, of `babregen.state.PLACES`, ``fault`` or
+            ``busy``.
 
     Raises:
         KeyboardInterrupt: If the person stops it; a run that was going is recorded as
@@ -994,6 +1035,8 @@ def walk(root: Path, view: View) -> str:
         from babregen.walk import walk
 
         class Printed:
+            go_on = "call walk again"
+
             def show(self, state):
                 print(state["headline"])
 
@@ -1025,5 +1068,5 @@ def walk(root: Path, view: View) -> str:
                     "running": None,
                 }
             )
-            return str(made["place"])
+            return "busy"
         return _Walk(root, view).go()

@@ -54,6 +54,7 @@ the command runs. ``babregen mutate`` runs the evaluations once per planted muta
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -106,21 +107,30 @@ propagates with its traceback."""
 
 def _walk(args: argparse.Namespace, spec: None) -> int:
     """Run ``babregen`` without a command: the walk, shown in the terminal."""
+    from babregen.desk import stop_like_ctrl_c
     from babregen.talk import Terminal
     from babregen.walk import walk
 
-    root = args.root
-    if root is None:
-        try:
-            root = find_repo_root()
-        except (SpecError, FileNotFoundError):
-            root = Path.cwd()
+    restore = stop_like_ctrl_c()
     try:
-        place = walk(root, Terminal())
+        place = walk(_walk_root(args), Terminal())
     except KeyboardInterrupt:
-        print("\nStopped. Type babregen to continue.")
+        with contextlib.suppress(OSError):  # the terminal may be gone
+            print("\nStopped. Type babregen to continue.")
         return 130
+    finally:
+        restore()
     return 2 if place == "fault" else 0
+
+
+def _walk_root(args: argparse.Namespace) -> Path:
+    """The project of ``--root``, else of the folder above, else the working directory."""
+    if args.root is not None:
+        return args.root
+    try:
+        return find_repo_root()
+    except (SpecError, FileNotFoundError):
+        return Path.cwd()
 
 
 @position(9)

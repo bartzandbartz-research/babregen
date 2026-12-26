@@ -6,7 +6,7 @@ The terminal conversation: what the walk says as lines, one redrawn line while s
 and numbered choices."""
 pace = "slow"
 public = ["Terminal"]
-depends_on = ["babregen.walk"]
+depends_on = ["babregen.desk", "babregen.walk"]
 evaluations = ["tests/test_regen_eval_talk.py"]
 unit_tests = []
 

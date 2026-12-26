@@ -206,8 +206,14 @@ website:
                 file: docs/reference/walk.View.qmd
               - text: "Answer"
                 file: docs/reference/walk.Answer.qmd
+              - text: "check"
+                file: docs/reference/walk.check.qmd
               - text: "Terminal"
                 file: docs/reference/talk.Terminal.qmd
+              - text: "open_in_code"
+                file: docs/reference/desk.open_in_code.qmd
+              - text: "stop_like_ctrl_c"
+                file: docs/reference/desk.stop_like_ctrl_c.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -695,7 +701,10 @@ quartodoc:
         - walk.walk
         - walk.View
         - walk.Answer
+        - walk.check
         - talk.Terminal
+        - desk.open_in_code
+        - desk.stop_like_ctrl_c
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import fcntl
 import shutil
+import signal
+import threading
+import time
 import tomllib
 
 import pytest
@@ -19,12 +22,13 @@ from test_regen_eval_drivers_lms import KEY, SMALL
 from walk_project import UNIT, controls, git, mutation, planned, project, run
 
 from babregen import load_spec, run_checks, state
+from babregen.desk import stop_like_ctrl_c
 from babregen.drivers import lms
 from babregen.limits import Limits
 from babregen.study import read_study, report_markdown
 from babregen.studyfacts import study_changes
 from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
-from babregen.walk import Answer, walk
+from babregen.walk import Answer, check, walk
 
 pytestmark = [
     pytest.mark.regen,
@@ -36,10 +40,18 @@ pytestmark = [
 class Person:
     """A view that answers from a table by the id of the question and keeps the lines."""
 
+    go_on = "type babregen again"
+    stay_open = "this terminal open"
+
     def __init__(self, **answers: str) -> None:
         self.answers = answers
         self.lines: list[str] = []
         self.asked: list[dict] = []
+        self.opened: list = []
+
+    def open(self, path, line=0):
+        self.opened.append(path)
+        return True
 
     def show(self, state):
         self.lines.append(state["headline"])
@@ -180,21 +192,14 @@ def test_only_one_walk_works_on_a_project(tmp_path, model):
     with (root / "regen/runs/walk.lock").open("a") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
         person = Person()
-        walk(root, person)
+        assert walk(root, person) == "busy"
     assert "Another babregen" in person.lines[0] and not person.asked
 
 
-def test_the_whole_case_is_written_and_the_question_asked_again(
-    tmp_path, model, monkeypatch
-):
+def test_the_whole_case_is_written_and_the_question_asked_again(tmp_path, model):
     root = project(tmp_path / "demo")
     small(root, failures=1, runs=1)
     model.modules = [BAD_CALC]
-    monkeypatch.setattr(
-        shutil,
-        "which",
-        lambda name, which=shutil.which: (None if name == "code" else which(name)),
-    )
 
     class Reader(Person):
         def ask(self, decision):
@@ -212,6 +217,7 @@ def test_the_whole_case_is_written_and_the_question_asked_again(
     case = (root / "regen/runs/study/case.txt").read_text()
     assert "What failed" in case and "Why did this rebuild" in case
     assert "The whole case is in regen/runs/study/case.txt." in person.lines
+    assert person.opened == [root / "regen/runs/study/case.txt"] * 2
     assert git(root, "status", "--porcelain") == ""
 
 
@@ -426,3 +432,53 @@ def test_one_run_is_written_in_the_singular_and_a_split_asks_no_reason(tmp_path,
     walk(root, person)
     (split,) = [o for o in person.asked[0]["options"] if o["key"] == "one by one"]
     assert split["reason"] is False
+
+
+def test_the_view_opens_the_files_and_says_how_to_go_on(tmp_path, model):
+    root = project(tmp_path / "demo")
+
+    class Page(Person):
+        go_on = "choose go on"
+        stay_open = "babregen running"
+
+    person = Page(plan="3")
+    assert walk(root, person) == "plan"
+    assert person.opened == [root / "regen/ui.toml"]
+    assert "Keep this machine on and babregen running." in person.asked[0]["question"]
+    said = "\n".join(person.lines)
+    assert "then choose go on." in said and "type babregen" not in said
+    later = Page()  # the plan that was opened is not committed yet
+    assert walk(root, later) == "plan"
+    assert walk(root, Page(plan="4")) == "plan"
+
+
+def test_an_answer_is_checked_against_the_question():
+    options = [{"key": "gap"}, {"key": "one by one", "reason": False}]
+    asked = {"options": options, "needs_reason": True}
+    assert check(asked, Answer("gap", "no test")) == ""
+    assert check(asked, Answer("one by one")) == ""
+    assert "reason" in check(asked, Answer("gap", "  "))
+    assert "not one of" in check(asked, Answer("no", "x"))
+    assert "not one of" in check(asked, Answer("gap", "x", ("gap", "no")))
+    assert "Choose one" in check(asked, Answer("gap", "x", ("gap", "one by one")))
+    assert check(asked | {"multiple": True}, Answer("gap", "x", ("gap",))) == ""
+
+
+def test_a_closed_terminal_records_the_run_as_interrupted(tmp_path, model):
+    root = project(tmp_path / "demo")
+    planned(root, runs=1)
+    main = threading.get_ident()
+
+    def close() -> None:
+        signal.pthread_kill(main, signal.SIGHUP)
+        time.sleep(1)
+
+    model.on_build = close
+    restore = stop_like_ctrl_c()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            walk(root, Person())
+    finally:
+        restore()
+    record = next((root / "regen/runs/study").glob("*-try1/run.toml"))
+    assert tomllib.loads(record.read_text())["abort_class"] == "interrupted"

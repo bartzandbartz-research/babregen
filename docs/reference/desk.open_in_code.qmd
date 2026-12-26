@@ -1,0 +1,32 @@
+# desk.open_in_code { #babregen.desk.open_in_code }
+
+```python
+desk.open_in_code(path, line=0)
+```
+
+Open the file `path` in VS Code, at the line `line` if it is given.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                                | Default    |
+|--------|------------------------|------------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`) | The file.                                                  | _required_ |
+| line   | [int](`int`)           | The line, counted from 1; 0 opens the file without a line. | `0`        |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                              |
+|--------|----------------|----------------------------------------------------------|
+| bool   | [bool](`bool`) | Whether the command ``code`` is there and took the file. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from unittest import mock
+
+from babregen.desk import open_in_code
+
+with mock.patch("shutil.which", return_value=None):
+    print(open_in_code(Path("calc.py"), 3))
+```

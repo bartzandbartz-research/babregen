@@ -6,7 +6,8 @@ walk.walk(root, view)
 
 Walk the study of the project at `root` until a person is needed or it is complete.
 
-Only one walk works on a project at a time: a second one shows the state and ends.
+Only one walk works on a project at a time: a second one shows the state and ends at the
+place ``busy``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -17,9 +18,9 @@ Only one walk works on a project at a time: a second one shows the state and end
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                |
-|--------|--------------|----------------------------------------------------------------------------|
-| str    | [str](`str`) | The place where the walk stopped, of `babregen.state.PLACES` or ``fault``. |
+| Name   | Type         | Description                                                                          |
+|--------|--------------|--------------------------------------------------------------------------------------|
+| str    | [str](`str`) | The place where the walk stopped, of `babregen.state.PLACES`, ``fault`` or ``busy``. |
 
 ## Raises {.doc-section .doc-section-raises}
 
@@ -36,6 +37,8 @@ from tempfile import TemporaryDirectory
 from babregen.walk import walk
 
 class Printed:
+    go_on = "call walk again"
+
     def show(self, state):
         print(state["headline"])
 

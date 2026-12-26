@@ -4,7 +4,10 @@
 walk.View()
 ```
 
-What shows a study and asks its questions.
+What shows a study, asks its questions and opens its files.
+
+``go_on`` says in the middle of a sentence how the person goes on after the walk has
+ended, and ``stay_open`` what has to stay open while it runs.
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -12,8 +15,12 @@ What shows a study and asks its questions.
 from babregen.walk import Answer, View
 
 class Silent:
+    go_on = "call walk again"
+    stay_open = "this program running"
+
     def show(self, state: dict[str, object]) -> None: ...
     def ask(self, decision: dict[str, object]) -> Answer | None: ...
+    def open(self, path: Path, line: int = 0) -> bool: ...
 
 view: View = Silent()
 print(view.ask({}))
@@ -24,6 +31,7 @@ print(view.ask({}))
 | Name | Description |
 | --- | --- |
 | [ask](#babregen.walk.View.ask) | Ask a question; None leaves it open. |
+| [open](#babregen.walk.View.open) | Show the file `path` to the person in an editor, and say whether it opened. |
 | [show](#babregen.walk.View.show) | Show the state document (`babregen.state.document`). |
 
 ### ask { #babregen.walk.View.ask }
@@ -33,6 +41,14 @@ walk.View.ask(decision)
 ```
 
 Ask a question; None leaves it open.
+
+### open { #babregen.walk.View.open }
+
+```python
+walk.View.open(path, line=0)
+```
+
+Show the file `path` to the person in an editor, and say whether it opened.
 
 ### show { #babregen.walk.View.show }
 

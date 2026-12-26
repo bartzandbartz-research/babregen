@@ -8,6 +8,7 @@ loaded. The commands of the babregen.commands package are found without a list."
 pace = "slow"
 public = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
 depends_on = [
+    "babregen.desk",
     "babregen.talk",
     "babregen.walk",
     "babregen._tools",
