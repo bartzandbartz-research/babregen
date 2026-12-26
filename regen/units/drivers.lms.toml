@@ -19,7 +19,7 @@ unit_tests = []
 id = "LMS-1"
 scope = "ready, Loaded, KNOWN, DEFAULT_MODEL, Known"
 invariant = """
-ready leaves the model loaded with at least 65,536 tokens of context and returns its identifier,
+ready leaves the model loaded with at least 131,072 tokens of context and returns its identifier,
 its build, the SHA-256 of its weights, the context length and the address of the server, which it
 starts if it does not run. A model that is loaded already is not loaded again. The hash of a model
 in one file is that of the file, else that of the manifest of its files. A line is said for the

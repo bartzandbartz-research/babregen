@@ -41,10 +41,10 @@ command line (``mutate``, ``score``) and of ``local --score-timeout``. The libra
 functions that run pytest have no default."""
 
 
-CONTEXT_LENGTH = 65536
+CONTEXT_LENGTH = 131072
 """The context length, in tokens, that the model is loaded with."""
 
-MAX_TOKENS = 32768
+MAX_TOKENS = 65536
 """The output budget of one code session, in tokens, the reasoning of the model included."""
 
 SESSION_TIMEOUT = 3600.0

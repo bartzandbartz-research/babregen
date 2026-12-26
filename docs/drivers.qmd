@@ -155,7 +155,7 @@ needs LM Studio, and asks nothing when all is in place:
 1. It finds the command `lms` of LM Studio and starts its server if it does not run.
 2. It compares the memory of the machine with what the model needs (96 GB for
    `mistral-5-nano`, the model that the tool works with).
-3. It finds the model on the disk and loads it with a context of 65,536 tokens, unless it
+3. It finds the model on the disk and loads it with a context of 131,072 tokens, unless it
    is loaded already.
 4. It hashes the weights, once for each file (`~/.cache/babregen/models.json`): the
    SHA-256 of the file for a model in one file, else that of the manifest, one line
@@ -183,7 +183,7 @@ a terminal; elsewhere the command stops and says so.
 
 : Options of `run`. {#tbl-local-options}
 
-A session has an output budget of 32,768 tokens, the reasoning included, and samples with
+A session has an output budget of 65,536 tokens, the reasoning included, and samples with
 temperature 0.7, top-p 0.8 and top-k 20. A repair prompt shows at most 12,000 characters
 of failures.
 

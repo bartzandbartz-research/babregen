@@ -715,7 +715,7 @@ PROTOCOL = "why-add"  # the active decision record of the sample repository
 DEAD = "http://127.0.0.1:9"  # nothing listens there
 
 
-def loaded_as(model, sha=SHA, context_length=65536, endpoint=DEAD):
+def loaded_as(model, sha=SHA, context_length=131072, endpoint=DEAD):
     """`lms.ready`, replaced by a model that is loaded already at `endpoint`."""
     wanted = lms.KNOWN[lms.DEFAULT_MODEL]
     found = lms.Loaded(wanted, model, "", sha, context_length, endpoint, 1.0)
@@ -1207,9 +1207,9 @@ def test_local_end_to_end_generate_and_repair(git_repo, tmp_path, capsys):
     )
     assert generator["endpoint"] == server.url + "/v1/chat/completions"
     assert generator["reasoning"] == "as the server applies it"
-    assert generator["max_tokens"] == 32768 and generator["seed"] == 10
+    assert generator["max_tokens"] == 65536 and generator["seed"] == 10
     assert run["inputs"]["bundle"] == "full"
-    assert generator["model_sha256"] == SHA and generator["context_length"] == 65536
+    assert generator["model_sha256"] == SHA and generator["context_length"] == 131072
     assert "served" not in generator and generator["failure_chars"] == 12000
     assert len(run["tool"]["packages_sha256"]) == 64
     assert [s["kind"] for s in run["session"]] == ["generate", "repair"]

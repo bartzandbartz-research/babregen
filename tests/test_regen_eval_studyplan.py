@@ -372,7 +372,7 @@ def test_the_boundaries_of_the_sampling_are_accepted():
 
 def test_a_filled_generator_has_the_defaults_of_a_run():
     made = config.Generator(model="m", top_k=40).filled()
-    assert (made.max_tokens, made.session_timeout) == (32768, 3600)
+    assert (made.max_tokens, made.session_timeout) == (65536, 3600)
     assert (made.temperature, made.top_p, made.top_k) == (0.7, 0.8, 40)
     assert made.score_timeout == 120
     assert (made.model, made.model_sha256, made.context_length) == ("m", "", None)

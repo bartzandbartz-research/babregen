@@ -89,7 +89,7 @@ def test_a_session_posts_one_chat_request(tmp_path):
             {"role": "system", "content": "SYSTEM"},
             {"role": "user", "content": "USER"},
         ],
-        "max_tokens": 32768,
+        "max_tokens": 65536,
         "temperature": 0.7,
         "top_p": 0.8,
         "top_k": 20,

@@ -106,14 +106,16 @@ decisions = ["tools-provenance"]
 id = "TLS-9"
 scope = "CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT, SUMMARY_TOKENS"
 invariant = """
-CONTEXT_LENGTH is 65536, the context length that a model is loaded with. MAX_TOKENS is 32768,
+CONTEXT_LENGTH is 131072, the context length that a model is loaded with. MAX_TOKENS is 65536,
 the output budget of a code session, and SESSION_TIMEOUT 3600, the seconds that its answer may
 take. ENDPOINT is http://127.0.0.1:1234, the model server of this machine. SUMMARY_TOKENS is
 32768, the default of `report --summary-tokens` and of `summarise`."""
 reason = """
-The owner raised the sizes for new studies on 2026-12-23: a reasoning model spends most of a
-reply on reasoning, and a short reply held no answer. One name for each value makes the next
-change one line."""
+A reasoning model spends most of a reply on reasoning, and a reply that the budget cuts off
+holds no answer. In a test on 2026-12-26 three rebuilds of one unit needed 35,132 to 44,084
+tokens, so under a budget of 32,768 the first attempt was cut off and needed a repair. The
+context holds the prompt and that budget. One name for each value makes the next change one
+line."""
 evaluations = ["test_the_sizes_for_a_new_study_are_named_once"]
 decisions = ["tools-provenance"]
 

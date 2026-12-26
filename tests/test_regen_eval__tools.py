@@ -62,7 +62,7 @@ def test_the_default_timeout_is_120_seconds():
 
 def test_the_sizes_for_a_new_study_are_named_once():
     sizes = (_tools.CONTEXT_LENGTH, _tools.MAX_TOKENS, _tools.SUMMARY_TOKENS)
-    assert sizes == (65536, 32768, 32768)
+    assert sizes == (131072, 65536, 32768)
     assert _tools.SESSION_TIMEOUT == 3600
     assert _tools.ENDPOINT == "http://127.0.0.1:1234"
 

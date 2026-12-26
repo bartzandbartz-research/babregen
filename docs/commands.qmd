@@ -1110,8 +1110,8 @@ The table `[plan.generator]` names the generator that the protocol record fixes 
 model = "mistralai/mistral-5-nano-preview"
 model_variant = "mistralai/mistral-5-nano-preview@bf16"
 model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
-context_length = 65536
-max_tokens = 32768
+context_length = 131072
+max_tokens = 65536
 session_timeout = 3600
 temperature = 0.7
 top_p = 0.8
