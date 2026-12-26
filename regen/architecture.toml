@@ -71,6 +71,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # account (decision account-in-place-of-the-report) computes the numbers of a study and says them
 # in fixed sentences; it imports no driver, so it cannot call a model. chart draws the runs of a
 # study for the account and the page and imports nothing of babregen.
+# changes makes the planned changes of a study on a copy of the project and says what is left
+# of them; the walk rebuilds, and it imports no driver.
 # limits (decision stopping-rule) is the stopping rule of a study; it imports nothing of babregen.
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
@@ -85,6 +87,7 @@ sample = []
 scan = ["spec"]
 limits = []
 chart = []
+changes = ["_git", "_tools", "graph", "judge", "spec", "studyfacts", "studyplan"]
 account = ["_git", "_tools", "chart", "decide", "limits", "spec", "studyfacts", "studyplan"]
 checks = ["_git", "_tools", "context", "graph", "scan", "spec"]
 events = []
@@ -98,7 +101,7 @@ reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
 cli = ["_tools", "commands", "desk", "drivers", "jsonout", "mutation", "spec", "talk", "ui", "walk"]
-walk = ["_git", "_tools", "account", "chart", "commands", "decide", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
+walk = ["_git", "_tools", "account", "changes", "chart", "commands", "decide", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
 desk = []
 ui = ["_tools", "chart", "desk", "walk"]
 talk = ["desk", "walk"]
@@ -112,4 +115,4 @@ observe = ["_pytest_runner", "_tools", "judge", "spec", "write"]
 studyplan = ["_tools", "context", "limits", "spec"]
 studyfacts = ["_git", "_tools", "limits", "studyplan"]
 freeze = ["_git", "_tools", "checks", "graph", "limits", "spec", "studyplan", "write"]
-state = ["__init__", "_git", "_tools", "account", "decide", "limits", "spec", "start", "studyfacts", "studyplan"]
+state = ["__init__", "_git", "_tools", "account", "changes", "decide", "limits", "spec", "start", "studyfacts", "studyplan"]

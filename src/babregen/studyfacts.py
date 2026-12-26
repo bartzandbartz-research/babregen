@@ -12,6 +12,7 @@ committed. Nothing below ``sealed/`` is opened.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tomllib
@@ -21,12 +22,13 @@ from datetime import datetime
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError
+from babregen._tools import ConfigurationError, read_toml
 from babregen.limits import Limits, course
 from babregen.studyplan import Arm, StudyPlan, strict_keys
 
 __all__ = [
     "ACCOUNT",
+    "CHANGE_DIR",
     "DEVIATIONS",
     "Results",
     "StudyFacts",
@@ -38,6 +40,7 @@ __all__ = [
     "left_out_id",
     "outcomes",
     "past_stop",
+    "planned_changes",
     "read_deviations",
     "read_found",
     "reproduction",
@@ -392,6 +395,71 @@ def reproduction(run: Mapping[str, object], again: Mapping[str, object] | None) 
 
 ACCOUNT = ("account.json", "account.md", "account.svg")
 """The files of the account of a study, directly below the study directory."""
+
+CHANGE_DIR = "change"
+"""The directory of the planned changes and their rebuilds, below the study directory."""
+
+
+def planned_changes(study: Path, plan: StudyPlan) -> list[dict]:
+    """The planned changes of a study with what was found when they were carried out.
+
+    Args:
+        study: The study directory.
+        plan: The plan of the study.
+
+    Returns:
+        list[dict]: One for each change, with ``name``, the units ``expected`` to be
+            stale, the units ``stale`` after the change (None before it is made) and the
+            ``rebuilds`` that have a result, each with ``unit`` and ``accepted``; that is
+            None for a unit whose every try was aborted.
+
+    Raises:
+        ConfigurationError: If a run record cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.studyfacts import planned_changes
+        from babregen.studyplan import Change, StudyPlan
+
+        print(planned_changes(Path("s"), StudyPlan(changes=(Change("1-outside"),))))
+        ```
+    """
+    made = []
+    for change in plan.changes:
+        directory = study / CHANGE_DIR / change.name
+        note = directory / "stale.json"
+        stale = (
+            json.loads(note.read_text(encoding="utf-8"))["stale"]
+            if note.is_file()
+            else None
+        )
+        runs: dict[str, list[dict]] = {}
+        for path in sorted(directory.glob("*/run.toml")):
+            record = read_toml(path)
+            runs.setdefault(str(record.get("unit")), []).append(record)
+        rebuilds = []
+        for unit in change.stale:
+            listed = runs.get(unit.split(".", 1)[-1], [])
+            done = [r for r in listed if r.get("status") == "completed"]
+            aborted = sum(
+                r.get("status") == "aborted" and r.get("abort_class") != "interrupted"
+                for r in listed
+            )
+            if done or aborted >= (plan.tries or 3):
+                accepted = done[0].get("accepted") is True if done else None
+                rebuilds.append({"unit": unit, "accepted": accepted})
+        made.append(
+            {
+                "name": change.name,
+                "expected": list(change.stale),
+                "stale": stale,
+                "rebuilds": rebuilds,
+            }
+        )
+    return made
+
 
 DEVIATIONS = "deviations.toml"
 """The file of the deviations that a person recorded, directly below the study directory."""

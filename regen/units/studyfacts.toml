@@ -27,6 +27,8 @@ public = [
     "verdict_of",
     "ACCOUNT",
     "failed_runs",
+    "CHANGE_DIR",
+    "planned_changes",
 ]
 depends_on = [
     "babregen._git",
@@ -156,4 +158,8 @@ kind = "test"
 
 [[consumers]]
 ref = "src/babregen/account.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/changes.py"
 kind = "code"

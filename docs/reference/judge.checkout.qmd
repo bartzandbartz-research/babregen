@@ -1,0 +1,35 @@
+# judge.checkout { #babregen.judge.checkout }
+
+```python
+judge.checkout(root, rev)
+```
+
+A detached worktree of `rev` in a temporary directory outside the repository.
+
+It yields the project inside the worktree: the worktree is of the whole repository,
+and a project in a subfolder of it is ``<worktree>/<prefix>``.
+
+No hook of the repository runs when it is created. It is removed on exit however the
+candidate left it; a removal that git refuses is not an error, the directory is
+deleted and the registration pruned.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                                            | Default    |
+|--------|------------------------|------------------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | Project root (the repository root, or a folder inside the repository). | _required_ |
+| rev    | [str](`str`)           | The commit to check out.                                               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                      |
+|--------|--------------------------------------------------------------------|----------------------------------------------------------------------------------|
+|        | [Generator](`collections.abc.Generator`)\[[Path](`pathlib.Path`)\] | AbstractContextManager[Path]: Entering it gives the project inside the worktree. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import checkout
+
+print(checkout.__name__)  # `scratch_worktree` shows it with a repository
+```

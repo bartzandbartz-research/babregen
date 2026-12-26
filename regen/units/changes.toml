@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The planned changes of a study: each patch of changes/ is committed in a scratch worktree under
+a tag, the units whose nodes it changes are noted, and the units that the plan names are listed
+for one rebuild each from that commit. No branch moves."""
+pace = "slow"
+public = ["apply_change", "changes_left", "next_rebuild", "on_first_machine"]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.graph",
+    "babregen.judge",
+    "babregen.spec",
+    "babregen.studyfacts",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_changes.py"]
+unit_tests = []
+
+[[intent]]
+id = "CHG-1"
+scope = "apply_change"
+invariant = """
+A change is applied to a scratch worktree of HEAD and committed there under the tag
+babregen-STUDY-change-NAME: HEAD, the branch and every file of the project but
+DIR/change/NAME/stale.json stay as they are, also when the project is a subfolder of its
+repository. stale.json names that commit and the units of the plan whose nodes differ after
+the change, and a change that is noted there is not made again. A patch that does not apply is
+refused and nothing is noted."""
+reason = """
+A change that is committed on the branch would mix with the accepted suggestions and spoil the
+comparison of a follow-up study. In a subfolder git apply skips every path of a patch without a
+word."""
+evaluations = [
+    "test_a_planned_change_leaves_the_branch_as_it_is",
+    "test_a_patch_that_does_not_apply_is_refused",
+]
+decisions = ["planned-changes-are-made-on-a-copy"]
+
+[[intent]]
+id = "CHG-2"
+scope = "changes_left, next_rebuild, on_first_machine"
+invariant = """
+Each unit that the plan names for a change is rebuilt once from the commit of the change, with
+the first model and the first seed of the plan; a unit is tried again only after aborted runs,
+at most as often as the plan allows. The results lie below DIR/change/NAME/ and are in no arm
+of the study."""
+reason = """
+The study asks what the records name after a change and whether these units can still be
+rebuilt. A second rebuild would be a new question."""
+evaluations = ["test_a_walk_rebuilds_from_the_changes_and_the_account_counts_them"]
+decisions = ["planned-changes-are-made-on-a-copy"]
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+note = "changes_left"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+note = "apply_change and next_rebuild"

@@ -44,6 +44,7 @@ from babregen.studyfacts import (
     hours_used,
     outcomes,
     past_stop,
+    planned_changes,
     read_deviations,
 )
 from babregen.studyplan import UiConfig, model_tag
@@ -377,6 +378,7 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
                 if b.get("place") in ("gate", "coding")
             )
         ),
+        "changes": planned_changes(study, plan),
         "recheck": _rechecked(study, ui),
         "failures": _failures(study, facts, ui, made["units"]),  # type: ignore[arg-type]
         "checks": {
@@ -733,6 +735,37 @@ def closing(n: Mapping) -> str:
     return "\n".join(lines)
 
 
+def _changed(n: Mapping) -> list[str]:
+    """What the planned changes of the study made stale and how their rebuilds ended."""
+    made = [c for c in n["changes"] if c["stale"] is not None]
+    if not made:
+        return []
+    wrong = [c for c in made if set(c["stale"]) != set(c["expected"])]
+    ended = [r["accepted"] for c in made for r in c["rebuilds"]]
+    accepted, aborted = ended.count(True), ended.count(None)
+    lines = [
+        "A planned change is a patch of your project, made on a copy after the rebuilds.",
+        (
+            f"{len(made) - len(wrong)} of {_many(len(made), 'change')} named exactly "
+            "the expected units."
+        ),
+    ]
+    if judged := len(ended) - aborted:
+        lines.append(
+            f"{accepted} of {_many(judged, 'rebuild')} of these units "
+            f"{'was' if accepted == 1 else 'were'} accepted."
+        )
+    if aborted:
+        lines.append(f"Rebuilds that were aborted on every try: {aborted}.")
+    for c in wrong:
+        expected, stale = (
+            ", ".join(short_name(u) for u in c[key]) or "no unit"
+            for key in ("expected", "stale")
+        )
+        lines.append(f"- {c['name']}: expected {expected}, made stale {stale}.")
+    return lines
+
+
 def _checked(n: Mapping) -> list[str]:
     c, controls = n["checks"], n["controls"]
     lines = [
@@ -805,6 +838,8 @@ def text(n: Mapping) -> str:
                 [f"Before the questions, a model gave its advice. {advice}"],
             )
         )
+    if changed := _changed(n):
+        parts.append(("The planned changes", changed))
     if suggested := _suggested(n):
         parts.append(("The suggestions", suggested))
     parts += [

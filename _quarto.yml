@@ -322,6 +322,8 @@ website:
                 file: docs/reference/graph.changed_nodes.qmd
               - text: "recorded_nodes"
                 file: docs/reference/graph.recorded_nodes.qmd
+              - text: "of_a_change"
+                file: docs/reference/graph.of_a_change.qmd
               - text: "stale_units"
                 file: docs/reference/graph.stale_units.qmd
               - text: "regeneration_order"
@@ -436,6 +438,8 @@ website:
                 file: docs/reference/judge.run_dependents.qmd
               - text: "scratch_worktree"
                 file: docs/reference/judge.scratch_worktree.qmd
+              - text: "checkout"
+                file: docs/reference/judge.checkout.qmd
               - text: "base_commit"
                 file: docs/reference/judge.base_commit.qmd
               - text: "head_state"
@@ -634,6 +638,14 @@ website:
                 file: docs/reference/chart.row.qmd
               - text: "chart.short_name"
                 file: docs/reference/chart.short_name.qmd
+              - text: "changes.apply_change"
+                file: docs/reference/changes.apply_change.qmd
+              - text: "changes.changes_left"
+                file: docs/reference/changes.changes_left.qmd
+              - text: "changes.next_rebuild"
+                file: docs/reference/changes.next_rebuild.qmd
+              - text: "changes.on_first_machine"
+                file: docs/reference/changes.on_first_machine.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -750,6 +762,10 @@ quartodoc:
         - state.write
         - freeze.propose
         - freeze.freeze
+        - changes.apply_change
+        - changes.changes_left
+        - changes.next_rebuild
+        - changes.on_first_machine
         - walk.walk
         - walk.View
         - walk.Answer
@@ -817,6 +833,7 @@ quartodoc:
         - graph.build_graph
         - graph.changed_nodes
         - graph.recorded_nodes
+        - graph.of_a_change
         - graph.stale_units
         - graph.regeneration_order
         - graph.to_json
@@ -901,6 +918,7 @@ quartodoc:
         - judge.collect_evaluations
         - judge.run_dependents
         - judge.scratch_worktree
+        - judge.checkout
         - judge.base_commit
         - judge.head_state
         - judge.base_inputs

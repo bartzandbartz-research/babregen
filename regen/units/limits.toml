@@ -183,3 +183,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/freeze.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_changes.py"
+kind = "code"

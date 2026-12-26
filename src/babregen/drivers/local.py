@@ -823,6 +823,7 @@ def rebuild(
     out: Path | None = None,
     python: Path | None = None,
     say: Callable[[str], None] = print,
+    base: str = "",
 ) -> int:
     """Regenerate one unit with a local model in short sessions and score the result.
 
@@ -842,6 +843,8 @@ def rebuild(
         out: The run directory, which must not exist or be empty.
         python: The interpreter that scores candidates.
         say: What takes the lines about the run.
+        base: The commit whose records and module are used; ``HEAD`` of a clean working
+            tree if empty.
 
     Returns:
         int: 0 if `babregen.judge.accept` accepts the final module, 1 if not, 2 if the
@@ -895,7 +898,7 @@ def rebuild(
         )
     root = spec.root
     interpreter = resolve_python(root, python)
-    base = base_commit(root)
+    base = _git.commit_of(root, base) if base else base_commit(root)
     allowed_texts = read_allowed(root, base, allow)
     started = utc_now()
     given = out

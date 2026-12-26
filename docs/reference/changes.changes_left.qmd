@@ -1,0 +1,39 @@
+# changes.changes_left { #babregen.changes.changes_left }
+
+```python
+changes.changes_left(root, study_dir, plan)
+```
+
+The planned changes that are not carried out to the end, in the order of the plan.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                        | Description                                 | Default    |
+|-----------|---------------------------------------------|---------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                      | The project root.                           | _required_ |
+| study_dir | [str](`str`)                                | The study directory below the project root. | _required_ |
+| plan      | [StudyPlan](`babregen.studyplan.StudyPlan`) | The plan of the study.                      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                                                   |
+|--------|---------------------------------------|-------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: Their names; none on a machine that does not carry them out. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                           |
+|--------|------------------------------------------------------------|---------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a file of a change cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.changes import changes_left
+from babregen.studyplan import Change, StudyPlan
+
+plan = StudyPlan(changes=(Change("1-outside"),))
+print(changes_left(Path("."), "no-study", plan))
+```

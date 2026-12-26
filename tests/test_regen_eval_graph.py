@@ -337,3 +337,11 @@ def test_recorded_nodes_skips_a_run_with_the_contract_bundle(tmp_path):
     text = path.read_text(encoding="utf-8")
     path.write_text(text.replace("[inputs]\n", '[inputs]\nbundle = "contract"\n'))
     assert recorded_nodes(spec) == {CALC: ("regen/runs/a/run.toml", {"a:x": "1"})}
+
+
+def test_recorded_nodes_skips_the_rebuild_of_a_planned_change(tmp_path):
+    root = two_units(tmp_path)
+    spec = load_spec(root)
+    run_record(root, "a", "2026-01-01T00:00:00Z", {"a:x": "1"})
+    run_record(root, "study/change/c/b", "2026-01-02T00:00:00Z", {"a:x": "2"})
+    assert recorded_nodes(spec) == {CALC: ("regen/runs/a/run.toml", {"a:x": "1"})}

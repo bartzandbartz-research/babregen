@@ -28,6 +28,7 @@ public = [
 depends_on = [
     "babregen._git",
     "babregen.account",
+    "babregen.changes",
     "babregen.chart",
     "babregen._tools",
     "babregen.commands.add_deviation",
@@ -412,3 +413,7 @@ reason = """
 A gap is shown to be real if a rebuild that passed before fails the new evaluation."""
 evaluations = ["test_accepted_rebuilds_are_scored_against_the_new_evaluations"]
 decisions = ["suggestions-close-the-loop"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_changes.py"
+kind = "code"

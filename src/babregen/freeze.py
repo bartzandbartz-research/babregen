@@ -131,6 +131,20 @@ def propose(
     )
 
 
+def _changes_clause(plan: StudyPlan) -> str:
+    if not plan.changes:
+        return ""
+    named = ", ".join(
+        f"{c.name} ({' and '.join(c.stale) or 'no unit'})" for c in plan.changes
+    )
+    return (
+        " Then each planned change is applied as a patch to a copy of the project, with "
+        "the units that it is expected to make stale in brackets: "
+        f"{named}. Each of these units is rebuilt once from the changed copy with seed "
+        f"{plan.limits.first_seed} and the first model; these runs are in no arm."
+    )
+
+
 def _protocol(plan: StudyPlan) -> str:
     """Ten numbered clauses in one paragraph, from the plan; a deviation names one."""
     made, limits = plan.generator or Generator().filled(), plan.limits
@@ -179,7 +193,8 @@ def _protocol(plan: StudyPlan) -> str:
             "counting an interrupted one. A seed that stays aborted is left out only by a "
             "written deviation."
         ),
-        "Every final module is scored again, and another result stops the study.",
+        "Every final module is scored again, and another result stops the study."
+        + _changes_clause(plan),
         (
             "Surviving mutants are rated by place and failed runs of the full bundle by kind "
             f"of failure, one case for each of the {KINDS_ASKED} kinds of a unit with the "

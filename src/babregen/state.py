@@ -27,6 +27,7 @@ import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen i
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
 from babregen.account import counts
+from babregen.changes import changes_left
 from babregen.decide.answers import Answers, read
 from babregen.decide.items import coding_items, gate_items
 from babregen.decide.suggest import GO, pending, unscored
@@ -61,6 +62,7 @@ PLACES = (
     "mutation",
     "rebuilds",
     "rescore",
+    "changes",
     "archive",
     "advice",
     "gate",
@@ -247,6 +249,8 @@ def position(root: Path, *, advises: bool = True) -> Position:
         )
     if left := tuple(name for name in facts.verdicts if name not in facts.kept):
         return at("rescore", "Next: score every final module again.", names=left)
+    if left := changes_left(root, ui.study_dir, plan):
+        return at("changes", "Next: try the planned changes.", names=left)
     if changed := tuple(study_changes(root, ui.study_dir)):
         return at("archive", "Next: commit the results.", names=changed)
     stored = read(study)

@@ -254,6 +254,7 @@ drivers.local.rebuild(
     out=None,
     python=None,
     say=print,
+    base='',
 )
 ```
 
@@ -276,6 +277,7 @@ Regenerate one unit with a local model in short sessions and score the result.
 | out       | [Path](`pathlib.Path`) \| None                                   | The run directory, which must not exist or be empty.                                                                           | `None`     |
 | python    | [Path](`pathlib.Path`) \| None                                   | The interpreter that scores candidates.                                                                                        | `None`     |
 | say       | [Callable](`collections.abc.Callable`)\[\[[str](`str`)\], None\] | What takes the lines about the run.                                                                                            | `print`    |
+| base      | [str](`str`)                                                     | The commit whose records and module are used; ``HEAD`` of a clean working tree if empty.                                       | `''`       |
 
 #### Returns {.doc-section .doc-section-returns}
 

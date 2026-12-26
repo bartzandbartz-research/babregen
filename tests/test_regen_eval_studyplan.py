@@ -418,9 +418,15 @@ stale = ["samplepkg.core.calc"]
 
 
 def test_the_plan_may_name_the_changes_after_the_runs(tmp_path):
-    """The report compares what `babregen stale` names after a change with what the
-    protocol expects. Without the key the expectation is prose that no step can read."""
+    """The walk compares what the records call stale after a change with what the plan
+    expects, and a change that names no patch file is refused before the study starts.
+    """
     _ui(tmp_path, HEAD + PLAN + CHANGES)
+    with pytest.raises(ConfigurationError, match="no file changes/1-outside.patch"):
+        config.load_ui(tmp_path)
+    for name in ("1-outside", "2-unit"):
+        (tmp_path / "changes").mkdir(exist_ok=True)
+        (tmp_path / f"changes/{name}.patch").write_text("")
     plan = config.load_ui(tmp_path).plan
     assert plan.changes == (
         config.Change("1-outside", ()),

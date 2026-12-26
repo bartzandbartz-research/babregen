@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Draft: written by an agent on 2026-12-26 with the build of stage 4 of babregen 4.0, from the
+# design of that stage. The owner has not read this text, and no name stands under it.
+
+title = "The planned changes of a study are made on a copy, and the walk counts them"
+date = 2026-12-26
+status = "active"
+approved_by = "not yet approved (draft of an agent, 2026-12-26)"
+driver = """
+A plan could name changes and the units that each should make stale, and nothing carried one
+out. A change that is committed on the branch mixes with the accepted suggestions."""
+decision = """
+(1) A change is the patch changes/NAME.patch of the project. A plan that names a change without
+this file is refused. (2) After the runs, the walk applies each patch to a scratch worktree,
+commits it there under a tag and moves no branch. The units whose nodes differ are the units
+that the records call stale; no model is asked. (3) Each unit that the plan names is rebuilt
+once from that commit, with the first model and the first seed. (4) The results lie below the
+study directory, are in no arm, are not the newest run of their unit for babregen check and
+babregen stale, and the account counts them."""
+evidence = ["file:src/babregen/changes.py"]
+
+[[alternatives]]
+option = "commit the changes on the branch, as in 3.x"
+rejected_because = "they would mix with the accepted suggestions and spoil the comparison before against after"
+
+[[alternatives]]
+option = "leave the changes to git apply, babregen stale and babregen run by hand"
+rejected_because = "the account could not count them"

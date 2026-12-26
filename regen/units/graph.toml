@@ -23,6 +23,7 @@ public = [
     "to_json",
     "to_mermaid",
     "unit_nodes",
+    "of_a_change",
 ]
 depends_on = ["babregen.context", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_graph.py"]
@@ -118,7 +119,8 @@ For each unit the node hashes of its newest run are read from regen/runs: a run 
 status is completed, its unit is the stem of the unit record and its table inputs has the lists
 nodes and nodes_sha256 of equal length. The newest run has the greatest started, and equal times
 go by path. A run record that does not parse, an aborted run, a run with the contract bundle
-(inputs.bundle) and a run without node hashes are skipped."""
+(inputs.bundle), a run of a planned change of a study (of_a_change: it judged a changed copy) and
+a run without node hashes are skipped."""
 reason = """
 The comparison must use the hashes of the run whose verdict is cited. An aborted run judged
 nothing, and a run of an older version recorded no nodes: counting either would compare against
@@ -126,6 +128,7 @@ the wrong evidence."""
 evaluations = [
     "test_recorded_nodes_reads_the_newest_completed_run_of_each_unit",
     "test_recorded_nodes_skips_a_run_with_the_contract_bundle",
+    "test_recorded_nodes_skips_the_rebuild_of_a_planned_change",
 ]
 decisions = ["runs-bind-to-hashes", "two-bundles"]
 
@@ -188,4 +191,12 @@ note = "the section of 0.24.0 names the module and its commands"
 
 [[consumers]]
 ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/changes.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_changes.py"
 kind = "code"

@@ -1,0 +1,42 @@
+# changes.apply_change { #babregen.changes.apply_change }
+
+```python
+changes.apply_change(root, study_dir, plan, name)
+```
+
+The commit that holds the change `name`, made once and noted with what it made stale.
+
+The patch of ``HEAD`` is applied to a scratch worktree, committed there without a
+hook and tagged; no branch and no file of the project changes but
+``<study_dir>/change/<name>/stale.json``. A change that is noted already is not made
+again.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                        | Description                                 | Default    |
+|-----------|---------------------------------------------|---------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                      | The project root.                           | _required_ |
+| study_dir | [str](`str`)                                | The study directory below the project root. | _required_ |
+| plan      | [StudyPlan](`babregen.studyplan.StudyPlan`) | The plan of the study.                      | _required_ |
+| name      | [str](`str`)                                | A change of the plan.                       | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                 |
+|--------|--------------|-----------------------------|
+| str    | [str](`str`) | The full SHA of the commit. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                   |
+|--------|------------------------------------------------------------|---------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the patch does not apply or changes nothing, or git fails. |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If the changed records do not load.                           |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.changes import apply_change
+
+print(apply_change.__name__)  # it commits into the repository of a study
+```

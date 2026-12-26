@@ -29,6 +29,7 @@ __all__ = [
     "Stale",
     "build_graph",
     "changed_nodes",
+    "of_a_change",
     "recorded_nodes",
     "regeneration_order",
     "stale_units",
@@ -262,6 +263,28 @@ def changed_nodes(
     return tuple(found)
 
 
+def of_a_change(rel: str) -> bool:
+    """Whether the run record `rel` is the rebuild of a planned change of a study.
+
+    Such a run judged a changed copy of the project, not the branch, so it is no run of
+    the unit as the records state it.
+
+    Args:
+        rel: The path of the record relative to the project root.
+
+    Returns:
+        bool: True for ``regen/runs/<study>/change/...``.
+
+    Examples:
+        ```{python}
+        from babregen.graph import of_a_change
+
+        print(of_a_change("regen/runs/study/change/2-unit/calc-try1/run.toml"))
+        ```
+    """
+    return rel.split("/")[3:4] == ["change"]
+
+
 def recorded_nodes(spec: RegenSpec) -> dict[str, tuple[str, dict[str, str]]]:
     """The node hashes that the newest run of each unit recorded.
 
@@ -321,6 +344,8 @@ def recorded_nodes(spec: RegenSpec) -> dict[str, tuple[str, dict[str, str]]]:
         started = data.get("started")
         key = started if isinstance(started, str) else ""
         rel = path.relative_to(spec.root).as_posix()
+        if of_a_change(rel):
+            continue
         if name not in newest or (key, rel) >= newest[name][:2]:
             newest[name] = (key, rel, dict(zip(ids, digests, strict=True)))
     return {name: (rel, nodes) for name, (_, rel, nodes) in sorted(newest.items())}

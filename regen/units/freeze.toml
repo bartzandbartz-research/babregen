@@ -40,8 +40,8 @@ id = "FRZ-2"
 scope = "freeze"
 invariant = """
 The clauses of the protocol state the units, the controls, each model with its hash, the
-numbers of the stopping rule, the tries, the judgements, the estimator and the deviations,
-all from the plan."""
+numbers of the stopping rule, the tries, the judgements, the estimator, the deviations and the planned changes with the
+units that each must make stale, all from the plan."""
 reason = """
 A record that was written by hand beside the plan could say another number than the plan that
 the tool runs."""

@@ -6,7 +6,7 @@
 `walk` asks `babregen.state.position` where the study stands, does the next thing and asks
 again, until a person is needed or nothing is left. It loads the model, proposes a study,
 freezes it, scores the controls, plants the faults, rebuilds under the stopping rule, scores
-every module again, commits the results, lets the model give one advice for each open
+every module again, tries the planned changes on a copy, commits the results, lets the model give one advice for each open
 question and asks the questions. Then it shows the account, and if the person asks for it,
 lets the model suggest a test or a sentence for each answer that calls for one, and commits
 those that the person accepts. What it shows and asks
@@ -44,6 +44,7 @@ from babregen._tools import (
     read_toml,
 )
 from babregen.account import RUN_SAID, closing, counts, write_account
+from babregen.changes import apply_change, next_rebuild
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
@@ -87,7 +88,7 @@ from babregen.studyfacts import (
     outcomes,
     read_deviations,
 )
-from babregen.studyplan import Control, StudyPlan, load_ui, write_ui
+from babregen.studyplan import Control, Generator, StudyPlan, load_ui, write_ui
 
 __all__ = [
     "COMPARE_LINE",
@@ -527,6 +528,25 @@ def _candidate(root: Path, spec: RegenSpec, study: str, control: Control) -> Pat
     own.parent.mkdir(parents=True, exist_ok=True)
     own.write_text(text, encoding="utf-8")
     return own
+
+
+def _generator(loaded: lms.Loaded, plan: StudyPlan) -> Generator:
+    """The settings of a rebuild: those of the loaded model, changed by the plan."""
+    given = vars(plan.generator) if plan.generator else {}
+    return replace(
+        loaded.generator(),
+        **{k: v for k, v in given.items() if v is not None and v != ""},
+    )
+
+
+def _log_to(out: Path) -> Callable[[str], None]:
+    """What a rebuild says, appended to ``driver.log`` of its run directory `out`."""
+
+    def say(line: str) -> None:
+        with (out / "driver.log").open("a", encoding="utf-8") as log:
+            log.write(line + "\n")
+
+    return say
 
 
 def _count(number: float, word: str) -> str:
@@ -1037,14 +1057,7 @@ class _Walk:
                 f"{loaded.key}; a frozen plan names it so"
             )
         self.keep_awake()
-        generator = loaded.generator()
-        if plan.generator:
-            given = {
-                k: v
-                for k, v in vars(plan.generator).items()
-                if v is not None and v != ""
-            }
-            generator = replace(generator, **given)
+        generator = _generator(loaded, plan)
         stem = spec.units[unit].source.stem
         k = 1
         which = f"-{label}" if label else ""
@@ -1101,10 +1114,6 @@ class _Walk:
             running=running,
         )
 
-        def say(line: str) -> None:
-            with (out / "driver.log").open("a", encoding="utf-8") as log:
-                log.write(line + "\n")
-
         began = time.monotonic()
         status = rebuild(
             spec,
@@ -1116,7 +1125,7 @@ class _Walk:
             attempts=plan.attempts or 3,
             endpoint=loaded.endpoint,
             out=out,
-            say=say,
+            say=_log_to(out),
         )
         minutes = (time.monotonic() - began) / 60
         self.found = position(root, advises=self.advises)
@@ -1144,6 +1153,42 @@ class _Walk:
         directory = self.root / ui.study_dir
         with contextlib.redirect_stdout(io.StringIO()):
             rescore(spec, directory, out=directory / "rescore")
+        return True
+
+    def changes(self) -> bool:
+        """Make the next planned change on a copy and rebuild the next unit it names."""
+        ui, spec = self.found.ui, self.found.spec
+        assert ui is not None and ui.plan is not None and spec is not None
+        plan, name = ui.plan, self.found.names[0]
+        self.status = f"The planned changes are tried: {name}"
+        self.tell(f"Planned change {name}: it is made on a copy of your project.")
+        commit = apply_change(self.root, ui.study_dir, plan, name)
+        if (todo := next_rebuild(spec, ui.study_dir, plan, name)) is None:
+            return True
+        unit, out = todo
+        loaded = self.model(plan, plan.models[0].model if plan.models else "")
+        if loaded is None:
+            return False
+        self.keep_awake()
+        case = f"Planned change {name}, {short_name(unit)}"
+        self.tell(f"{case}: rebuilding it from the changed records.")
+        status = rebuild(
+            spec,
+            spec.units[unit],
+            _generator(loaded, plan),
+            seed=plan.limits.first_seed,
+            protocol=ui.protocol,
+            attempts=plan.attempts or 3,
+            endpoint=loaded.endpoint,
+            out=out,
+            say=_log_to(out),
+            base=commit,
+        )
+        if status == 2:
+            self.loaded = None
+            self.models.clear()  # the model is checked again before the next try
+        said = {0: "accepted", 1: "failed"}.get(status, "the run was aborted")
+        self.tell(f"{case}: {said}.")
         return True
 
     def archive(self) -> bool:

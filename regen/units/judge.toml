@@ -34,6 +34,7 @@ public = [
     "tool_versions",
     "utc_now",
     "write_run_toml",
+    "checkout",
 ]
 depends_on = [
     "babregen",
@@ -549,4 +550,8 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/decide/suggest.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/changes.py"
 kind = "code"

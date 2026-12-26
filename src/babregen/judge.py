@@ -60,6 +60,7 @@ __all__ = [
     "attempt_counts",
     "base_commit",
     "base_inputs",
+    "checkout",
     "collect_evaluations",
     "control_table",
     "evaluate",
@@ -1442,7 +1443,7 @@ def _tidy(root: Path, *args: str) -> None:
 
 
 @contextmanager
-def _checkout(root: Path, rev: str) -> Generator[Path]:
+def checkout(root: Path, rev: str) -> Generator[Path]:
     """A detached worktree of `rev` in a temporary directory outside the repository.
 
     It yields the project inside the worktree: the worktree is of the whole repository,
@@ -1451,6 +1452,20 @@ def _checkout(root: Path, rev: str) -> Generator[Path]:
     No hook of the repository runs when it is created. It is removed on exit however the
     candidate left it; a removal that git refuses is not an error, the directory is
     deleted and the registration pruned.
+
+    Args:
+        root: Project root (the repository root, or a folder inside the repository).
+        rev: The commit to check out.
+
+    Returns:
+        AbstractContextManager[Path]: Entering it gives the project inside the worktree.
+
+    Examples:
+        ```{python}
+        from babregen.judge import checkout
+
+        print(checkout.__name__)  # `scratch_worktree` shows it with a repository
+        ```
     """
     prefix = _repo_prefix(root)
     parent = Path(tempfile.mkdtemp(prefix="babregen-worktree-"))
@@ -1527,7 +1542,7 @@ def scratch_worktree(
             print(tree.exists())
         ```
     """
-    with _checkout(root, rev) as tree:
+    with checkout(root, rev) as tree:
         (tree / module).unlink()
         if candidate is not None:
             (tree / module).parent.mkdir(parents=True, exist_ok=True)
@@ -1934,7 +1949,7 @@ def base_inputs(
             print(found.unit.name, found.bundle.splitlines()[0])
         ```
     """
-    with _checkout(root, commit) as intact:
+    with checkout(root, commit) as intact:
         spec = load_spec(intact)
         unit = resolve_unit(spec, name)
         raw = (intact / unit.path).read_bytes()

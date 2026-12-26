@@ -24,7 +24,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.context import build_context, dependency_stubs
-from babregen.graph import changed_nodes, unit_nodes
+from babregen.graph import changed_nodes, of_a_change, unit_nodes
 from babregen.scan import (
     defined_evaluations,
     imports_with_lines,
@@ -546,7 +546,8 @@ def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
         data = run[1]
         inputs = data.get("inputs")
         if (
-            data.get("unit") == unit.source.stem
+            not of_a_change(run[0])
+            and data.get("unit") == unit.source.stem
             and data.get("status") == "completed"
             and isinstance(inputs, dict)
             and inputs.get("bundle", "full") == "full"

@@ -254,3 +254,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/account.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/changes.py"
+kind = "code"

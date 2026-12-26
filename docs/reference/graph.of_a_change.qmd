@@ -1,0 +1,30 @@
+# graph.of_a_change { #babregen.graph.of_a_change }
+
+```python
+graph.of_a_change(rel)
+```
+
+Whether the run record `rel` is the rebuild of a planned change of a study.
+
+Such a run judged a changed copy of the project, not the branch, so it is no run of
+the unit as the records state it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                          | Default    |
+|--------|--------------|------------------------------------------------------|------------|
+| rel    | [str](`str`) | The path of the record relative to the project root. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                 |
+|--------|----------------|---------------------------------------------|
+| bool   | [bool](`bool`) | True for ``regen/runs/<study>/change/...``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.graph import of_a_change
+
+print(of_a_change("regen/runs/study/change/2-unit/calc-try1/run.toml"))
+```

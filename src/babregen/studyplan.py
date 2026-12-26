@@ -573,13 +573,20 @@ def load_ui(root: Path) -> UiConfig:
         )
     data = read_strict(path, {"protocol": str, "study": str, "plan": dict})
     try:
-        return UiConfig(
+        ui = UiConfig(
             protocol=data.get("protocol", DEFAULT_PROTOCOL),
             study=data.get("study", ""),
             plan=_plan(path, data["plan"]) if "plan" in data else None,
         )
     except ValueError as exc:
         raise ConfigurationError(f"{path}: {exc}") from exc
+    for change in ui.plan.changes if ui.plan else ():
+        if not (root / "changes" / f"{change.name}.patch").is_file():
+            raise ConfigurationError(
+                f"{path}: the change {change.name} has no file "
+                f"changes/{change.name}.patch"
+            )
+    return ui
 
 
 _PLAN_KEYS: dict[str, type] = {

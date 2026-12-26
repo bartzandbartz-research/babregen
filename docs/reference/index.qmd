@@ -83,6 +83,10 @@ Where a study stands and what comes next.
 | [state.write](state.write.qmd#babregen.state.write) | Store the document `made` as ``regen/runs/state.json`` of the project at `root`. |
 | [freeze.propose](freeze.propose.qmd#babregen.freeze.propose) | The study that the tool proposes, as the content of ``regen/ui.toml``. |
 | [freeze.freeze](freeze.freeze.qmd#babregen.freeze.freeze) | Write plan and protocol record, commit them and tag the commit. |
+| [changes.apply_change](changes.apply_change.qmd#babregen.changes.apply_change) | The commit that holds the change `name`, made once and noted with what it made stale. |
+| [changes.changes_left](changes.changes_left.qmd#babregen.changes.changes_left) | The planned changes that are not carried out to the end, in the order of the plan. |
+| [changes.next_rebuild](changes.next_rebuild.qmd#babregen.changes.next_rebuild) | The next unit of the change `name` to rebuild and its new run directory. |
+| [changes.on_first_machine](changes.on_first_machine.qmd#babregen.changes.on_first_machine) | Whether this machine carries out the planned changes: the one that froze the study. |
 | [walk.walk](walk.walk.qmd#babregen.walk.walk) | Walk the study of the project at `root` until a person is needed or it is complete. |
 | [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study, asks its questions and opens its files. |
 | [walk.Answer](walk.Answer.qmd#babregen.walk.Answer) | What a person answered to a question of the walk. |
@@ -158,6 +162,7 @@ unit drafts and the writers of records.
 | [graph.build_graph](graph.build_graph.qmd#babregen.graph.build_graph) | The record graph of the given units, or of every unit. |
 | [graph.changed_nodes](graph.changed_nodes.qmd#babregen.graph.changed_nodes) | The nodes whose hash differs between two tables of node hashes. |
 | [graph.recorded_nodes](graph.recorded_nodes.qmd#babregen.graph.recorded_nodes) | The node hashes that the newest run of each unit recorded. |
+| [graph.of_a_change](graph.of_a_change.qmd#babregen.graph.of_a_change) | Whether the run record `rel` is the rebuild of a planned change of a study. |
 | [graph.stale_units](graph.stale_units.qmd#babregen.graph.stale_units) | The units whose nodes differ from the hashes that their newest run recorded. |
 | [graph.regeneration_order](graph.regeneration_order.qmd#babregen.graph.regeneration_order) | The given units in an order in which every unit comes after the units it imports. |
 | [graph.to_json](graph.to_json.qmd#babregen.graph.to_json) | The graph as a JSON document with the keys ``format``, ``nodes`` and ``edges``. |
@@ -254,6 +259,7 @@ Judge a candidate module by the acceptance rule `accept/1` and record the run
 | [judge.collect_evaluations](judge.collect_evaluations.qmd#babregen.judge.collect_evaluations) | The number of durable evaluations that pytest collects in each of `files`. |
 | [judge.run_dependents](judge.run_dependents.qmd#babregen.judge.run_dependents) | Run the unit's dependents against the module in `worktree`. |
 | [judge.scratch_worktree](judge.scratch_worktree.qmd#babregen.judge.scratch_worktree) | A detached worktree of `rev` in which the unit's module is deleted or replaced. |
+| [judge.checkout](judge.checkout.qmd#babregen.judge.checkout) | A detached worktree of `rev` in a temporary directory outside the repository. |
 | [judge.base_commit](judge.base_commit.qmd#babregen.judge.base_commit) | The full SHA of ``HEAD``, if the working tree is clean. |
 | [judge.head_state](judge.head_state.qmd#babregen.judge.head_state) | The full SHA of ``HEAD`` and whether the working tree differs from it. |
 | [judge.base_inputs](judge.base_inputs.qmd#babregen.judge.base_inputs) | Read a unit, its bundle and its module from `commit`, not from the working tree. |
