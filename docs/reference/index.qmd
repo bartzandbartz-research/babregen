@@ -46,7 +46,10 @@ arms compare.
 | [limits.Limits](limits.Limits.qmd#babregen.limits.Limits) | The limits of the stopping rule. |
 | [limits.Course, limits.course](limits.counting.qmd) | How far one arm of a study has come. |
 | [limits.Estimate, limits.estimate](limits.rate.qmd) | The failure rate of an arm with its interval. |
-| [limits.next_run](limits.next_run.qmd#babregen.limits.next_run) | The run that comes next in a study. |
+| [limits.machine_of](limits.machine_of.qmd#babregen.limits.machine_of) | The number, from 1, of the machine that runs `seed` of every arm. |
+| [limits.needed](limits.needed.qmd#babregen.limits.needed) | Whether the run of `seed` can still count. |
+| [limits.next_run](limits.next_run.qmd#babregen.limits.next_run) | The run that comes next in a study on one of its machines. |
+| [limits.waiting](limits.waiting.qmd#babregen.limits.waiting) | The most runs of the other machines that are not here and can still count. |
 | [limits.Paired, limits.paired](limits.comparison.qmd) | Two arms compared seed by seed. |
 | [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | What the runs of an arm show, in words that need no other text. |
 | [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
@@ -86,7 +89,6 @@ Where a study stands and what comes next.
 | [changes.apply_change](changes.apply_change.qmd#babregen.changes.apply_change) | The commit that holds the change `name`, made once and noted with what it made stale. |
 | [changes.changes_left](changes.changes_left.qmd#babregen.changes.changes_left) | The planned changes that are not carried out to the end, in the order of the plan. |
 | [changes.next_rebuild](changes.next_rebuild.qmd#babregen.changes.next_rebuild) | The next unit of the change `name` to rebuild and its new run directory. |
-| [changes.on_first_machine](changes.on_first_machine.qmd#babregen.changes.on_first_machine) | Whether this machine carries out the planned changes: the one that froze the study. |
 | [walk.walk](walk.walk.qmd#babregen.walk.walk) | Walk the study of the project at `root` until a person is needed or it is complete. |
 | [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study, asks its questions and opens its files. |
 | [walk.Answer](walk.Answer.qmd#babregen.walk.Answer) | What a person answered to a question of the walk. |

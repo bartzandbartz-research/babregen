@@ -29,6 +29,10 @@ public = [
     "ui_unchanged",
     "write_file",
     "write_ui",
+    "MACHINE",
+    "is_first_machine",
+    "set_machine",
+    "this_machine",
 ]
 depends_on = [
     "babregen._tools.ConfigurationError",
@@ -107,6 +111,22 @@ evaluations = [
     "test_a_plan_without_a_study_directory_is_refused",
 ]
 decisions = ["stopping-rule", "two-bundles"]
+
+[[intent]]
+id = "PLAN-9"
+scope = "StudyPlan.machines, MACHINE, this_machine, set_machine, is_first_machine"
+invariant = """
+The key machines of [plan] is the number of machines of a study, a whole number of at least
+1, the default, which is not written. this_machine gives 1 for a plan of one machine, else the
+number kept in the file MACHINE of the study directory, or None without a number from 1 to
+machines. is_first_machine is true for number 1."""
+reason = """
+A host name is no usable key, and each clone has to keep its own number, so the file is one
+that git ignores."""
+evaluations = [
+    "test_a_plan_of_one_machine_names_no_machines",
+]
+decisions = ["a-study-over-models-and-machines"]
 
 [[consumers]]
 ref = "src/babregen/studyfacts.py"
@@ -289,3 +309,13 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_changes.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_account.py"
+kind = "test"
+note = "numbers a clone as a machine of the plan"
+
+[[consumers]]
+ref = "tests/test_regen_eval_state.py"
+kind = "test"
+note = "numbers a clone as a machine of the plan"

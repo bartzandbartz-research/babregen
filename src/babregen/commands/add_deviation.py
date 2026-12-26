@@ -37,6 +37,7 @@ def append(
     text: str,
     block_id: str | None = None,
     dry_run: bool = False,
+    file: str = DEVIATIONS,
 ) -> tuple[Path, str, str]:
     """Append one deviation to ``deviations.toml`` of the study directory `directory`.
 
@@ -47,6 +48,7 @@ def append(
             one space, so the text is one line of the file.
         block_id: The id of the block; by default ``D<k>``, where k counts the blocks.
         dry_run: Check everything and return the block, but write nothing.
+        file: The name of the file in the study directory.
 
     Returns:
         tuple[Path, str, str]: The file, the id of the block and the text of the block.
@@ -81,7 +83,7 @@ def append(
         raise SpecError(
             "--text: say what happened; the text of a deviation is not empty"
         )
-    path = directory / DEVIATIONS
+    path = directory / file
     held = read_deviations(path)
     taken = [block["id"] for block in held]
     new_id = block_id if block_id is not None else f"D{len(held) + 1}"

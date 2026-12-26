@@ -1,10 +1,10 @@
 # limits.next_run { #babregen.limits.next_run }
 
 ```python
-limits.next_run(arms, outcomes, limits, hours_used)
+limits.next_run(arms, outcomes, limits, hours_used, machine=1, machines=1)
 ```
 
-The run that comes next in a study.
+The run that comes next in a study on one of its machines.
 
 It is the open arm with the smallest next seed, and among equal seeds the arm that
 stands first in the plan. All arms therefore advance together, compared arms get the
@@ -17,7 +17,9 @@ same seeds, and the time limit cuts all of them at about the same seed.
 | arms       | [Sequence](`collections.abc.Sequence`)\[[A](`babregen.limits.next_run[A]`)\]                                                                             | The arms, in the order of the plan (`babregen.studyplan.StudyPlan.arms`).               | _required_ |
 | outcomes   | [Mapping](`collections.abc.Mapping`)\[[A](`babregen.limits.next_run[A]`), [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\]\] | The outcomes of each arm, as `course` reads them; an arm without a run may be left out. | _required_ |
 | limits     | [Limits](`babregen.limits.Limits`)                                                                                                                       | The limits of the rule.                                                                 | _required_ |
-| hours_used | [float](`float`)                                                                                                                                         | The machine hours of all runs of the study so far.                                      | _required_ |
+| hours_used | [float](`float`)                                                                                                                                         | The machine hours of the runs of this machine so far.                                   | _required_ |
+| machine    | [int](`int`)                                                                                                                                             | The number of this machine, from 1.                                                     | `1`        |
+| machines   | [int](`int`)                                                                                                                                             | The number of machines; this machine runs every `machines`-th seed.                     | `1`        |
 
 ## Returns {.doc-section .doc-section-returns}
 

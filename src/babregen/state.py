@@ -32,19 +32,22 @@ from babregen.decide.answers import Answers, read
 from babregen.decide.items import coding_items, gate_items
 from babregen.decide.suggest import GO, pending, unscored
 from babregen.limits import next_run
+from babregen.limits import waiting as runs_waiting
 from babregen.spec import RegenSpec, SpecError, load_spec
 from babregen.start import next_step
 from babregen.studyfacts import (
     DEVIATIONS,
+    MISSING,
     StudyFacts,
     failed_runs,
     find_results,
+    machine_hours,
     outcomes,
     read_deviations,
     study_changes,
     study_facts,
 )
-from babregen.studyplan import Arm, StudyPlan, UiConfig, load_ui
+from babregen.studyplan import Arm, StudyPlan, UiConfig, load_ui, this_machine
 
 __all__ = [
     "PLACES",
@@ -64,6 +67,7 @@ PLACES = (
     "rescore",
     "changes",
     "archive",
+    "share",
     "advice",
     "gate",
     "coding",
@@ -130,14 +134,15 @@ def _items(
 
 
 def _rebuild(
-    root: Path, ui: UiConfig, spec: RegenSpec, facts: StudyFacts
+    root: Path, ui: UiConfig, spec: RegenSpec, facts: StudyFacts, machine: int
 ) -> Position | None:
-    """The next rebuild, or the fault of a seed that stayed aborted."""
+    """The next rebuild of this machine, or the fault of a seed that stayed aborted."""
     plan = ui.plan
     assert plan is not None
     blocks = read_deviations(root / ui.study_dir / DEVIATIONS)
     results = {arm: _outcomes(facts, blocks, plan, arm) for arm in plan.arms}
-    found = next_run(plan.arms, results, plan.limits, facts.hours)
+    hours = machine_hours(facts, plan)[machine]
+    found = next_run(plan.arms, results, plan.limits, hours, machine, plan.machines)
     if found is None:
         return None
     arm, seed = found
@@ -170,6 +175,15 @@ def _rebuild(
         facts,
         run=(arm, seed),
     )
+
+
+def _waited(study: Path, facts: StudyFacts, plan: StudyPlan) -> int:
+    """The runs of the other machines that machine 1 still waits for."""
+    blocks = read_deviations(study / DEVIATIONS)
+    if plan.machines == 1 or any(block["id"] == MISSING for block in blocks):
+        return 0
+    results = {arm: _outcomes(facts, blocks, plan, arm) for arm in plan.arms}
+    return runs_waiting(plan.arms, results, plan.limits, machine_hours(facts, plan), 1)
 
 
 def _outcomes(
@@ -228,17 +242,24 @@ def position(root: Path, *, advises: bool = True) -> Position:
     def at(place: str, headline: str, **more: object) -> Position:
         return Position(place, headline, root, spec, ui, facts, **more)  # type: ignore[arg-type]
 
+    mine = this_machine(study, plan)
+    if mine is None:
+        said = f"The plan splits the seeds over {plan.machines} machines."
+        return at("share", f"{said} Which one is this?")
     if facts.wrong:
         return at(
             "fault",
             f"A control has the wrong verdict: {'; '.join(facts.wrong)}. Repair the "
             f"evaluations or the module, commit and delete {ui.study_dir}/controls.",
         )
-    if missing := tuple(c.name for c in plan.controls if c.name not in facts.controls):
+    # the machine that froze the study, number 1, alone tries the evaluations
+    controls = plan.controls if mine == 1 else ()
+    if missing := tuple(c.name for c in controls if c.name not in facts.controls):
         return at("controls", f"Next: {len(missing)} controls.", names=missing)
-    if missing := tuple(u for u in plan.units if u not in facts.reports):
+    units = plan.units if mine == 1 else ()
+    if missing := tuple(u for u in units if u not in facts.reports):
         return at("mutation", "Next: the planted faults.", names=missing)
-    if (found := _rebuild(root, ui, spec, facts)) is not None:
+    if (found := _rebuild(root, ui, spec, facts, mine)) is not None:
         return found
     if facts.differ:
         return at(
@@ -253,6 +274,15 @@ def position(root: Path, *, advises: bool = True) -> Position:
         return at("changes", "Next: try the planned changes.", names=left)
     if changed := tuple(study_changes(root, ui.study_dir)):
         return at("archive", "Next: commit the results.", names=changed)
+    if mine > 1:
+        said = f"This machine is number {mine} of {plan.machines}."
+        return at("share", f"{said} It has run its share and committed it.")
+    if count := _waited(study, facts, plan):
+        return at(
+            "share",
+            f"This machine has run its share. Up to {count} run{'s' if count > 1 else ''} "
+            "of the other machines are not here yet.",
+        )
     stored = read(study)
     answers = stored.decisions
     every = _items(spec, study, facts, plan, answers)

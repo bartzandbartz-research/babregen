@@ -14,7 +14,18 @@ from study_help import STUDY, closed_machine_part, run
 
 from babregen import studyfacts
 from babregen._tools import ConfigurationError
-from babregen.studyplan import Model, StudyPlan
+from babregen.limits import Limits
+from babregen.studyfacts import (
+    DEVIATIONS,
+    DEVIATIONS_OF,
+    Results,
+    hours_by_host,
+    machine_hours,
+    past_stop,
+    read_deviations,
+    study_facts,
+)
+from babregen.studyplan import Arm, Model, StudyPlan
 
 pytestmark = pytest.mark.regen
 
@@ -169,3 +180,25 @@ def test_the_deviations_file_is_read_as_the_command_writes_it_and_a_bad_one_is_r
         path.write_text(bad)
         with pytest.raises(ConfigurationError, match=why):
             studyfacts.read_deviations(path)
+
+
+def test_runs_behind_a_gap_and_the_files_of_other_machines_are_counted_as_such(
+    tmp_path,
+):
+    limits = Limits(failures=2, runs=10)
+    assert past_stop({1: False, 3: False, 4: True}, limits) == {3, 4}
+    head = '[[deviation]]\nid = "D{}"\nclause = 6\ntext = "t"\n'
+    (tmp_path / DEVIATIONS).write_text(head.format(1))
+    (tmp_path / DEVIATIONS_OF.format(2)).write_text(head.format(2))
+    found = read_deviations(tmp_path / DEVIATIONS)
+    assert [block["id"] for block in found] == ["D1", "D2"]
+    plan = StudyPlan(units=("a.b",), machines=2)
+    hour = {"started": "2026-01-01T10:00:00Z", "finished": "2026-01-01T11:00:00Z"}
+    facts = study_facts(Results(), "s", plan)
+    facts.arms[Arm("a.b", "full")] = {
+        1: [("x", hour | {"host": "a"})],
+        2: [("y", hour | {"host": "b"}), ("z", hour | {"host": "b"})],
+    }
+    assert machine_hours(facts, plan) == {1: 1.0, 2: 2.0}
+    records = [r for tries in facts.arms.popitem()[1].values() for _, r in tries]
+    assert hours_by_host(records) == {"a": 1.0, "b": 2.0}

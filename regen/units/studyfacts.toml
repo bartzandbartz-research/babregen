@@ -29,6 +29,10 @@ public = [
     "failed_runs",
     "CHANGE_DIR",
     "planned_changes",
+    "DEVIATIONS_OF",
+    "MISSING",
+    "hours_by_host",
+    "machine_hours",
 ]
 depends_on = [
     "babregen._git",
@@ -58,6 +62,24 @@ evaluations = [
     "test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named",
 ]
 decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "FACTS-6"
+scope = "past_stop, machine_hours, hours_by_host, read_deviations, DEVIATIONS_OF, MISSING"
+invariant = """
+past_stop gives the seeds that are archived and not counted: those after the stop of an arm
+and those after its first seed without an outcome. machine_hours adds the runs of each seed to
+the machine of the seed, hours_by_host to the host that the record names. read_deviations of
+deviations.toml gives also the blocks of each file DEVIATIONS_OF of the same directory, which a
+machine other than number 1 writes. MISSING is the id of the block that goes on without the runs
+of other machines."""
+reason = """
+The time limit counts for each machine. Two machines that wrote one file would give a merge
+conflict, and a run behind a gap would make the counts depend on the order of the merges."""
+evaluations = [
+    "test_runs_behind_a_gap_and_the_files_of_other_machines_are_counted_as_such",
+]
+decisions = ["a-study-over-models-and-machines"]
 
 [[consumers]]
 ref = "src/babregen/walk.py"

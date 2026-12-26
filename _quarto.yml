@@ -178,8 +178,14 @@ website:
                 file: docs/reference/limits.counting.qmd
               - text: "Estimate, estimate"
                 file: docs/reference/limits.rate.qmd
+              - text: "machine_of"
+                file: docs/reference/limits.machine_of.qmd
+              - text: "needed"
+                file: docs/reference/limits.needed.qmd
               - text: "next_run"
                 file: docs/reference/limits.next_run.qmd
+              - text: "waiting"
+                file: docs/reference/limits.waiting.qmd
               - text: "Paired, paired"
                 file: docs/reference/limits.comparison.qmd
               - text: "sentence"
@@ -644,8 +650,6 @@ website:
                 file: docs/reference/changes.changes_left.qmd
               - text: "changes.next_rebuild"
                 file: docs/reference/changes.next_rebuild.qmd
-              - text: "changes.on_first_machine"
-                file: docs/reference/changes.on_first_machine.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -719,7 +723,10 @@ quartodoc:
           contents:
             - limits.Estimate
             - limits.estimate
+        - limits.machine_of
+        - limits.needed
         - limits.next_run
+        - limits.waiting
         - kind: page
           path: limits.comparison
           summary:
@@ -765,7 +772,6 @@ quartodoc:
         - changes.apply_change
         - changes.changes_left
         - changes.next_rebuild
-        - changes.on_first_machine
         - walk.walk
         - walk.View
         - walk.Answer

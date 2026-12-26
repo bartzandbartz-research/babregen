@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import shutil
+from itertools import permutations
 
 import pytest
 from conftest import BAD_CALC, GOOD_CALC, git_available
 from test_regen_eval_walk import Person, model, small
 from walk_project import (
+    clone,
     commit_study,
     control,
     controls,
@@ -25,6 +27,7 @@ from walk_project import (
     put,
     rescored,
     run,
+    split,
 )
 
 from babregen import state
@@ -37,6 +40,8 @@ from babregen.account import (
 )
 from babregen.decide.answers import add_decision
 from babregen.limits import paired
+from babregen.state import position
+from babregen.studyplan import set_machine
 from babregen.walk import walk
 
 pytestmark = [
@@ -201,3 +206,67 @@ def test_the_account_says_how_many_accepted_rebuilds_still_pass(tmp_path):
         "Against the new evaluations, 1 of 3 accepted rebuilds of core.calc still pass. "
         "The other 2 show that gaps were real."
     ) in text(n)
+
+
+SEEDS = {1: True, 2: False, 3: True, 4: True, 5: False, 6: True, 7: False, 8: True}
+
+
+def counted(found):
+    keys = ("outcomes", "runs", "failed", "stop", "rate", "low", "high")
+    return [{k: unit[k] for k in keys} for unit in found["units"]]
+
+
+def test_four_machines_give_the_counts_of_one(tmp_path):
+    one = project(tmp_path / "one")
+    planned(one, runs=8, failures=3)
+    for seed, accepted in SEEDS.items():
+        run(one, seed, accepted)
+    wanted = counted(made(one)[1])
+    assert wanted[0]["runs"] == 7 and wanted[0]["stop"] == "failures"
+
+    first = project(tmp_path / "first")
+    planned(first, runs=8, failures=3)
+    split(first, 4)
+    shares = []
+    for k in range(1, 5):
+        root = clone(tmp_path, f"m{k}", first)
+        for seed, accepted in SEEDS.items():
+            if (seed - 1) % 4 == k - 1:
+                run(root, seed, accepted)
+        commit_study(root)
+        shares.append(root)
+    for n, order in enumerate(permutations(shares, 4)):
+        merged = clone(tmp_path, f"merged{n}", first)
+        for share in order:
+            git(merged, "pull", "-q", "--no-rebase", "--no-edit", str(share), "main")
+        set_machine(merged / "regen/runs/study", 1)
+        assert counted(made(merged)[1]) == wanted, order
+        assert git(merged, "status", "--porcelain") == ""
+
+
+def test_going_on_without_the_other_machines_is_a_deviation(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, runs=4)
+    split(root, 2)
+    set_machine(root / "regen/runs/study", 1)
+    controls(root)
+    mutation(root)
+    for seed in (1, 3):
+        name = run(root, seed, True)
+        record = root / f"regen/runs/study/{name}/run.toml"
+        record.write_text(f'host = "a"\n{record.read_text()}')
+        copy = root / f"regen/runs/study/rescore/{name}/run.toml"
+        copy.parent.mkdir(parents=True)
+        shutil.copy(record, copy)
+    commit_study(root)
+    person = Person(share="2")
+    walk(root, person)
+    left = (root / "regen/runs/study/deviations.toml").read_text()
+    assert "runs-of-other-machines-missing" in left
+    assert position(root).place != "share"
+    found = made(root)[1]
+    (unit,) = found["units"]
+    assert unit["stop"] == "missing" and unit["runs"] == 1
+    assert "the runs of another machine are not here" in unit["sentence"]
+    found["hosts"].append({"host": "b", "hours": 1.0})
+    assert "Machine hours by host: a 0.2, b 1.0." in text(found)

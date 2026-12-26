@@ -102,6 +102,21 @@ evaluations = [
 ]
 decisions = ["account-in-place-of-the-report"]
 
+[[intent]]
+id = "ACC-6"
+scope = "numbers, counts, text"
+invariant = """
+The counts of runs that came over several machines are those of one machine with the same
+outcomes. account.json holds the machine hours of each host, and account.md names them if there
+are two or more. An arm that went on without missing runs says so."""
+reason = """
+The split must change how long a study takes and not what it finds."""
+evaluations = [
+    "test_four_machines_give_the_counts_of_one",
+    "test_going_on_without_the_other_machines_is_a_deviation",
+]
+decisions = ["a-study-over-models-and-machines"]
+
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"

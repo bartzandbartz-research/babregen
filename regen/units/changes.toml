@@ -6,7 +6,7 @@ The planned changes of a study: each patch of changes/ is committed in a scratch
 a tag, the units whose nodes it changes are noted, and the units that the plan names are listed
 for one rebuild each from that commit. No branch moves."""
 pace = "slow"
-public = ["apply_change", "changes_left", "next_rebuild", "on_first_machine"]
+public = ["apply_change", "changes_left", "next_rebuild"]
 depends_on = [
     "babregen._git",
     "babregen._tools",
@@ -41,16 +41,19 @@ decisions = ["planned-changes-are-made-on-a-copy"]
 
 [[intent]]
 id = "CHG-2"
-scope = "changes_left, next_rebuild, on_first_machine"
+scope = "changes_left, next_rebuild"
 invariant = """
 Each unit that the plan names for a change is rebuilt once from the commit of the change, with
 the first model and the first seed of the plan; a unit is tried again only after aborted runs,
-at most as often as the plan allows. The results lie below DIR/change/NAME/ and are in no arm
+at most as often as the plan allows. Only machine 1 carries out changes. The results lie below DIR/change/NAME/ and are in no arm
 of the study."""
 reason = """
 The study asks what the records name after a change and whether these units can still be
 rebuilt. A second rebuild would be a new question."""
-evaluations = ["test_a_walk_rebuilds_from_the_changes_and_the_account_counts_them"]
+evaluations = [
+    "test_a_walk_rebuilds_from_the_changes_and_the_account_counts_them",
+    "test_only_machine_1_carries_out_the_planned_changes",
+]
 decisions = ["planned-changes-are-made-on-a-copy"]
 
 [[consumers]]

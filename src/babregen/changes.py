@@ -24,30 +24,9 @@ from babregen.graph import changed_nodes, unit_nodes
 from babregen.judge import checkout
 from babregen.spec import RegenSpec, load_spec
 from babregen.studyfacts import CHANGE_DIR, planned_changes
-from babregen.studyplan import StudyPlan
+from babregen.studyplan import StudyPlan, is_first_machine
 
-__all__ = ["apply_change", "changes_left", "next_rebuild", "on_first_machine"]
-
-
-def on_first_machine(root: Path) -> bool:
-    """Whether this machine carries out the planned changes: the one that froze the study.
-
-    Args:
-        root: The project root.
-
-    Returns:
-        bool: True; a study runs on one machine.
-
-    Examples:
-        ```{python}
-        from pathlib import Path
-
-        from babregen.changes import on_first_machine
-
-        print(on_first_machine(Path(".")))
-        ```
-    """
-    return True
+__all__ = ["apply_change", "changes_left", "next_rebuild"]
 
 
 def changes_left(root: Path, study_dir: str, plan: StudyPlan) -> tuple[str, ...]:
@@ -59,7 +38,7 @@ def changes_left(root: Path, study_dir: str, plan: StudyPlan) -> tuple[str, ...]
         plan: The plan of the study.
 
     Returns:
-        tuple[str, ...]: Their names; none on a machine that does not carry them out.
+        tuple[str, ...]: Their names; none on a machine other than number 1.
 
     Raises:
         ConfigurationError: If a file of a change cannot be read.
@@ -75,7 +54,7 @@ def changes_left(root: Path, study_dir: str, plan: StudyPlan) -> tuple[str, ...]
         print(changes_left(Path("."), "no-study", plan))
         ```
     """
-    if not on_first_machine(root):
+    if not is_first_machine(root / study_dir, plan):
         return ()
     return tuple(
         c["name"]

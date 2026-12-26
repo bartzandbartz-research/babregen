@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-26, with the build of stage 4 of babregen 4.0, from the design of
+# that stage. The owner approved this record by its name; he has not read this text.
+
+title = "One study rebuilds with several models, and its seeds are dealt out in turn over several machines"
+date = 2026-12-26
+status = "active"
+driver = """
+A study of two models and many seeds takes more machine hours than one machine gives in the
+time of a study, and two studies for two models would ask the person the same questions twice."""
+decision = """
+(1) The model is part of the arm: a unit, a bundle and a model. (2) The plan names the number of
+machines. Machine k runs every N-th seed, starting with seed k of the range, of every arm. The
+machine that freezes the study is number 1: it alone runs the controls, the mutation analysis
+and the questions. The others get the study with git clone, rebuild, score again and commit, and
+keep their number in a file that git ignores. (3) The person fetches the runs with git pull.
+Counting ends at the first missing seed, the time limit counts for each machine, and a run past
+a limit that another machine reached is archived and not counted. Going on without the runs of
+other machines is a written deviation."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
+evidence = ["file:tests/test_regen_eval_account.py"]
+
+[[alternatives]]
+option = "consecutive blocks of seeds, one for each machine"
+rejected_because = "the count ends at the first missing seed, so a block that the time cuts makes all later blocks worthless"
+
+[[alternatives]]
+option = "a study for each model"
+rejected_because = "the same gate questions twice, and a second protocol frozen after the first results"
+
+[[alternatives]]
+option = "the tool fetches the runs of the other machines itself"
+rejected_because = "it needs the addresses and keys of the machines; it can come later"

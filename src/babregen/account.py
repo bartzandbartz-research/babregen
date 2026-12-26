@@ -16,6 +16,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping
+from dataclasses import replace
 from itertools import combinations
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from babregen.limits import (
     Course,
     course,
     estimate,
+    machine_of,
     paired,
     sentence,
 )
@@ -39,9 +41,12 @@ from babregen.spec import RegenSpec
 from babregen.studyfacts import (
     ACCOUNT,
     DEVIATIONS,
+    MISSING,
     StudyFacts,
     failed_runs,
+    hours_by_host,
     hours_used,
+    machine_hours,
     outcomes,
     past_stop,
     planned_changes,
@@ -113,11 +118,19 @@ def counts(root: Path, ui: UiConfig, facts: StudyFacts) -> dict[str, object]:
             }
         )
     units = []
+    hours = machine_hours(facts, plan)
+    went_on = any(block["id"] == MISSING for block in blocks)
     for arm in plan.arms:
         tries, label = facts.arms.get(arm, {}), plan.label(arm.model)
         results = outcomes(tries, blocks, arm.unit, arm.bundle, label)
         past = past_stop(results, plan.limits)
-        reached: Course = course(results, plan.limits, facts.hours >= plan.limits.hours)
+        gap = plan.limits.first_seed
+        while gap in results:
+            gap += 1
+        of_gap = hours[machine_of(gap, plan.limits, plan.machines)]
+        reached: Course = course(results, plan.limits, of_gap >= plan.limits.hours)
+        if reached.stop == "open" and went_on:
+            reached = replace(reached, stop="missing")
         rate = estimate(reached) if reached.stop != "open" else None
         seeds, generators = [], set()
         for seed in sorted(set(results) - past):
@@ -366,6 +379,10 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         "project": spec.architecture.package,
         "study": ui.study,
         "protocol": ui.protocol,
+        "hosts": [
+            {"host": host, "hours": round(spent, 2)}
+            for host, spent in hours_by_host(records).items()
+        ],
         **made,
         "mutation": _judged(made["mutation"], read(study)),  # type: ignore[arg-type]
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
@@ -428,6 +445,9 @@ def _rebuilds(n: Mapping) -> list[str]:
             f"{_many(minutes, 'minute')}."
         ),
     ]
+    if len(n["hosts"]) > 1:
+        spent = ", ".join(f"{h['host']} {h['hours']:.1f}" for h in n["hosts"])
+        lines.append(f"Machine hours by host: {spent}.")
     lines += [
         f"- {short_name(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
         for u in units

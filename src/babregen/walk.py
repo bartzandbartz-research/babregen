@@ -72,7 +72,14 @@ from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
 from babregen.freeze import freeze, propose
 from babregen.judge import base_commit, rescore, score, utc_now
-from babregen.limits import KINDS_ASKED, TIME_NOTE, course, sentence
+from babregen.limits import (
+    KINDS_ASKED,
+    TIME_NOTE,
+    Course,
+    course,
+    next_run,
+    sentence,
+)
 from babregen.mutation import mutation_score, score_toml
 from babregen.spec import RegenSpec, SpecError
 from babregen.state import (
@@ -82,13 +89,25 @@ from babregen.state import (
     write,
 )
 from babregen.studyfacts import (
+    DEVIATIONS,
+    DEVIATIONS_OF,
+    MISSING,
     find_results,
     hours_used,
     left_out_id,
+    machine_hours,
     outcomes,
     read_deviations,
 )
-from babregen.studyplan import Control, Generator, StudyPlan, load_ui, write_ui
+from babregen.studyplan import (
+    Control,
+    Generator,
+    StudyPlan,
+    load_ui,
+    set_machine,
+    this_machine,
+    write_ui,
+)
 
 __all__ = [
     "COMPARE_LINE",
@@ -553,6 +572,15 @@ def _count(number: float, word: str) -> str:
     return f"{number:g} {word}{'' if number == 1 else 's'}"
 
 
+def _here(results: Mapping[int, bool | None], plan: StudyPlan) -> Course:
+    """The runs of an arm as they are told after a rebuild: with seeds split over
+    machines, all runs that are here, since the count ends at the first missing seed."""
+    if plan.machines == 1:
+        return course(results, plan.limits)
+    known = [accepted for accepted in results.values() if accepted is not None]
+    return Course(len(known), known.count(False), "open")
+
+
 def _minutes(stored: Answers) -> int:
     """The minutes that a request for an advice took in this study, at least 1."""
     took = [
@@ -573,10 +601,13 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
             if took:
                 seconds.setdefault((str(run.get("unit")), model), []).append(took)
     hours, arms = plan.limits.hours, len(plan.arms)
+    where = f" on each of {plan.machines} machines" if plan.machines > 1 else ""
+    fit = f"{_count(hours, 'hour')}{where}"
+    hours *= plan.machines
     if not seconds:
         most = min(int(hours * 60 / (3 * arms)), plan.limits.runs)
         return (
-            f"How many seeds fit into {_count(hours, 'hour')} I cannot say yet: no rebuild of "
+            f"How many seeds fit into {fit} I cannot say yet: no rebuild of "
             "this project has been timed. One rebuild took 3 to 30 minutes with this "
             f"model, so expect between {min(int(hours * 60 / (30 * arms)), most)} and "
             f"{most} seeds for each unit."
@@ -592,7 +623,7 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
         f"At the {_count(round(mean / 60), 'minute')} that a rebuild took here before, "
         f"one seed of all units takes about {_count(round(minutes), 'minute')}, so about "
         f"{_count(min(seeds, plan.limits.runs), 'seed')} for each unit fit into "
-        f"{_count(hours, 'hour')}."
+        f"{fit}."
     )
     if seeds < plan.limits.runs:
         said += (
@@ -864,6 +895,15 @@ class _Walk:
             if models
             else ""
         )
+        each = " on each machine" if plan.machines > 1 else ""
+        split = (
+            f"The seeds are split over {plan.machines} machines: machine k runs the seeds "
+            f"k, k + {plan.machines}, k + {2 * plan.machines}, ... of each unit. This "
+            "machine is number 1 and asks the questions; each other one gets the study "
+            "with git clone and runs babregen there.\n"
+            if plan.machines > 1
+            else ""
+        )
         text = (
             f"I propose a study of {len(plan.units)} "
             f"unit{'s' if len(plan.units) > 1 else ''}: {units}.\n"
@@ -873,7 +913,7 @@ class _Walk:
             f"{limits.first_seed + 2}, ... until {_count(limits.failures, 'run')} failed or "
             f"{_count(limits.runs, 'run')} {'is' if limits.runs == 1 else 'are'} done. A seed is the number that fixes the random "
             "choices of the model; another seed gives another rebuild.\n"
-            f"The study takes at most {_count(limits.hours, 'hour')}. "
+            f"{split}The study takes at most {_count(limits.hours, 'hour')}{each}. "
             f"{_time_hint(root, plan)}\n"
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             f"Keep this machine on and {self.view.stay_open}.\n"
@@ -915,8 +955,10 @@ class _Walk:
                 f"{limits.first_seed}, {limits.first_seed + 1}, ... for each unit",
             ],
             ["Stopping rule", rule],
-            ["Time limit", _count(limits.hours, "hour")],
+            ["Time limit", _count(limits.hours, "hour") + each],
         ]
+        if split:
+            table.append(["Machines", f"{plan.machines}, this one is number 1"])
         if models:
             table.insert(1, ["Models", ", ".join(models)])
         asked = _question(
@@ -1065,9 +1107,9 @@ class _Walk:
             out := root / ui.study_dir / f"{stem}-{bundle}{which}-seed{seed}-try{k}"
         ).exists():
             k += 1
-        blocks = read_deviations(root / ui.study_dir / "deviations.toml")
+        blocks = read_deviations(root / ui.study_dir / DEVIATIONS)
         seeds_of = facts.arms.get(arm, {})
-        reached = course(outcomes(seeds_of, blocks, unit, bundle, label), plan.limits)
+        reached = _here(outcomes(seeds_of, blocks, unit, bundle, label), plan)
         took = [
             hours_used([record]) * 3600
             for seeds in facts.arms.values()
@@ -1076,7 +1118,10 @@ class _Walk:
             if record.get("status") == "completed"
         ]
         mean = sum(took) / len(took) if took else 0.0
-        left = max(plan.limits.hours - facts.hours, 0) * 3600
+        mine = this_machine(root / ui.study_dir, plan)
+        assert mine is not None
+        hours = machine_hours(facts, plan)[mine]
+        left = max(plan.limits.hours - hours, 0) * 3600
         runs_left = 0
         for one in plan.arms:
             results = outcomes(
@@ -1086,8 +1131,10 @@ class _Walk:
                 one.bundle,
                 plan.label(one.model),
             )
-            done = course(results, plan.limits)
-            runs_left += plan.limits.runs - done.runs if done.stop == "open" else 0
+            limits, first = plan.limits, plan.limits.first_seed
+            if next_run([one], {one: results}, limits, 0, mine, plan.machines):
+                share = range(first + mine - 1, first + limits.runs, plan.machines)
+                runs_left += sum(n not in results for n in share)
         running = {
             "what": "rebuild",
             "unit": unit,
@@ -1099,7 +1146,7 @@ class _Walk:
             "done": reached.runs,
             "at_most": plan.limits.runs,
             "expected_seconds": mean,
-            "hours_used": facts.hours,
+            "hours_used": hours,
             "hours_limit": plan.limits.hours,
             "left_seconds": min(left, runs_left * mean) if mean else left,
         }
@@ -1137,7 +1184,7 @@ class _Walk:
             return True
         assert self.found.facts is not None
         seeds_of = self.found.facts.arms.get(arm, {})
-        reached = course(outcomes(seeds_of, blocks, unit, bundle, label), plan.limits)
+        reached = _here(outcomes(seeds_of, blocks, unit, bundle, label), plan)
         self.tell(
             f"{case}: {'accepted' if status == 0 else 'failed'} after "
             f"{f'{minutes:.0f} min' if minutes >= 1 else 'less than a minute'}. "
@@ -1201,6 +1248,59 @@ class _Walk:
             f"chore(study): the results of {ui.study}",
         )
         self.tell(f"The results are committed ({ui.study_dir}). Nothing is pushed.")
+        return True
+
+    def share(self) -> bool:
+        """The seeds of a study over several machines: which machine this is, and the
+        runs of the others."""
+        ui = self.found.ui
+        assert ui is not None and ui.plan is not None
+        root, plan = self.root, ui.plan
+        study = root / ui.study_dir
+        self.status = "The seeds are split over machines"
+        mine = this_machine(study, plan)
+        if mine is None:
+            numbers = [f"machine {k}" for k in range(1, plan.machines + 1)]
+            asked = _question(
+                "machine", "share", self.found.headline, _numbered(*numbers)
+            )
+            asked["options"][0]["hint"] = (  # type: ignore[index]
+                "Number 1 is the machine that froze the study."
+            )
+            if (answer := self.ask(asked)) is None:
+                return False
+            set_machine(study, int(answer.choice))
+            return True
+        top = _git.out(root, "rev-parse", "--show-toplevel")
+        branch = _git.out(root, "branch", "--show-current")
+        pull = f"git pull --no-rebase --no-edit <ssh>:{{}} {branch}"
+        if mine > 1:
+            self.tell(
+                f"{self.found.headline} Fetch it on machine 1 with: {pull.format(top)}\n"
+                "Here <ssh> is the ssh name of this machine."
+            )
+            return False
+        asked = _question(
+            "share",
+            "share",
+            f"{self.found.headline} When they are finished, fetch each with: "
+            f"{pull.format('<project>')}",
+            _numbered(
+                "I have fetched them, look again",
+                "go on with the runs that are here (it is written down as a deviation)",
+            ),
+        )
+        answer = self.ask(asked)
+        if answer is None:
+            return False
+        if answer.choice == "2":
+            append(
+                study,
+                5,
+                f"The study went on without all runs of the other machines. "
+                f"{self.found.headline}",
+                MISSING,
+            )
         return True
 
     def advice(self) -> bool:
@@ -1863,13 +1963,16 @@ class _Walk:
         )
         if answer is None or answer.choice != "1":
             return False
+        study = self.root / found.ui.study_dir
+        mine = this_machine(study, found.ui.plan)
         append(
-            self.root / found.ui.study_dir,
+            study,
             6,
             f"Seed {seed} of {unit} with the {bundle} bundle"
             f"{label and f' and the model {label}'} was aborted at every try and is "
             "left out.",
             left_out_id(unit, bundle, seed, label),
+            file=DEVIATIONS if mine == 1 else DEVIATIONS_OF.format(mine),
         )
         return True
 

@@ -1,0 +1,32 @@
+# limits.needed { #babregen.limits.needed }
+
+```python
+limits.needed(results, seed, limits)
+```
+
+Whether the run of `seed` can still count.
+
+An earlier seed without an outcome, a run of another machine that is not here, is
+taken as accepted: the arm is certainly not at its stop before `seed` otherwise.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                                                         | Description                                                    | Default    |
+|---------|------------------------------------------------------------------------------|----------------------------------------------------------------|------------|
+| results | [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\] | The outcomes of the arm that are here, as `course` reads them. | _required_ |
+| seed    | [int](`int`)                                                                 | The seed in question.                                          | _required_ |
+| limits  | [Limits](`babregen.limits.Limits`)                                           | The limits of the rule.                                        | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                              |
+|--------|----------------|--------------------------------------------------------------------------|
+| bool   | [bool](`bool`) | False if the arm has stopped before `seed` whatever the other runs give. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits, needed
+
+print(needed({1: False, 5: False}, 9, Limits(failures=2)))
+```

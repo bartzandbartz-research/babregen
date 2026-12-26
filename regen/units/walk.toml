@@ -320,6 +320,22 @@ first had added."""
 evaluations = ["test_two_answers_for_one_item_get_one_new_sentence"]
 decisions = ["suggestions-close-the-loop"]
 
+[[intent]]
+id = "WALK-22"
+scope = "walk"
+invariant = """
+The plan of a study of two or more machines says how the seeds are split and that this one is
+number 1. A machine that does not know its number asks once. A machine other than number 1 says
+how machine 1 fetches its runs and asks nothing else. Machine 1 names the command that fetches
+the runs that are missing and offers to look again or to go on, which writes a deviation. A
+study of one machine says nothing of machines."""
+reason = """
+Fetching is left to the person, who must see the command and what going on costs."""
+evaluations = [
+    "test_each_machine_runs_its_share_and_machine_1_alone_asks",
+]
+decisions = ["a-study-over-models-and-machines"]
+
 [[consumers]]
 ref = "src/babregen/ui/page.py"
 kind = "code"

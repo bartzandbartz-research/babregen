@@ -20,6 +20,9 @@ public = [
     "next_run",
     "paired",
     "sentence",
+    "machine_of",
+    "needed",
+    "waiting",
 ]
 depends_on = []
 evaluations = ["tests/test_regen_eval_limits.py"]
@@ -123,6 +126,24 @@ evaluations = [
 ]
 decisions = ["stopping-rule"]
 
+[[intent]]
+id = "LIM-6"
+scope = "machine_of, needed, next_run, waiting, Course.stop missing"
+invariant = """
+With N machines, machine k runs the seeds k, k + N, ... counted from the first seed, of every
+arm. next_run of one machine gives its smallest next seed that can still count, and needed says
+that a seed cannot count if the arm has stopped before it even with every seed that is not here
+taken as accepted. waiting counts the seeds of the other machines that are not here, can still
+count and whose machine has time left. The stop missing is that of an arm whose next run a
+person does not wait for."""
+reason = """
+The count ends at the first missing seed, so seeds in turn cost little when a machine stops
+early, and no machine sees what the others reached."""
+evaluations = [
+    "test_counting_ends_at_the_first_missing_seed_and_a_stop_elsewhere_holds",
+]
+decisions = ["a-study-over-models-and-machines"]
+
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
 # `babregen add consumer` appends a consumer; say in its note what it relies on.
@@ -187,3 +208,8 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_changes.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_studyfacts.py"
+kind = "test"
+note = "sets the limits of the rule"

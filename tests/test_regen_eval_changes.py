@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import tomllib
+from dataclasses import replace
 
 import pytest
 from studio import GOOD_CALC, studio
@@ -15,10 +16,16 @@ from walk_project import UNIT, git, project, put
 
 from babregen import load_spec, run_checks
 from babregen._tools import ConfigurationError
-from babregen.changes import apply_change
+from babregen.changes import apply_change, changes_left
 from babregen.graph import recorded_nodes, stale_units
 from babregen.limits import Limits
-from babregen.studyplan import Change, StudyPlan, UiConfig, write_ui
+from babregen.studyplan import (
+    Change,
+    StudyPlan,
+    UiConfig,
+    set_machine,
+    write_ui,
+)
 from babregen.walk import walk
 
 pytestmark = pytest.mark.regen
@@ -123,3 +130,13 @@ def test_a_walk_rebuilds_from_the_changes_and_the_account_counts_them(
     assert "1-outside (no unit), 2-unit (samplepkg.core.calc)" in " ".join(
         protocol.split()
     )
+
+
+def test_only_machine_1_carries_out_the_planned_changes(tmp_path):
+    study = tmp_path / "regen/runs/study"
+    plan = replace(PLAN, machines=2)
+    names = ("1-outside", "2-unit")
+    set_machine(study, 2)
+    assert changes_left(tmp_path, "regen/runs/study", plan) == ()
+    set_machine(study, 1)
+    assert changes_left(tmp_path, "regen/runs/study", plan) == names

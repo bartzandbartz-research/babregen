@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from babregen import load_spec, make_sample_repo, new_decision
 from babregen.limits import Limits
-from babregen.studyplan import Control, StudyPlan, UiConfig, write_ui
+from babregen.studyplan import Control, StudyPlan, UiConfig, load_ui, write_ui
 
 UNIT = "samplepkg.core.calc"
 MODULE = "src/samplepkg/core/calc.py"
@@ -152,3 +153,22 @@ def rescored(root: Path, name: str) -> None:
 def commit_study(root: Path) -> None:
     git(root, "add", "regen/runs/study")
     git(root, "commit", "-q", "-m", "study")
+
+
+def clone(tmp_path: Path, name: str, source: Path) -> Path:
+    """A clone of `source`, which stands for another machine of a study."""
+    git(tmp_path, "clone", "-q", str(source), name)
+    made = tmp_path / name
+    git(made, "config", "user.name", "Ada")
+    git(made, "config", "user.email", "a@example.org")
+    return made
+
+
+def split(root: Path, machines: int) -> None:
+    """Split the committed plan over `machines`."""
+    ui = load_ui(root)
+    assert ui.plan is not None
+    write_ui(root, replace(ui, plan=replace(ui.plan, machines=machines)))
+    put(root, "regen/runs/.gitignore", "machine.txt\n")
+    git(root, "add", "regen/ui.toml", "regen/runs/.gitignore")
+    git(root, "commit", "-q", "-m", "split")

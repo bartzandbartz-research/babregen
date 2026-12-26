@@ -36,6 +36,7 @@ from babregen.spec import toml_string
 __all__ = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
+    "MACHINE",
     "RESERVED",
     "SOURCES",
     "VERDICTS",
@@ -48,10 +49,13 @@ __all__ = [
     "StudyPlan",
     "UiConfig",
     "dump_ui",
+    "is_first_machine",
     "load_ui",
     "model_tag",
     "read_strict",
+    "set_machine",
     "strict_keys",
+    "this_machine",
     "ui_path",
     "ui_unchanged",
     "write_file",
@@ -390,6 +394,8 @@ class StudyPlan:
             after its runs, each with the units that it must make stale.
         follows (Follows | None): The study before this one; ``None`` for a first
             study.
+        machines (int): The machines that the seeds are split over
+            (`babregen.limits.machine_of`).
 
     """
 
@@ -404,6 +410,7 @@ class StudyPlan:
     generator: Generator | None = None
     changes: tuple[Change, ...] = ()
     follows: Follows | None = None
+    machines: int = 1
 
     def __post_init__(self) -> None:
         names = [c.name for c in self.changes]
@@ -444,6 +451,7 @@ class StudyPlan:
         _count("mutate_timeout", self.mutate_timeout)
         _count("attempts", self.attempts)
         _count("tries", self.tries)
+        _count("machines", self.machines)
 
     @property
     def arms(self) -> tuple[Arm, ...]:
@@ -499,6 +507,86 @@ class UiConfig:
     def study_dir(self) -> str:
         """The study directory below the project root, or ``""`` without a study."""
         return f"regen/runs/{self.study}" if self.study else ""
+
+
+MACHINE = "machine.txt"
+"""The file of a study directory that says which machine of the plan this one is. git
+ignores it, so each machine keeps its own."""
+
+
+def this_machine(study: Path, plan: StudyPlan) -> int | None:
+    """The number of this machine among those of the plan.
+
+    Args:
+        study: The study directory.
+        plan: The plan of the study.
+
+    Returns:
+        int | None: 1 for a plan of one machine; else the number that `set_machine`
+            kept, or None if this machine has not said which one it is.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.studyplan import StudyPlan, this_machine
+
+        print(this_machine(Path("."), StudyPlan()))
+        print(this_machine(Path("."), StudyPlan(machines=4)))
+        ```
+    """
+    if plan.machines == 1:
+        return 1
+    try:
+        number = int((study / MACHINE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return number if 1 <= number <= plan.machines else None
+
+
+def set_machine(study: Path, number: int) -> None:
+    """Keep that this machine is number `number` of the machines of the study.
+
+    Args:
+        study: The study directory.
+        number: The number, from 1.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.studyplan import StudyPlan, set_machine, this_machine
+
+        with TemporaryDirectory() as tmp:
+            set_machine(Path(tmp), 3)
+            print(this_machine(Path(tmp), StudyPlan(machines=4)))
+        ```
+    """
+    write_file(study / MACHINE, f"{number}\n", 0o644)
+
+
+def is_first_machine(study: Path, plan: StudyPlan) -> bool:
+    """Whether this machine is number 1: the one that froze the study, runs the controls
+    and the mutation analysis and asks the questions.
+
+    Args:
+        study: The study directory.
+        plan: The plan of the study.
+
+    Returns:
+        bool: True for number 1, and for every machine of a plan of one machine.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.studyplan import StudyPlan, is_first_machine
+
+        print(is_first_machine(Path("."), StudyPlan()))
+        ```
+    """
+    return this_machine(study, plan) == 1
 
 
 def ui_path(root: Path) -> Path:
@@ -601,6 +689,7 @@ _PLAN_KEYS: dict[str, type] = {
     "generator": dict,
     "changes": list,
     "follows": dict,
+    "machines": int,
 }
 _FOLLOWS_KEYS: dict[str, type] = {"study": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
@@ -697,6 +786,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         ),
         changes=tuple(changes),
         follows=follows,
+        machines=table.get("machines", 1),
     )
 
 
@@ -730,6 +820,8 @@ def _dump_plan(plan: StudyPlan) -> str:
     for key in ("mutate_timeout", "attempts", "tries"):
         if (value := getattr(plan, key)) is not None:
             lines.append(f"{key} = {value}")
+    if plan.machines > 1:
+        lines.append(f"machines = {plan.machines}")
     for model in plan.models:
         lines += ["", "[[plan.models]]"]
         lines += [

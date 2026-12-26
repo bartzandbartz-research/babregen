@@ -10,7 +10,8 @@ The outcomes of an arm are a mapping of the seed to whether the run was accepted
 that the person left out as a deviation maps to None: it is passed over and not counted.
 
 The rule reads the outcomes in seed order, so it gives the same answer wherever and in
-whatever order the runs were made. The module computes and nothing else: it reads no file
+whatever order the runs were made. A study may split its seeds over several machines:
+machine k runs every N-th seed, starting with seed k of the range. The module computes and nothing else: it reads no file
 and imports nothing of babregen.
 """
 
@@ -29,9 +30,12 @@ __all__ = [
     "Paired",
     "course",
     "estimate",
+    "machine_of",
+    "needed",
     "next_run",
     "paired",
     "sentence",
+    "waiting",
 ]
 
 TIME_NOTE = (
@@ -77,8 +81,9 @@ class Course:
     Attributes:
         runs (int): The runs that count.
         failed (int): The failed runs among them.
-        stop (str): ``failures``, ``runs`` or ``time`` for an arm that stopped, and
-            ``open`` for an arm that needs another run.
+        stop (str): ``failures``, ``runs`` or ``time`` for an arm that stopped,
+            ``open`` for an arm that needs another run, and ``missing`` for an arm
+            whose next run lies on another machine that a person does not wait for.
 
     Examples:
         ```{python}
@@ -154,13 +159,61 @@ def course(
     return Course(runs, failed, "time" if time_up else "open")
 
 
+def machine_of(seed: int, limits: Limits, machines: int) -> int:
+    """The number, from 1, of the machine that runs `seed` of every arm.
+
+    Args:
+        seed: A seed of the study.
+        limits: The limits of the rule, for the first seed.
+        machines: The number of machines of the study.
+
+    Returns:
+        int: The number of the machine.
+
+    Examples:
+        ```{python}
+        from babregen.limits import Limits, machine_of
+
+        print([machine_of(seed, Limits(), 4) for seed in range(1, 7)])
+        ```
+    """
+    return (seed - limits.first_seed) % machines + 1
+
+
+def needed(results: Mapping[int, bool | None], seed: int, limits: Limits) -> bool:
+    """Whether the run of `seed` can still count.
+
+    An earlier seed without an outcome, a run of another machine that is not here, is
+    taken as accepted: the arm is certainly not at its stop before `seed` otherwise.
+
+    Args:
+        results: The outcomes of the arm that are here, as `course` reads them.
+        seed: The seed in question.
+        limits: The limits of the rule.
+
+    Returns:
+        bool: False if the arm has stopped before `seed` whatever the other runs give.
+
+    Examples:
+        ```{python}
+        from babregen.limits import Limits, needed
+
+        print(needed({1: False, 5: False}, 9, Limits(failures=2)))
+        ```
+    """
+    before = {n: results.get(n, True) for n in range(limits.first_seed, seed)}
+    return course(before, limits).stop == "open"
+
+
 def next_run[A: Hashable](
     arms: Sequence[A],
     outcomes: Mapping[A, Mapping[int, bool | None]],
     limits: Limits,
     hours_used: float,
+    machine: int = 1,
+    machines: int = 1,
 ) -> tuple[A, int] | None:
-    """The run that comes next in a study.
+    """The run that comes next in a study on one of its machines.
 
     It is the open arm with the smallest next seed, and among equal seeds the arm that
     stands first in the plan. All arms therefore advance together, compared arms get the
@@ -171,7 +224,9 @@ def next_run[A: Hashable](
         outcomes: The outcomes of each arm, as `course` reads them; an arm without a run
             may be left out.
         limits: The limits of the rule.
-        hours_used: The machine hours of all runs of the study so far.
+        hours_used: The machine hours of the runs of this machine so far.
+        machine: The number of this machine, from 1.
+        machines: The number of machines; this machine runs every `machines`-th seed.
 
     Returns:
         tuple[A, int] | None: The arm and the seed, or None if every arm has
@@ -190,13 +245,50 @@ def next_run[A: Hashable](
     found: list[tuple[A, int]] = []
     for arm in arms:
         results = outcomes.get(arm, {})
-        if course(results, limits).stop != "open":
-            continue
-        seed = limits.first_seed
+        seed = limits.first_seed + machine - 1
         while seed in results:
-            seed += 1
-        found.append((arm, seed))
+            seed += machines
+        if needed(results, seed, limits):
+            found.append((arm, seed))
     return min(found, key=lambda pair: pair[1], default=None)
+
+
+def waiting[A: Hashable](
+    arms: Sequence[A],
+    outcomes: Mapping[A, Mapping[int, bool | None]],
+    limits: Limits,
+    hours: Mapping[int, float],
+    machine: int,
+) -> int:
+    """The most runs of the other machines that are not here and can still count.
+
+    Args:
+        arms: The arms of the study.
+        outcomes: The outcomes of each arm that are here.
+        limits: The limits of the rule; the time limit counts for each machine.
+        hours: The machine hours of the runs of each machine, for all machines.
+        machine: The number of this machine.
+
+    Returns:
+        int: The seeds without an outcome whose machine has time left.
+
+    Examples:
+        ```{python}
+        from babregen.limits import Limits, waiting
+
+        print(waiting(["a"], {"a": {1: True, 3: True}}, Limits(runs=4), {1: 0, 2: 0}, 1))
+        ```
+    """
+    count = 0
+    for arm in arms:
+        results = outcomes.get(arm, {})
+        seed = limits.first_seed
+        while needed(results, seed, limits):
+            other = machine_of(seed, limits, len(hours))
+            if seed not in results and other != machine:
+                count += hours[other] < limits.hours
+            seed += 1
+    return count
 
 
 def _at_least(x: int, n: int, p: float) -> float:
@@ -343,6 +435,7 @@ def sentence(c: Course) -> str:
         "failures": f"a unit stops at {c.failed} failed run{'s' if c.failed != 1 else ''}",
         "runs": f"all {c.runs} runs of the study are done",
         "time": "the time limit of the study is used up",
+        "missing": "the runs of another machine are not here",
     }[c.stop]
     stopped = f"{counts}. It stopped because {why}."
     found = estimate(c)

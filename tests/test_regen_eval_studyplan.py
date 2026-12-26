@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -492,3 +493,17 @@ def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
     ):
         with pytest.raises(ConfigurationError, match=why):
             read_plan(PLAN + f"[plan.follows]\n{table}\n")
+
+
+def test_a_plan_of_one_machine_names_no_machines(tmp_path):
+    ui = config.UiConfig(study="study", plan=config.StudyPlan(units=("a.b",)))
+    assert "machine" not in config.dump_ui(ui)
+    assert config.is_first_machine(tmp_path, ui.plan)
+    four = replace(ui, plan=replace(ui.plan, machines=4))
+    config.write_ui(tmp_path, four)
+    assert config.load_ui(tmp_path) == four
+    assert not config.is_first_machine(tmp_path, four.plan)
+    config.set_machine(tmp_path, 5)  # no number of this plan
+    assert config.this_machine(tmp_path, four.plan) is None
+    config.set_machine(tmp_path, 1)
+    assert config.is_first_machine(tmp_path, four.plan)

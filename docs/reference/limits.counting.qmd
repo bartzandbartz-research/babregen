@@ -12,11 +12,11 @@ How far one arm has come.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name   | Type         | Description                                                                                                 |
-|--------|--------------|-------------------------------------------------------------------------------------------------------------|
-| runs   | [int](`int`) | The runs that count.                                                                                        |
-| failed | [int](`int`) | The failed runs among them.                                                                                 |
-| stop   | [str](`str`) | ``failures``, ``runs`` or ``time`` for an arm that stopped, and ``open`` for an arm that needs another run. |
+| Name   | Type         | Description                                                                                                                                                                                                |
+|--------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| runs   | [int](`int`) | The runs that count.                                                                                                                                                                                       |
+| failed | [int](`int`) | The failed runs among them.                                                                                                                                                                                |
+| stop   | [str](`str`) | ``failures``, ``runs`` or ``time`` for an arm that stopped, ``open`` for an arm that needs another run, and ``missing`` for an arm whose next run lies on another machine that a person does not wait for. |
 
 ## Examples {.doc-section .doc-section-examples}
 

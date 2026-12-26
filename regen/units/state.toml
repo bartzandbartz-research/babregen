@@ -31,7 +31,7 @@ scope = "position, Position, PLACES"
 invariant = """
 The place is derived from the files and git alone, in the order of PLACES: setup while the
 records need a command, plan until plan and protocol record are committed, then controls,
-mutation, rebuilds under the stopping rule, rescore, the planned changes, archive, advice, gate, coding, the
+mutation, rebuilds under the stopping rule, rescore, the planned changes, archive, share, advice, gate, coding, the
 places of the suggestions, recheck and done. The
 place advice lasts while an open question has no first advice; a change that is asked singly
 has that of its place. Where no model can advise (advises is false) there is no place advice.
@@ -79,6 +79,21 @@ reason = """
 A chart of the runs needs their order, and counts do not give it."""
 evaluations = ["test_the_document_keeps_the_order_of_the_runs"]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "STATE-7"
+scope = "position"
+invariant = """
+With two or more machines, a machine that has not said its number is at share. Controls,
+mutation analysis and questions are of machine 1 alone; another machine is at share once its
+runs are committed. Machine 1 is at share while runs of other machines can still count and no
+deviation goes on without them. With one machine there is no place share."""
+reason = """
+The person judges once, on one machine, and judges nothing before the runs are there."""
+evaluations = [
+    "test_a_machine_of_a_split_study_is_named_and_machine_1_alone_judges",
+]
+decisions = ["a-study-over-models-and-machines"]
 
 [[consumers]]
 ref = "src/babregen/walk.py"

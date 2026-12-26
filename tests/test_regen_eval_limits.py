@@ -19,6 +19,7 @@ from babregen.limits import (
     next_run,
     paired,
     sentence,
+    waiting,
 )
 
 pytestmark = pytest.mark.regen
@@ -239,3 +240,17 @@ def test_a_stop_at_the_first_failure_names_no_share_of_zero():
     assert "0% of rebuilds" not in said
     assert "gives no single share" in said
     assert "between 1% and 72%" in said
+
+
+def test_counting_ends_at_the_first_missing_seed_and_a_stop_elsewhere_holds():
+    limits = Limits(failures=2, runs=10)
+    # two failures of this machine stop the arm whatever the others give
+    mine = {1: False, 5: False}
+    assert next_run(["a"], {"a": mine}, limits, 0.0, 1, 4) is None
+    assert next_run(["a"], {"a": {1: True}}, limits, 0.0, 1, 4) == ("a", 5)
+    assert next_run(["a"], {}, limits, 0.0, 3, 4) == ("a", 3)
+    # a machine whose time is used up is not waited for
+    hours = {1: 0.0, 2: 9.0}
+    assert waiting(["a"], {"a": {1: True, 3: True}}, Limits(runs=4), hours, 1) == 0
+    hours = {1: 0.0, 2: 0.0}
+    assert waiting(["a"], {"a": {1: True, 3: True}}, Limits(runs=4), hours, 1) == 2

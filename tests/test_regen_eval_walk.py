@@ -21,12 +21,22 @@ import pytest
 from conftest import BAD_CALC, GOOD_CALC, git_available
 from studio import advice_reply, studio
 from test_regen_eval_drivers_lms import KEY, SMALL
-from walk_project import UNIT, controls, git, mutation, planned, project, run
+from walk_project import (
+    UNIT,
+    clone,
+    controls,
+    git,
+    mutation,
+    planned,
+    project,
+    run,
+)
 
 from babregen import load_spec, run_checks, state
 from babregen.desk import stop_like_ctrl_c
 from babregen.drivers import lms
 from babregen.limits import Limits
+from babregen.state import position
 from babregen.studyfacts import study_changes
 from babregen.studyplan import (
     Control,
@@ -971,3 +981,55 @@ def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
     assert asked["total"] == 1
     old, new = asked["evidence"]
     assert "[-" in old["text"] and "{+" in new["text"]
+
+
+def test_each_machine_runs_its_share_and_machine_1_alone_asks(tmp_path, model):
+    first = project(tmp_path / "first")
+    write_ui(
+        first,
+        UiConfig(
+            protocol="study-protocol",
+            study="study",
+            plan=StudyPlan(
+                units=(UNIT,), limits=Limits(failures=3, runs=4), machines=2
+            ),
+        ),
+    )
+    model.modules = [BAD_CALC, GOOD_CALC]
+    person = Person(plan="1")
+    assert walk(first, person) == "share", person.lines[-3:]
+    plan = person.asked[0]["question"]
+    assert "The seeds are split over 2 machines" in plan
+    record = (first / "regen/decisions/study-protocol.toml").read_text()
+    assert "over 2 machines" in record
+    asked = person.asked[-1]["question"]
+    assert "Up to 2 runs of the other machines" in asked
+    assert "git pull --no-rebase --no-edit <ssh>:<project> babregen/study" in asked
+
+    # a clone as it is made right after the start of the study
+    second = clone(tmp_path, "second", first)
+    git(second, "reset", "-q", "--hard", "babregen-study-protocol")
+    assert position(second).place == "share"
+    other = Person(machine="2")
+    model.modules = [GOOD_CALC]
+    assert walk(second, other) == "share", other.lines[-3:]
+    assert [q["id"] for q in other.asked] == ["machine"]
+    assert "Fetch it on machine 1 with: git pull" in other.lines[-1]
+    names = sorted(p.name for p in (second / "regen/runs/study").glob("*-try*"))
+    assert names == ["core.calc-full-seed2-try1", "core.calc-full-seed4-try1"]
+    assert not (second / "regen/runs/study/mutation").exists()
+    assert not (second / "regen/runs/study/controls").exists()
+
+    git(
+        first,
+        "pull",
+        "-q",
+        "--no-rebase",
+        "--no-edit",
+        str(second),
+        "babregen/study",
+    )
+    again = Person(gate="evaluation-gap", coding="model-gap")
+    assert walk(first, again) == "account", again.lines[-3:]
+    assert "Machine hours" not in again.lines[-1]  # both clones have one host
+    assert git(first, "status", "--porcelain") == ""

@@ -16,9 +16,9 @@ The planned changes that are not carried out to the end, in the order of the pla
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                  | Description                                                                   |
-|--------|---------------------------------------|-------------------------------------------------------------------------------|
-|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: Their names; none on a machine that does not carry them out. |
+| Name   | Type                                  | Description                                                          |
+|--------|---------------------------------------|----------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: Their names; none on a machine other than number 1. |
 
 ## Raises {.doc-section .doc-section-raises}
 

@@ -1,0 +1,31 @@
+# limits.waiting { #babregen.limits.waiting }
+
+```python
+limits.waiting(arms, outcomes, limits, hours, machine)
+```
+
+The most runs of the other machines that are not here and can still count.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                                                                                                    | Description                                                      | Default    |
+|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|------------|
+| arms     | [Sequence](`collections.abc.Sequence`)\[[A](`babregen.limits.waiting[A]`)\]                                                                             | The arms of the study.                                           | _required_ |
+| outcomes | [Mapping](`collections.abc.Mapping`)\[[A](`babregen.limits.waiting[A]`), [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\]\] | The outcomes of each arm that are here.                          | _required_ |
+| limits   | [Limits](`babregen.limits.Limits`)                                                                                                                      | The limits of the rule; the time limit counts for each machine.  | _required_ |
+| hours    | [Mapping](`collections.abc.Mapping`)\[[int](`int`), [float](`float`)\]                                                                                  | The machine hours of the runs of each machine, for all machines. | _required_ |
+| machine  | [int](`int`)                                                                                                                                            | The number of this machine.                                      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                               |
+|--------|--------------|-----------------------------------------------------------|
+| int    | [int](`int`) | The seeds without an outcome whose machine has time left. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits, waiting
+
+print(waiting(["a"], {"a": {1: True, 3: True}}, Limits(runs=4), {1: 0, 2: 0}, 1))
+```

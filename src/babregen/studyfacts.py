@@ -23,21 +23,25 @@ from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, read_toml
-from babregen.limits import Limits, course
+from babregen.limits import Limits, course, machine_of
 from babregen.studyplan import Arm, StudyPlan, strict_keys
 
 __all__ = [
     "ACCOUNT",
     "CHANGE_DIR",
     "DEVIATIONS",
+    "DEVIATIONS_OF",
+    "MISSING",
     "Results",
     "StudyFacts",
     "expected_verdict",
     "failed_runs",
     "find_results",
+    "hours_by_host",
     "hours_used",
     "in_order",
     "left_out_id",
+    "machine_hours",
     "outcomes",
     "past_stop",
     "planned_changes",
@@ -255,7 +259,8 @@ def outcomes(
 
 
 def past_stop(results: Mapping[int, bool | None], limits: Limits) -> frozenset[int]:
-    """The seeds after the stop of an arm: their runs are archived and not counted.
+    """The seeds whose runs are archived and not counted: those after the stop of an arm,
+    and those after a seed that is missing.
 
     Args:
         results: The outcomes of the arm, as `outcomes` gives them.
@@ -263,7 +268,7 @@ def past_stop(results: Mapping[int, bool | None], limits: Limits) -> frozenset[i
 
     Returns:
         frozenset[int]: The seeds after the one at which the number of failures or of
-            runs stopped the arm; none for an arm that neither stopped.
+            runs stopped the arm, or after the first seed without an outcome.
 
     Examples:
         ```{python}
@@ -274,15 +279,11 @@ def past_stop(results: Mapping[int, bool | None], limits: Limits) -> frozenset[i
         ```
     """
     seen: dict[int, bool | None] = {}
-    last = None
-    for seed in sorted(results):
-        if seed < limits.first_seed:
-            continue
-        seen[seed] = results[seed]
-        if course(seen, limits).stop != "open":
-            last = seed
-            break
-    return frozenset(seed for seed in results if last is not None and seed > last)
+    end = limits.first_seed
+    while end in results and course(seen, limits).stop == "open":
+        seen[end] = results[end]
+        end += 1
+    return frozenset(seed for seed in results if seed >= end)
 
 
 def failed_runs(
@@ -362,6 +363,59 @@ def hours_used(records: Iterable[Mapping[str, object]]) -> float:
         except (TypeError, ValueError):
             continue
     return seconds / 3600
+
+
+def hours_by_host(records: Iterable[Mapping[str, object]]) -> dict[str, float]:
+    """The machine hours of these run records for each ``host`` that they name.
+
+    Args:
+        records: The run records.
+
+    Returns:
+        dict[str, float]: The hours of each host, sorted by name.
+
+    Examples:
+        ```{python}
+        from babregen.studyfacts import hours_by_host
+
+        run = {"host": "a", "started": "2026-01-01T10:00:00Z",
+               "finished": "2026-01-01T11:30:00Z"}
+        print(hours_by_host([run]))
+        ```
+    """
+    made: dict[str, list[Mapping[str, object]]] = {}
+    for record in records:
+        made.setdefault(str(record.get("host", "")), []).append(record)
+    return {host: hours_used(mine) for host, mine in sorted(made.items())}
+
+
+def machine_hours(facts: StudyFacts, plan: StudyPlan) -> dict[int, float]:
+    """The hours of the runs of each machine of the plan; a seed says which machine ran.
+
+    Args:
+        facts: What the study directory holds.
+        plan: The plan of the study.
+
+    Returns:
+        dict[int, float]: The hours by the number of the machine, for all machines.
+
+    Examples:
+        ```{python}
+        from babregen.studyfacts import Results, machine_hours, study_facts
+        from babregen.studyplan import StudyPlan
+
+        plan = StudyPlan(machines=2)
+        print(machine_hours(study_facts(Results(), "s", plan), plan))
+        ```
+    """
+    if plan.machines == 1:
+        return {1: facts.hours}
+    mine: dict[int, list[dict]] = {k: [] for k in range(1, plan.machines + 1)}
+    for seeds in facts.arms.values():
+        for seed, tries in seeds.items():
+            number = machine_of(seed, plan.limits, plan.machines)
+            mine[number] += [record for _, record in tries]
+    return {number: hours_used(records) for number, records in mine.items()}
 
 
 def _has_verdict(run: Mapping[str, object]) -> bool:
@@ -464,11 +518,19 @@ def planned_changes(study: Path, plan: StudyPlan) -> list[dict]:
 DEVIATIONS = "deviations.toml"
 """The file of the deviations that a person recorded, directly below the study directory."""
 
+DEVIATIONS_OF = "deviations-machine-{}.toml"
+"""That file of a machine other than number 1, one of its own so that branches merge."""
+
+MISSING = "runs-of-other-machines-missing"
+"""The id of the deviation that goes on without the runs of other machines."""
+
 _DEVIATION_KEYS: dict[str, type] = {"id": str, "clause": int, "text": str}
 
 
 def read_deviations(path: Path) -> list[dict]:
     """The ``[[deviation]]`` blocks of the file `path`, as ``babregen add deviation`` writes them.
+
+    For ``deviations.toml`` the blocks of the other machines (`DEVIATIONS_OF`) follow.
 
     Args:
         path: The file, usually ``<study>/deviations.toml``; it need not exist.
@@ -482,8 +544,13 @@ def read_deviations(path: Path) -> list[dict]:
             does not write, or a block lacks one of the three keys or has a value of
             another type. The message names the file.
     """
+    if path.name == DEVIATIONS:
+        others = sorted(path.parent.glob(DEVIATIONS_OF.format("*")))
+    else:
+        others = []
+    more = [block for other in others for block in read_deviations(other)]
     if not path.exists():
-        return []
+        return more
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
@@ -499,7 +566,7 @@ def read_deviations(path: Path) -> list[dict]:
             raise ConfigurationError(
                 f"{path}: a block [[deviation]] lacks {', '.join(missing)}"
             )
-    return blocks
+    return blocks + more
 
 
 def survivors(report: Mapping[str, object]) -> tuple[str, ...]:

@@ -20,10 +20,13 @@ from walk_project import (
     put,
     rescored,
     run,
+    split,
 )
 
 from babregen import state
+from babregen.state import position
 from babregen.studyfacts import left_out_id
+from babregen.studyplan import set_machine
 
 pytestmark = [
     pytest.mark.regen,
@@ -215,3 +218,16 @@ def test_the_document_keeps_the_order_of_the_runs(tmp_path):
     (unit,) = state.document(state.position(root))["results"]["units"]
     assert unit["outcomes"] == [False, True, False]
     assert (unit["runs"], unit["failed"]) == (3, 2)
+
+
+def test_a_machine_of_a_split_study_is_named_and_machine_1_alone_judges(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, runs=2)
+    split(root, 2)
+    assert place(root) == "share"  # it has not said its number
+    study = root / "regen/runs/study"
+    set_machine(study, 2)
+    assert place(root) == "rebuilds"  # no controls and no planted faults there
+    assert position(root).run[1] == 2
+    set_machine(study, 1)
+    assert place(root) == "controls"

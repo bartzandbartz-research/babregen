@@ -1,0 +1,29 @@
+# limits.machine_of { #babregen.limits.machine_of }
+
+```python
+limits.machine_of(seed, limits, machines)
+```
+
+The number, from 1, of the machine that runs `seed` of every arm.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                               | Description                                 | Default    |
+|----------|------------------------------------|---------------------------------------------|------------|
+| seed     | [int](`int`)                       | A seed of the study.                        | _required_ |
+| limits   | [Limits](`babregen.limits.Limits`) | The limits of the rule, for the first seed. | _required_ |
+| machines | [int](`int`)                       | The number of machines of the study.        | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                |
+|--------|--------------|----------------------------|
+| int    | [int](`int`) | The number of the machine. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits, machine_of
+
+print([machine_of(seed, Limits(), 4) for seed in range(1, 7)])
+```

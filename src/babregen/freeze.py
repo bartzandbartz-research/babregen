@@ -22,12 +22,14 @@ from babregen.graph import unit_nodes
 from babregen.limits import KINDS_ASKED
 from babregen.spec import RegenSpec, load_spec
 from babregen.studyplan import (
+    MACHINE,
     Control,
     Generator,
     Model,
     StudyPlan,
     UiConfig,
     load_ui,
+    set_machine,
     write_ui,
 )
 from babregen.write import new_decision
@@ -185,8 +187,17 @@ def _protocol(plan: StudyPlan) -> str:
             f"Each unit with each bundle{' and each model' if several else ''} runs seed "
             f"after seed from seed {limits.first_seed} "
             f"and stops at the first of: {limits.failures} failed runs, {limits.runs} runs, "
-            f"or {limits.hours:g} machine hours of the whole study. All arms advance "
-            "together, and a run past the stop is not counted."
+            f"or {limits.hours:g} machine hours of "
+            f"{'each machine' if plan.machines > 1 else 'the whole study'}. All arms "
+            "advance together, and a run past the stop is not counted."
+            + (
+                f" The seeds are dealt out in turn over {plan.machines} machines, so "
+                f"that machine k runs the seeds k, k + {plan.machines}, ... of the "
+                "range; counting ends at the first missing seed, and a machine other "
+                "than number 1 writes its deviations into a file of its own."
+                if plan.machines > 1
+                else ""
+            )
         ),
         (
             f"An aborted run is repeated with its seed, at most {plan.tries} tries, not "
@@ -273,6 +284,8 @@ def freeze(root: Path, ui: UiConfig, approved_by: str) -> str:
             if done.returncode != 0:
                 raise ConfigurationError(f"git switch: {done.stderr.strip()}")
         write_ui(root, ui)
+        if ui.plan.machines > 1:
+            set_machine(root / ui.study_dir, 1)  # who freezes is number 1
         if not (root / record).is_file():
             new_decision(
                 load_spec(root),
@@ -286,7 +299,7 @@ def freeze(root: Path, ui: UiConfig, approved_by: str) -> str:
             )
         (root / _IGNORE).parent.mkdir(parents=True, exist_ok=True)
         (root / _IGNORE).write_text(
-            "state.json\nwalk.lock\ncase.txt\n", encoding="utf-8"
+            f"state.json\nwalk.lock\ncase.txt\n{MACHINE}\n", encoding="utf-8"
         )
         spec = load_spec(root)
         for unit in ui.plan.units:
