@@ -429,6 +429,10 @@ def test_a_machine_without_the_default_model_asks_without_advice(
         assert question["advice"] is None and question["evidence"]
         assert "again" not in [o["key"] for o in question["options"]]
     assert sum("without advice" in line for line in later.lines) == 1
+    # the account holds what to do next once, and the walk says it once
+    shown = "\n".join(later.lines)
+    assert shown.count("The study is complete:") == 1 and "What to do next" not in shown
+    assert "What to do next" in (root / "regen/runs/study/account.md").read_text()
     assert "followed the advice" not in later.lines[-1]
 
 

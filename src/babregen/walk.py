@@ -43,7 +43,7 @@ from babregen._tools import (
     ExternalToolError,
     read_toml,
 )
-from babregen.account import RUN_SAID, closing, counts, write_account
+from babregen.account import RUN_SAID, closing, counts, text, write_account
 from babregen.changes import apply_change, next_rebuild
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
@@ -1541,7 +1541,7 @@ class _Walk:
             if said:
                 self.tell(said)
 
-    def _account(self, headline: str) -> None:
+    def _account(self, headline: str, complete: bool = False) -> None:
         """Write the account, commit it and show it."""
         ui, spec, facts = self.found.ui, self.found.spec, self.found.facts
         assert ui is not None and spec is not None and facts is not None
@@ -1550,6 +1550,9 @@ class _Walk:
         if changed := [f for f in account if not _git.is_committed_clean(self.root, f)]:
             _git.commit(self.root, changed, f"chore(study): the account, {ui.study}")
         said = (self.root / ui.study_dir / "account.md").read_text(encoding="utf-8")
+        if complete:  # what to do next is said once, on its own, after the account
+            numbers_ = (self.root / ui.study_dir / "account.json").read_text("utf-8")
+            said = text(json.loads(numbers_), todo=False)
         self.tell(
             f"{headline} It is also in {ui.study_dir}: account.md holds the text, "
             "account.svg the chart and account.json every number.",
@@ -1600,7 +1603,7 @@ class _Walk:
 
     def done(self) -> bool:
         self.status = "The study is complete"
-        self._account("The study is complete, and this is its account.")
+        self._account("The study is complete, and this is its account.", complete=True)
         ui = self.found.ui
         assert ui is not None
         written = self.root / ui.study_dir / "account.json"

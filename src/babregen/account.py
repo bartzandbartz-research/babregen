@@ -718,9 +718,8 @@ def closing(n: Mapping) -> str:
             "loosen the test in {tests}, or write the demand into {records}"
         ),
         words.UNDECIDED: (
-            "look again, and delete the answer in regen/runs/"
-            + str(n["study"])
-            + "/decisions.toml to be asked once more"
+            'look again, and press "Change this answer" on the page (in the terminal, '
+            "type c at a question) to be asked once more"
         ),
     }
     entries = [
@@ -829,11 +828,13 @@ def _checked(n: Mapping) -> list[str]:
     return lines
 
 
-def text(n: Mapping) -> str:
+def text(n: Mapping, todo: bool = True) -> str:
     """The account as a person reads it: fixed headings and sentences with the numbers.
 
     Args:
         n: The numbers, as `numbers` gives them.
+        todo: Whether it holds what to do next. The walk says that once, on its own, at
+            the end of a study.
 
     Returns:
         str: The text of ``account.md``.
@@ -862,8 +863,9 @@ def text(n: Mapping) -> str:
         parts.append(("The planned changes", changed))
     if suggested := _suggested(n):
         parts.append(("The suggestions", suggested))
+    if todo:
+        parts.append(("What to do next", closing(n).split("\n")))
     parts += [
-        ("What to do next", closing(n).split("\n")),
         ("What was checked, and what this study cannot show", _checked(n)),
     ]
     lines = [

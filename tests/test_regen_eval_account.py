@@ -32,6 +32,7 @@ from walk_project import (
 
 from babregen import state
 from babregen.account import (
+    closing,
     comparisons,
     counts,
     numbers,
@@ -114,6 +115,12 @@ def test_the_account_has_the_numbers_of_the_files(tmp_path):
     assert "For 1 answer you chose Model gap: there is nothing to change" in said
     assert "run babregen again: a follow-up study" in said
     assert "nothing left to do" not in said
+    assert "What to do next" not in text(n, todo=False)
+    assert "The study is complete" not in text(n, todo=False)
+    stuck = {"answer": "undecided", "unit": "u", "about": "a", "suggestion": ""}
+    line = closing(n | {"todo": [stuck]})
+    assert '"Change this answer"' in line and "type c at a question" in line
+    assert "decisions.toml" not in line
     assert "2 of 2 gave that result" in said
     # the counts of the state document are the counts of the account
     assert counts(found.root, found.ui, found.facts)["units"] == n["units"]
