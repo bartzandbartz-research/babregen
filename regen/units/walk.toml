@@ -15,7 +15,9 @@ public = [
     "Answer",
     "View",
     "advice_said",
+    "answered",
     "busy",
+    "change",
     "check",
     "ids_said",
     "progress_said",
@@ -277,6 +279,45 @@ reason = """
 A record without the name of the person approves nothing."""
 evaluations = ["test_the_protocol_names_the_person_who_started_the_study"]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-19"
+scope = "answered, change, check"
+invariant = """
+Every question after an answer offers to change that answer, in each view. The answer and what
+followed from it are removed, and its question is asked again with the advice that it had. An
+answer whose suggestion was accepted is not offered."""
+reason = """
+A person who sees more of the study often judges an earlier case differently, and a file to
+edit by hand is not a way for a newcomer."""
+evaluations = [
+    "test_an_answer_taken_back_is_asked_again",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-20"
+scope = "walk"
+invariant = """
+When a study is complete, the walk says the closing statement of the account
+(`babregen.account.closing`)."""
+reason = """
+The person must see what is left to do where the last question was, without opening a file."""
+evaluations = ["test_a_finished_study_closes_with_one_statement"]
+decisions = ["account-in-place-of-the-report"]
+
+[[intent]]
+id = "WALK-21"
+scope = "walk"
+invariant = """
+If a new sentence is written for an intent item for which another waits for the person, one
+request carries the reasons of all answers that point to the item, and its sentence stands for
+all of them. If that sentence does not pass its check, both sentences stay."""
+reason = """
+Two answers pointed at one item and gave two wordings, of which the second dropped what the
+first had added."""
+evaluations = ["test_two_answers_for_one_item_get_one_new_sentence"]
+decisions = ["suggestions-close-the-loop"]
 
 [[consumers]]
 ref = "src/babregen/ui/page.py"

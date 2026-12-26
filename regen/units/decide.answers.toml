@@ -8,7 +8,18 @@ summary = """
 The only reader and writer of decisions.toml, the answers of a study: what a person answered on
 a question, and the advice that a model gave before. LOG names the log of those requests."""
 pace = "slow"
-public = ["FILE", "LOG", "Answers", "add_advice", "add_suggestion", "add_decision", "count", "read", "said"]
+public = [
+    "FILE",
+    "LOG",
+    "Answers",
+    "add_advice",
+    "add_decision",
+    "add_suggestion",
+    "count",
+    "read",
+    "remove",
+    "said",
+]
 depends_on = [
     "babregen._tools",
     "babregen.decide.advice",
@@ -77,11 +88,24 @@ scope = "add_suggestion, Answers"
 invariant = """
 add_suggestion appends one [[suggestion]] block with what it is given and changes no byte of what
 the file held. read gives every suggestion in the order of the file, and Answers.suggestions the
-last one for each question."""
+last one for each question. A block stands also for the questions of its also list, and
+Answers.latest gives each of these blocks once."""
 reason = """
 A second suggestion for one answer takes the place of the first, and the account counts both."""
 evaluations = ["test_the_suggestions_of_a_study_are_stored_beside_its_answers"]
 decisions = ["suggestions-close-the-loop"]
+
+[[intent]]
+id = "ANS-5"
+scope = "remove"
+invariant = """
+remove takes out the answer to one question with the answers to the single changes of its
+place and everything that was made for it, and leaves every other block, also the advice, as it
+was written."""
+reason = """
+A person who changes an answer must not be left with what followed from the old one."""
+evaluations = ["test_an_answer_that_is_removed_takes_what_followed_from_it"]
+decisions = ["one-mechanism-for-judgements"]
 
 [[consumers]]
 ref = "src/babregen/state.py"

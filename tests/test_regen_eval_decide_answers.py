@@ -19,6 +19,7 @@ from babregen.decide.answers import (
     add_suggestion,
     count,
     read,
+    remove,
     said,
 )
 
@@ -166,3 +167,20 @@ def test_the_suggestions_of_a_study_are_stored_beside_its_answers(tmp_path):
     stored = read(tmp_path)
     assert stored.suggestions["a"]["id"] == "suggest-a-2"
     assert stored.suggested[0]["text"] == "def test_a():\n    assert 1\n"
+
+
+def test_an_answer_that_is_removed_takes_what_followed_from_it(tmp_path):
+    who = {"decided_by": "Ada", "decided_at": "2026-12-26T10:00:00Z"}
+    item = {"id": "a", "place": "gate", "unit": "calc", "names": [], "members": ["M1"]}
+    add_decision(tmp_path, item, "one by one", "", **who)
+    add_decision(tmp_path, item | {"id": "gate-M1"}, "harmless", "no", **who)
+    add_decision(
+        tmp_path, item | {"id": "b", "members": ["M2"]}, "harmless", "x", **who
+    )
+    kept = (tmp_path / "decisions.toml").read_text().split("[[decision]]")[-1]
+    add_decision(
+        tmp_path, item | {"id": "say-a", "place": "improve"}, "model", "", **who
+    )
+    remove(tmp_path, "a")
+    assert list(read(tmp_path).decisions) == ["b"]
+    assert kept.strip() in (tmp_path / "decisions.toml").read_text()

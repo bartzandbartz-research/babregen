@@ -6,9 +6,8 @@ ui.page.detach(root, machine='')
 
 Print where the page program of `root` answers, and start it first if none runs.
 
-The program gets a session of its own and writes to a log beside its note, so that it
-goes on when the ssh connection that started it ends. The line printed is JSON with
-``port``, ``token``, ``version`` and ``away``.
+It gets a session of its own and a log beside its note, so that it goes on when the
+ssh connection ends. The line printed is JSON: ``port``, ``token``, ``version``, ``away``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

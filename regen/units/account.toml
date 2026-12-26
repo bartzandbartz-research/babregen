@@ -7,8 +7,17 @@ account.md and the chart in account.svg, written into the study directory once t
 question is answered. No model has a part in it. The counts that the state document shows
 while a study runs come from the same function."""
 pace = "slow"
-public = ["RUN_SAID", "comparisons", "counts", "numbers", "text", "write_account"]
+public = [
+    "RUN_SAID",
+    "closing",
+    "comparisons",
+    "counts",
+    "numbers",
+    "text",
+    "write_account",
+]
 depends_on = [
+    "babregen._git",
     "babregen._tools",
     "babregen.chart",
     "babregen.decide.answers",
@@ -75,6 +84,21 @@ reason = """
 A model can fail in many ways, and a person who is asked about each of them stops answering. A
 count that is left out unsaid reads as if every failure had been judged."""
 evaluations = ["test_the_fourth_kind_of_failure_is_counted_and_not_asked"]
+decisions = ["account-in-place-of-the-report"]
+
+[[intent]]
+id = "ACCOUNT-9"
+scope = "closing"
+invariant = """
+The closing statement says how many rebuilds were accepted, lists each answer that asks for a
+change with its place, the file to change and what became of its suggestion, counts the answers
+that ask for nothing, and says to run babregen again. It says that nothing is left only if the
+list is empty. The account, the walk and the page say the same statement."""
+reason = """
+A person who has judged a study must see what to do next in one place."""
+evaluations = [
+    "test_the_account_has_the_numbers_of_the_files",
+]
 decisions = ["account-in-place-of-the-report"]
 
 [[consumers]]

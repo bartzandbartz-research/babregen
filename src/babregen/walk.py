@@ -29,6 +29,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from itertools import count
 from pathlib import Path
 from typing import Protocol
@@ -42,7 +43,7 @@ from babregen._tools import (
     ExternalToolError,
     read_toml,
 )
-from babregen.account import RUN_SAID, counts, write_account
+from babregen.account import RUN_SAID, closing, counts, write_account
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
@@ -56,6 +57,7 @@ from babregen.decide.answers import (
     add_suggestion,
 )
 from babregen.decide.answers import read as read_answers
+from babregen.decide.answers import remove as remove_answer
 from babregen.decide.items import advised
 from babregen.decide.runs import candidate_file
 from babregen.decide.words import (
@@ -85,7 +87,7 @@ from babregen.studyfacts import (
     outcomes,
     read_deviations,
 )
-from babregen.studyplan import Control, StudyPlan, write_ui
+from babregen.studyplan import Control, StudyPlan, load_ui, write_ui
 
 __all__ = [
     "COMPARE_LINE",
@@ -97,7 +99,9 @@ __all__ = [
     "Answer",
     "View",
     "advice_said",
+    "answered",
     "busy",
+    "change",
     "check",
     "ids_said",
     "progress_said",
@@ -139,8 +143,9 @@ class View(Protocol):
     """What shows a study, asks its questions and opens its files.
 
     ``go_on`` says in the middle of a sentence how the person goes on after the walk has
-    ended, ``stay_open`` what has to stay open while it runs, and ``sides`` where a
-    question shows what it is judged by.
+    ended, ``stay_open`` what has to stay open while it runs, ``sides`` where a question
+    shows what it is judged by, and ``change`` how an answer is changed, with ``{id}`` for
+    its id.
 
     Examples:
         ```{python}
@@ -150,6 +155,7 @@ class View(Protocol):
             go_on = "call walk again"
             stay_open = "this program running"
             sides = "Each question stands below what it is about."
+            change = "you delete the block {id} in that file"
 
             def show(self, state: dict[str, object]) -> None: ...
             def ask(self, decision: dict[str, object]) -> Answer | None: ...
@@ -163,6 +169,7 @@ class View(Protocol):
     go_on: str
     stay_open: str
     sides: str
+    change: str
 
     def show(self, state: dict[str, object]) -> None:
         """Show the state document (`babregen.state.document`)."""
@@ -194,6 +201,11 @@ def check(decision: Mapping[str, object], answer: Answer) -> str:
         print(repr(check(asked, Answer("evaluation-gap", "no test adds"))))
         ```
     """
+    if answer.choice == "change":
+        known = {a["id"] for a in decision.get("answered", [])}  # type: ignore[attr-defined]
+        if answer.picked and answer.picked[0] in known:
+            return ""
+        return "There is no such answer to change."
     options = {str(o["key"]): o for o in decision["options"]}  # type: ignore[index, attr-defined]
     picked = answer.picked or (answer.choice,)
     if not {answer.choice, *picked} <= set(options):
@@ -204,6 +216,103 @@ def check(decision: Mapping[str, object], answer: Answer) -> str:
     if needed and not answer.reason.strip():
         return "Give a reason in one line."
     return ""
+
+
+class _Changed(Exception):
+    """A person took an earlier answer back, so the walk looks again where it stands."""
+
+
+def answered(root: Path) -> list[dict[str, str]]:
+    """The answers of the study that a person can change, newest last.
+
+    Args:
+        root: The project root.
+
+    Returns:
+        list[dict[str, str]]: Each with ``id`` and ``said``, what it was about and the
+            answer. An answer whose suggestion was accepted and committed is not there.
+
+    Raises:
+        ConfigurationError: If a file of the study cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.walk import answered
+
+        print(answered(Path("no-project")))
+        ```
+    """
+    if not (root / "regen/ui.toml").is_file():
+        return []
+    stored = read_answers(root / load_ui(root).study_dir)
+    applied = {
+        b["for"]
+        for b in stored.suggested
+        if stored.decisions.get(str(b["id"]), {}).get("answer") == "accept"
+    }
+    made = []
+    for ident, block in stored.decisions.items():
+        if block.get("place") not in ("gate", "coding") or ident in applied:
+            continue
+        unit = short_name(str(block["unit"]))
+        about = (
+            f"the changes {', '.join(block['names'])} of {unit}"  # type: ignore[arg-type]
+            if block["place"] == "gate"
+            else f"the rebuild {block['members'][0]}"  # type: ignore[index]
+        )
+        label = LABELS.get(str(block["answer"]), str(block["answer"]))
+        made.append({"id": ident, "said": f"{about}: {label}"})
+    return made
+
+
+def change(root: Path, ident: str) -> None:
+    """Take back the answer `ident`, so that the walk asks its question again.
+
+    Args:
+        root: The project root.
+        ident: The id of the question, one of those of `answered`.
+
+    Raises:
+        ConfigurationError: If a file of the study cannot be read.
+
+    Examples:
+        ```{python}
+        from babregen.walk import change
+
+        print(change.__name__)  # it rewrites the answers of a study
+        ```
+    """
+    remove_answer(root / load_ui(root).study_dir, ident)
+
+
+def _one_sentence(
+    stored: Answers,
+    decision: Mapping[str, object],
+    block: dict[str, object],
+    make: Callable[[Mapping[str, object]], dict[str, object]],
+) -> dict[str, object]:
+    """`block`, or one new sentence that carries the reasons of all answers that point to
+    its intent item, if a sentence for that item waits for the person already."""
+    if block["kind"] != "sentence" or block["problem"]:
+        return block
+    others = [
+        b
+        for b in stored.latest
+        if (b["kind"], b["unit"], b.get("intent"))
+        == ("sentence", block["unit"], block["intent"])
+        and b["for"] != block["for"]
+        and not b["problem"]
+        and b["id"] not in stored.decisions
+    ]
+    if not others:
+        return block
+    also = [str(i) for b in others for i in (b["for"], *b.get("also", []))]  # type: ignore[misc]
+    reasons = [str(stored.decisions[i]["reason"]) for i in also]
+    joined = " Also: ".join([*reasons, str(decision["reason"])])
+    both = make(decision | {"reason": joined})
+    return block if both["problem"] else both | {"also": also}
 
 
 def _span(seconds: float) -> str:
@@ -546,11 +655,15 @@ class _Walk:
             self.tell(headline)
 
     def ask(self, decision: dict[str, object]) -> Answer | None:
-        decision = decision | {"status": self.status}
+        decision = decision | {"status": self.status, "answered": answered(self.root)}
         self._document(
             str(decision["question"]), decision=decision, place=decision["place"]
         )
-        return self.view.ask(decision)
+        answer = self.view.ask(decision)
+        if answer and answer.choice == "change":
+            change(self.root, answer.picked[0])
+            raise _Changed
+        return answer
 
     def keep_awake(self) -> None:
         if self.awake is None and sys.platform == "darwin":
@@ -1172,10 +1285,10 @@ class _Walk:
             return False
         self._decide(item, answer.choice, answer.reason)
         said = LABELS.get(answer.choice, "one by one")
+        how = self.view.change.format(id=item["id"])
         self.tell(
             f'babregen stored your answer "{said}" in {ui.study_dir}/{ANSWERS}. To '
-            f'change it, you delete the block with id "{item["id"]}" there; babregen '
-            "then asks you again."
+            f"change it, {how}; babregen then asks you again."
         )
         if len(self.found.items) == 1 and answer.choice != ONE_BY_ONE:
             self.commit_answers()
@@ -1344,6 +1457,8 @@ class _Walk:
         self._account("The study is complete, and this is its account.")
         ui = self.found.ui
         assert ui is not None
+        written = self.root / ui.study_dir / "account.json"
+        self.tell(closing(json.loads(written.read_text(encoding="utf-8"))))
         stored = read_answers(self.root / ui.study_dir)
         if not self.advises and suggest.pending(stored.decisions, stored.suggestions):
             self.tell(NO_SUGGESTIONS)
@@ -1448,7 +1563,7 @@ class _Walk:
         assert ui is not None and spec is not None
         study = self.root / ui.study_dir
         stored = read_answers(study)
-        written = sum(not b["problem"] for b in stored.suggestions.values())
+        written = sum(not b["problem"] for b in stored.latest)
         self.status = (
             f"Suggestions are written: {written} of {written + len(self.found.items)}"
         )
@@ -1477,7 +1592,7 @@ class _Walk:
             stored.decisions[item["id"]],
             stored.suggestions.get(item["id"]),
         )
-        done = sum(not b["problem"] for b in stored.suggestions.values())
+        done = sum(not b["problem"] for b in stored.latest)
         what = (
             "a test"
             if suggest.kind(decision) == "evaluation"
@@ -1508,15 +1623,16 @@ class _Walk:
             return reply, "the reply was cut off before its end" if cut else ""
 
         started = time.monotonic()
-        block = suggest.make(
+        made = partial(
+            suggest.make,
             spec,
             item,
-            decision,
             study=study,
             said=str(answered.get("reason", "")),
             n=int(earlier["n"]) + 1 if earlier else 1,  # type: ignore[call-overload]
             ask=ask,
         )
+        block = _one_sentence(stored, decision, made(decision), made)
         add_suggestion(
             study,
             block
@@ -1544,7 +1660,7 @@ class _Walk:
         study = self.root / ui.study_dir
         stored = read_answers(study)
         block = self.found.items[0]
-        asked_of = [b for b in stored.suggestions.values() if not b["problem"]]
+        asked_of = [b for b in stored.latest if not b["problem"]]
         number = len(asked_of) - len(self.found.items) + 1
         self.status = f"Suggestions are judged: {number - 1} of {len(asked_of)}"
         asked = self._suggested(block, number, len(asked_of), _minutes(stored))
@@ -1730,6 +1846,8 @@ class _Walk:
                 handler: Callable[[], bool] = getattr(self, self.found.place)
                 if not handler():
                     return self.stopped or self.found.place
+            except _Changed:
+                continue
             except (SpecError, ConfigurationError, ExternalToolError, OSError) as exc:
                 self.status = "babregen cannot go on"
                 self.tell(

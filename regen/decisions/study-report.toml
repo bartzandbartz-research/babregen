@@ -6,7 +6,7 @@ A study directory is read into one report by babregen report: deterministic numb
 and recommendations, charts as SVG and PDF, and an optional summary by a local model that is
 marked as such"""
 date = 2026-12-04
-status = "active"
+status = "superseded"
 driver = """
 A reader who finishes a study has the output of several commands on the terminal and an archive
 below regen/runs/, and no place that says where each result is, what deviates from the protocol

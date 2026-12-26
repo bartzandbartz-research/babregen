@@ -1,0 +1,12 @@
+{
+  "hash": "bf16a94665e06986240d5597b4f44703",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.answered\n---\n\n\n\n```python\nwalk.answered(root)\n```\n\nThe answers of the study that a person can change, newest last.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description       | Default    |\n|--------|------------------------|-------------------|------------|\n| root   | [Path](`pathlib.Path`) | The project root. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                           | Description                                                                                                                                                |\n|--------|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[dict](`dict`)\\[[str](`str`), [str](`str`)\\]\\] | list[dict[str, str]]: Each with ``id`` and ``said``, what it was about and the answer. An answer whose suggestion was accepted and committed is not there. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                            |\n|--------|------------------------------------------------------------|----------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a file of the study cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b4a10264 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.walk import answered\n\nprint(answered(Path(\"no-project\")))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.answered_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

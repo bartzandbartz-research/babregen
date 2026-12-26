@@ -1,0 +1,30 @@
+# account.closing { #babregen.account.closing }
+
+```python
+account.closing(n)
+```
+
+The closing statement of a study: the result and what is left to do.
+
+It is the section "What to do next" of the account, and the walk and the page say it
+at the end of a study.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                 | Description                                                          | Default    |
+|--------|--------------------------------------|----------------------------------------------------------------------|------------|
+| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them or ``account.json`` holds them. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                           |
+|--------|--------------|-----------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | Markdown: one sentence on the result, a list with one entry for each answer that asks for a change, and how to go on. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.account import closing
+
+print(closing({"study": "s", "units": [], "todo": [], "judged": {}}))
+```

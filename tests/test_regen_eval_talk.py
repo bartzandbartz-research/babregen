@@ -215,3 +215,12 @@ def test_a_hyphen_does_not_break_an_id(monkeypatch):
     view, out = terminal()
     view.show({"headline": "x " * 40 + 'the block with id "gate-samplepkg-10"'})
     assert "gate-samplepkg-10" in out.getvalue()
+
+
+def test_c_takes_an_earlier_answer_back():
+    given = [{"id": "gate-calc-6", "said": "the changes M002 of calc: Harmless change"}]
+    view, out = terminal("c", "1")
+    answer = view.ask(QUESTION | {"answered": given})
+    assert (answer.choice, answer.picked) == ("change", ("gate-calc-6",))
+    assert "Type c and press return" in out.getvalue()
+    assert "1  the changes M002 of calc" in out.getvalue()

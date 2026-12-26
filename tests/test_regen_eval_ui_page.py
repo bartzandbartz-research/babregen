@@ -226,3 +226,24 @@ def test_a_busy_project_is_shown_without_buttons(tmp_path, model, monkeypatch):
 
     drive(root, monkeypatch, answers)
     assert model.generated == 0 and not list((root / "regen/runs").glob("study"))
+
+
+def test_the_terminal_of_the_page_is_a_short_log(tmp_path):
+    out = io.StringIO()
+    view = page.Page(tmp_path, out=out)
+    view.show({"headline": "A long text of the walk.", "status": "Rebuilds run"})
+    view.show({"headline": "More of it.", "status": "Rebuilds run"})
+    view.show({"headline": "The account.", "status": "The study is complete"})
+    lines = out.getvalue().splitlines()
+    assert [x[7:] for x in lines] == [
+        "Rebuilds run",
+        "The study is complete. Press Finish on the page, or Ctrl-C here.",
+    ]
+    assert view.snapshot()[2] == (
+        "A long text of the walk.",
+        "More of it.",
+        "The account.",
+    )
+    end = page._end("done")
+    assert end["finish"] and [o["label"] for o in end["options"]] == ["Finish"]
+    assert not page._end("account")["finish"]

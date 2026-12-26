@@ -1,0 +1,12 @@
+{
+  "hash": "b52562c6bc3e4dfc4ff767afcf3e2703",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.remove\n---\n\n\n\n```python\ndecide.answers.remove(study, ident)\n```\n\nTake the answer to the question `ident` out of the file, so that it is asked again.\n\nWith it go the answers to the single changes of its place and everything that was made\nfor it: what the records should say, the suggestions and their answers. The advice stays.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description             | Default    |\n|--------|------------------------|-------------------------|------------|\n| study  | [Path](`pathlib.Path`) | The study directory.    | _required_ |\n| ident  | [str](`str`)           | The id of the question. | _required_ |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                 |\n|--------|--------------------------------------------|-----------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If the file cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#649bd4ba .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.answers import add_decision, read, remove\n\nitem = {\"id\": \"a\", \"place\": \"gate\", \"unit\": \"calc\", \"names\": [], \"members\": []}\nwith TemporaryDirectory() as tmp:\n    add_decision(Path(tmp), item, \"harmless\", \"no\", decided_by=\"me\",\n                 decided_at=\"2026-12-26T10:00:00Z\")\n    remove(Path(tmp), \"a\")\n    print(read(Path(tmp)).decisions)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.remove_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

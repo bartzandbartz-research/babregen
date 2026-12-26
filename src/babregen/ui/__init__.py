@@ -3,6 +3,5 @@
 
 """The page in the browser, the second view of a walk (``babregen page``).
 
-`page` is the view and the program, `server` what answers the browser on 127.0.0.1, and
-`render` makes the three parts of the page as HTML from the state document.
+`page` is the view and the program, `server` answers the browser, `render` makes the HTML.
 """

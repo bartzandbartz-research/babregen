@@ -100,6 +100,17 @@ The terminal has no button, and a person must not guess how to see more of a fil
 evaluations = ["test_a_piece_with_a_file_says_how_to_open_it"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "TALK-9"
+scope = "Terminal"
+invariant = """
+At a question after an answer, c lists the earlier answers and takes the number of the one to
+change."""
+reason = """
+The terminal must offer what the page offers."""
+evaluations = ["test_c_takes_an_earlier_answer_back"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

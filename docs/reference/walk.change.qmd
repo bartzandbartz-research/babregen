@@ -1,0 +1,28 @@
+# walk.change { #babregen.walk.change }
+
+```python
+walk.change(root, ident)
+```
+
+Take back the answer `ident`, so that the walk asks its question again.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                         | Default    |
+|--------|------------------------|-----------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root.                                   | _required_ |
+| ident  | [str](`str`)           | The id of the question, one of those of `answered`. | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                            |
+|--------|------------------------------------------------------------|----------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a file of the study cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import change
+
+print(change.__name__)  # it rewrites the answers of a study
+```

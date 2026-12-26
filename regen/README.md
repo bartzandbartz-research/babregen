@@ -97,7 +97,7 @@ superseded or expired.
 | `bundle-names-keys` | the bundle and the prompts call every object by one name |
 | `cite-edits-one-line` | `add decision --cite` may add one id to the one-line list `decisions` of the architecture |
 | `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |
-| `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | the records of `babregen report`, which is deleted until the account of a study replaces it |
+| `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | the records of `babregen report`, which is deleted; the account of a study replaces it |
 | `drafts-are-compared-in-the-report` | expired: `babregen redraft`, which it describes, is deleted |
 | `one-step-coding` | the coding of the rejected runs: one page, one question for each cause, planted suggestions |
 | `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | superseded by `one-step-coding` |

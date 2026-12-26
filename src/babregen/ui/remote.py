@@ -3,11 +3,9 @@
 
 """``babregen page NAME``: the page of a study on another machine, shown on this one.
 
-The table ``~/.config/babregen/machines.toml`` names the machines. Over ssh this machine
-starts the page program in the project there, or finds the running one (``--away``, see
-`babregen.ui.page.detach`), and an ssh tunnel brings its page here. The command then stays:
-it calls the person when a question waits and opens the files of the other machine in VS
-Code on this one. Ctrl-C closes the tunnel only; the program there goes on.
+``~/.config/babregen/machines.toml`` names the machines. Over ssh the page program there is
+started or found (`babregen.ui.page.detach`) and a tunnel brings its page here. The command
+stays: it calls the person and opens files in VS Code here. Ctrl-C closes the tunnel only.
 """
 
 from __future__ import annotations

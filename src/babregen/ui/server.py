@@ -3,11 +3,9 @@
 
 """The server of the page: on 127.0.0.1 only, with a token as the first part of the path.
 
-It serves the three files of the page, the state, one stream of server-sent events with
-the parts of the page that changed (``follow`` is the same stream for a machine that follows,
-with the files to open beside it), and takes three posts: an answer, a file to open and
-the stop of the program. Its threads print nothing, since the walk redirects standard
-output while it scores.
+It serves the files of the page, the state and a stream of the parts that changed (``follow``
+adds the files to open), and takes an answer, a file to open and the stop. Its threads print
+nothing, since the walk redirects standard output while it scores.
 """
 
 from __future__ import annotations
@@ -80,14 +78,9 @@ class Server(ThreadingHTTPServer):
 
     Examples:
         ```{python}
-        from pathlib import Path
+        from babregen.ui.server import Server
 
-        from babregen.ui.page import Page
-        from babregen.ui.server import start
-
-        server = start(Page(Path(".")), 0, "secret")
-        print(server.url.endswith("/secret/"))
-        server.stop()
+        print(Server.__name__)  # `start` makes one and runs it
         ```
     """
 

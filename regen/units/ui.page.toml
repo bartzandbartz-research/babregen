@@ -40,7 +40,8 @@ invariant = """
 A closed tab changes nothing. Stop babregen and SIGHUP during a rebuild record it as
 interrupted. A second start while the program runs opens its page, and a start after its end
 takes the same port and token, asks the same question and asks the model for no advice that it
-has. When the walk ends, the page offers to go on or to stop."""
+has. When a study is complete the page shows one button Finish and no question, and at another
+end of the walk it offers to go on or to stop."""
 reason = """
 A study takes hours. The person closes tabs and terminals and comes back, and must find the
 study where it was."""
@@ -60,6 +61,18 @@ nothing; when it lets go, the page offers to go on."""
 reason = """
 Two walks would write into the same directories, and the page must never take over by itself."""
 evaluations = ["test_a_busy_project_is_shown_without_buttons"]
+decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "PAGE-4"
+scope = "Page"
+invariant = """
+The terminal of the page is a short log: one line with the time for each new status of the
+study and for each question that needs the person. The text of the walk stands on the page
+alone. A complete study says there to press Finish on the page or Ctrl-C."""
+reason = """
+Two places with the same long text make a person look for what needs an answer."""
+evaluations = ["test_the_terminal_of_the_page_is_a_short_log"]
 decisions = ["one-page-is-a-second-view"]
 
 [[consumers]]

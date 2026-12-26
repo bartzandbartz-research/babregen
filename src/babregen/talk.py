@@ -90,6 +90,7 @@ class Terminal:
     go_on = "type babregen again"
     stay_open = "this terminal open"
     sides = "Each question shows the code and the records above your choices."
+    change = 'you type c at the next question, or delete the block with id "{id}" in that file'
 
     def __init__(
         self,
@@ -204,6 +205,8 @@ class Terminal:
         self._choices(options)
         if _whole(decision):
             self._print(SHOW_WHOLE)
+        if decision.get("answered"):
+            self._print("Type c and press return to change an earlier answer.")
         if decision.get("multiple"):
             self._print("Type their numbers with spaces between them.")
         if not self.interactive:
@@ -234,6 +237,15 @@ class Terminal:
         multiple = bool(decision.get("multiple"))
         while True:
             typed = self.read("> ").split()
+            if typed == ["c"] and (given := decision.get("answered")):
+                for number, one in enumerate(given, 1):  # type: ignore[arg-type]
+                    self._print(_wrapped(f"  {number}  {one['said']}"))
+                picked = self.read("Change which answer? ").strip()
+                if picked.isdigit() and 1 <= int(picked) <= len(given):  # type: ignore[arg-type]
+                    ident = given[int(picked) - 1]["id"]  # type: ignore[index]
+                    return Answer("change", "", (ident,))
+                self._choices(options)
+                continue
             if typed == ["w"] and (whole := _whole(decision)):
                 for piece in whole:
                     self._print(f"\n{piece['unfold']} ({piece['title']}):")

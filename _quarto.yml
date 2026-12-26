@@ -256,6 +256,10 @@ website:
                 file: docs/reference/decide.panels.name_groups.qmd
               - text: "failed_ids"
                 file: docs/reference/decide.panels.failed_ids.qmd
+              - text: "answered"
+                file: docs/reference/walk.answered.qmd
+              - text: "change"
+                file: docs/reference/walk.change.qmd
               - text: "ids_said"
                 file: docs/reference/walk.ids_said.qmd
               - text: "talk_html"
@@ -522,6 +526,8 @@ website:
                     file: docs/reference/decide.advice.read.qmd
               - section: "decide.answers"
                 contents:
+                  - text: "remove"
+                    file: docs/reference/decide.answers.remove.qmd
                   - text: "FILE"
                     file: docs/reference/decide.answers.FILE.qmd
                   - text: "Answers"
@@ -608,6 +614,8 @@ website:
                     file: docs/reference/decide.items.advised.qmd
           - section: "Account"
             contents:
+              - text: "closing"
+                file: docs/reference/account.closing.qmd
               - text: "account.comparisons"
                 file: docs/reference/account.comparisons.qmd
               - text: "account.counts"
@@ -715,6 +723,7 @@ quartodoc:
       desc: |
         The numbers of a finished study, the text about them and the chart.
       contents:
+        - account.closing
         - account.RUN_SAID
         - account.comparisons
         - account.counts
@@ -768,6 +777,8 @@ quartodoc:
         - decide.panels.what_failed
         - decide.panels.name_groups
         - decide.panels.failed_ids
+        - walk.answered
+        - walk.change
         - walk.ids_said
         - ui.render.talk_html
         - ui.render.panel_html
@@ -942,6 +953,7 @@ quartodoc:
         - decide.advice.Advice
         - decide.advice.request
         - decide.advice.read
+        - decide.answers.remove
         - decide.answers.FILE
         - decide.answers.Answers
         - decide.answers.read

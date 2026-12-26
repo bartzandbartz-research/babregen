@@ -17,14 +17,9 @@ The HTTP server of one page.
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
-from pathlib import Path
+from babregen.ui.server import Server
 
-from babregen.ui.page import Page
-from babregen.ui.server import start
-
-server = start(Page(Path(".")), 0, "secret")
-print(server.url.endswith("/secret/"))
-server.stop()
+print(Server.__name__)  # `start` makes one and runs it
 ```
 
 ## Methods

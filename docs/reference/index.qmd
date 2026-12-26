@@ -59,6 +59,7 @@ The numbers of a finished study, the text about them and the chart.
 
 | | |
 | --- | --- |
+| [account.closing](account.closing.qmd#babregen.account.closing) | The closing statement of a study: the result and what is left to do. |
 | [account.RUN_SAID](account.RUN_SAID.qmd#babregen.account.RUN_SAID) | What a run is, in the words of the walk, the page and the account. |
 | [account.comparisons](account.comparisons.qmd#babregen.account.comparisons) | Every two arms that differ in the bundle alone or in the model alone, unit by unit |
 | [account.counts](account.counts.qmd#babregen.account.counts) | The numbers of a study that need no run directory to be read. |
@@ -109,6 +110,8 @@ Where a study stands and what comes next.
 | [decide.panels.what_failed](decide.panels.what_failed.qmd#babregen.decide.panels.what_failed) | The failed evaluations of a run, grouped by the intent item that names them. |
 | [decide.panels.name_groups](decide.panels.name_groups.qmd#babregen.decide.panels.name_groups) | The piece of `what_failed` with the groups of the intent items `ids` marked as the |
 | [decide.panels.failed_ids](decide.panels.failed_ids.qmd#babregen.decide.panels.failed_ids) | The intent items of which an evaluation failed in a run. |
+| [walk.answered](walk.answered.qmd#babregen.walk.answered) | The answers of the study that a person can change, newest last. |
+| [walk.change](walk.change.qmd#babregen.walk.change) | Take back the answer `ident`, so that the walk asks its question again. |
 | [walk.ids_said](walk.ids_said.qmd#babregen.walk.ids_said) | What the ids in the texts of a question are, or ``""`` if it has none. |
 | [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one block for each thing that was said. |
 | [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, the account of a finished |
@@ -314,6 +317,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.advice.Advice](decide.advice.Advice.qmd#babregen.decide.advice.Advice) | The reply of a model to one question, checked. |
 | [decide.advice.request](decide.advice.request.qmd#babregen.decide.advice.request) | The system and the user message of the request for one question. |
 | [decide.advice.read](decide.advice.read.qmd#babregen.decide.advice.read) | The advice that the text `reply` of a model holds. |
+| [decide.answers.remove](decide.answers.remove.qmd#babregen.decide.answers.remove) | Take the answer to the question `ident` out of the file, so that it is asked again. |
 | [decide.answers.FILE](decide.answers.FILE.qmd#babregen.decide.answers.FILE) | The name of the file of the answers, directly below the study directory. |
 | [decide.answers.Answers](decide.answers.Answers.qmd#babregen.decide.answers.Answers) | What ``decisions.toml`` of a study holds. |
 | [decide.answers.read](decide.answers.read.qmd#babregen.decide.answers.read) | The answers of the study in the directory `study`. |

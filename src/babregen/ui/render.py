@@ -3,12 +3,13 @@
 
 """The three parts of the page as HTML: the conversation, the panel and the open question.
 
-Every text is escaped here, and no part holds a script or a style. The sentences about an
-advice and about the time are those of the terminal (`babregen.walk`).
+Every text is escaped here. The sentences about an advice and the time are those of
+`babregen.walk`.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from html import escape
 
@@ -40,11 +41,7 @@ def _button(label: str, **data: object) -> str:
     return f'<button type="button"{attributes}>{label}</button>'
 
 
-def _nothing(word: str) -> str:
-    return ""
-
-
-def talk_html(lines: Sequence[str], find: Find = _nothing) -> str:
+def talk_html(lines: Sequence[str], find: Find = {}.get) -> str:
     """The conversation so far, one block for each thing that was said.
 
     Args:
@@ -170,6 +167,11 @@ def _piece(
     if piece.get("kind") in ("failed", "bundle"):
         draw = _failed if piece["kind"] == "failed" else _bundle
         return draw(piece, find, ids, tip)
+    if piece.get("kind") == "words":
+        text = inline(text, find, ids, tip)
+        for mark, tag in ((r"\[-(.*?)-\]", "del"), (r"[{][+](.*?)[+][}]", "ins")):
+            text = re.sub(mark, rf"<{tag}>\1</{tag}>", text)
+        return f'<section class="piece"><h3>{escape(piece["title"])}</h3><p>{text}</p></section>'
     title = inline(str(piece["title"]), find)
     if piece.get("inline"):
         return f"<p><b>{title}:</b> {inline(text, find, ids, tip)}</p>"
@@ -248,13 +250,7 @@ def _chart(state: Mapping) -> str:
     )
 
 
-def _account(text: str, units: list[dict], find: Find) -> str:
-    """The account with the chart below its title."""
-    title, _, rest = rich(text, find).partition("</h2>")
-    return f"{title}</h2>{figure(units)}{rest}"
-
-
-def panel_html(state: Mapping, now: float, find: Find = _nothing) -> str:
+def panel_html(state: Mapping, now: float, find: Find = {}.get) -> str:
     """The panel: the evidence of the open question, the plan, the account of a finished
     study, or what runs and the runs.
 
@@ -270,9 +266,7 @@ def panel_html(state: Mapping, now: float, find: Find = _nothing) -> str:
         ```{python}
         from babregen.ui.render import panel_html
 
-        unit = {"unit": "core.calc", "bundle": "full", "outcomes": [True, False],
-                "stop": "open", "sentence": "1 of 2 runs failed so far."}
-        print(panel_html({"results": {"units": [unit]}}, 0.0)[:60])
+        print(panel_html({"decision": {"plan": [("units", "calc")]}}, 0.0))
         ```
     """
     decision = state.get("decision") or {}
@@ -285,7 +279,8 @@ def panel_html(state: Mapping, now: float, find: Find = _nothing) -> str:
         )
         return f"<h2>The plan</h2><table>{rows}</table>"
     if account := state.get("account"):
-        return _account(account["text"], state["results"]["units"], find)
+        title, _, rest = rich(account["text"], find).partition("</h2>")
+        return f"{title}</h2>{figure(state['results']['units'])}{rest}"  # the chart
     running = state.get("running")
     shown = ""
     if running and running["what"] != "advice":
@@ -326,7 +321,7 @@ def _choices(decision: Mapping, find: Find) -> str:
 
 
 def ask_html(
-    state: Mapping, turn: int, now: float, elsewhere: int = 0, find: Find = _nothing
+    state: Mapping, turn: int, now: float, elsewhere: int = 0, find: Find = {}.get
 ) -> str:
     """The open question with its advice and its choices, or the model that is asked.
 
@@ -345,8 +340,7 @@ def ask_html(
         ```{python}
         from babregen.ui.render import ask_html
 
-        asked = {"id": "plan", "question": "Start?", "options":
-                 [{"key": "1", "label": "start this study"}]}
+        asked = {"id": "plan", "question": "Start?", "options": []}
         print(ask_html({"decision": asked}, 1, 0.0))
         ```
     """
@@ -380,6 +374,12 @@ def ask_html(
         )
     else:
         shown.append(_choices(decision, find))
+        if given := decision.get("answered"):
+            buttons = "".join(
+                _button(f"Change this answer: {escape(a['said'])}", change=a["id"])
+                for a in given
+            )
+            shown.append(_fold("Your answers so far", buttons, False))
         shown.append('<p class="problem" role="alert"></p>')
     return (
         f'<section data-turn="{turn}" data-id="{escape(decision["id"])}">'

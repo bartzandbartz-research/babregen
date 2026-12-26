@@ -1,7 +1,7 @@
 # ui.render.ask_html { #babregen.ui.render.ask_html }
 
 ```python
-ui.render.ask_html(state, turn, now, elsewhere=0, find=_nothing)
+ui.render.ask_html(state, turn, now, elsewhere=0, find={}.get)
 ```
 
 The open question with its advice and its choices, or the model that is asked.
@@ -14,7 +14,7 @@ The open question with its advice and its choices, or the model that is asked.
 | turn      | [int](`int`)                         | The number of the question in this program, which an answer names.        | _required_ |
 | now       | [float](`float`)                     | The time as seconds since 1970, for the clock of a request to the model.  | _required_ |
 | elsewhere | [int](`int`)                         | The process in whose terminal the question waits; then it has no buttons. | `0`        |
-| find      | [Find](`babregen.ui.markup.Find`)    | What gives the place of a file or test that is named.                     | `_nothing` |
+| find      | [Find](`babregen.ui.markup.Find`)    | What gives the place of a file or test that is named.                     | `{}.get`   |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -27,7 +27,6 @@ The open question with its advice and its choices, or the model that is asked.
 ```{python}
 from babregen.ui.render import ask_html
 
-asked = {"id": "plan", "question": "Start?", "options":
-         [{"key": "1", "label": "start this study"}]}
+asked = {"id": "plan", "question": "Start?", "options": []}
 print(ask_html({"decision": asked}, 1, 0.0))
 ```

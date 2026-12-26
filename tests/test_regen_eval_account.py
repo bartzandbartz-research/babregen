@@ -101,10 +101,14 @@ def test_the_account_has_the_numbers_of_the_files(tmp_path):
     assert "noticed 1 of 2 planted faults" in said
     assert "for it, Evaluation gap" in said
     assert "2 failed runs of 1 kind. By your answers: for each of the 2 runs" in said
-    assert "with the verdict Evaluation gap: core.calc M001" in said
+    assert "The study is complete: 1 of 3 rebuilds were accepted." in said
     assert (
-        "Change nothing for the failures with the verdict Model gap (core.calc)" in said
-    )
+        "- Evaluation gap, core.calc, change M001 at src/samplepkg/core/calc.py:2: "
+        "add a test to tests/test_regen_eval_calc.py. Suggestion: no suggestion yet."
+    ) in said
+    assert "For 1 answer you chose Model gap: there is nothing to change" in said
+    assert "run babregen again: a follow-up study" in said
+    assert "nothing left to do" not in said
     assert "2 of 2 gave that result" in said
     # the counts of the state document are the counts of the account
     assert counts(found.root, found.ui, found.facts)["units"] == n["units"]

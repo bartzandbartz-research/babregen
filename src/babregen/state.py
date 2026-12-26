@@ -300,7 +300,7 @@ def _suggesting(
         return ("improve" if GO in stored.decisions else "account"), headline, left
     waiting = tuple(
         block
-        for block in stored.suggestions.values()
+        for block in stored.latest
         if not block["problem"] and block["id"] not in stored.decisions
     )
     if waiting:

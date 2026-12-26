@@ -3,15 +3,10 @@
 
 """``babregen page``: the walk of `babregen.walk`, shown on a page in the browser.
 
-One process: the walk runs in the main thread, the server of the page (`babregen.ui.server`)
-in threads beside it. The page asks and answers; the terminal prints the address and one
-line for each step and reads nothing. Port and token are noted below ``~/.cache/babregen``,
-readable by the user only, so that a tab that is open finds the program again and a second
-``babregen page`` finds the running one.
-
-``babregen page --away`` is what `babregen.ui.remote` runs on another machine: the program
-starts in a session of its own, so that it outlives the ssh connection. It calls nobody and
-opens no editor there; the machine that follows it does both.
+One process: the walk runs in the main thread, the server (`babregen.ui.server`) beside it.
+Port and token are noted below ``~/.cache/babregen``, readable by the user only, so that an
+open tab and a second ``babregen page`` find the running program. With ``--away``, which
+`babregen.ui.remote` uses, it calls nobody and opens no editor on its own machine.
 """
 
 from __future__ import annotations
@@ -41,7 +36,7 @@ from babregen._tools import ExternalToolError
 from babregen.desk import call_later, compare_in_code, open_in_code, stop_like_ctrl_c
 from babregen.ui.markup import Find, finder
 from babregen.ui.server import start
-from babregen.walk import Answer, busy, check, walk
+from babregen.walk import Answer, answered, busy, change, check, walk
 
 __all__ = ["Page", "detach", "run"]
 
@@ -81,6 +76,7 @@ class Page:
         "The left side of this page has the question and your choices, the right side "
         "what to judge it by."
     )
+    change = 'you press "Change this answer" under the next question'
 
     def __init__(
         self, root: Path, out: TextIO | None = None, machine: str = ""
@@ -98,6 +94,7 @@ class Page:
         self._turn = 0
         self._given: Answer | None = None
         self._headline = ""
+        self._status = ""
         self._elsewhere = 0
         self.stopped = False
         self._main = threading.get_ident()
@@ -122,23 +119,32 @@ class Page:
             found = re.findall(r'data-at="([^"]*)"', part)
             self.targets.update(map(unescape, found))
 
-    def _say(self, line: str) -> None:
+    def _say(self, line: str, once: bool = False) -> None:
+        """Add a line to the conversation; a headline only if it is not the last one."""
         with self._lock:
-            self._lines = (*self._lines, line)
-        with contextlib.suppress(OSError):  # a closed terminal
-            print(line, file=self.out, flush=True)
+            if not once or line != self._headline:
+                self._lines = (*self._lines, line)
+                self._headline = line if once else self._headline
 
-    def _tell(self, headline: str) -> None:
-        """Say a headline once, as long as no other one comes in between."""
-        if headline != self._headline:
-            self._headline = headline
-            self._say(headline)
+    def _log(self, line: str) -> None:
+        """One line of the log in the terminal, with the time."""
+        with contextlib.suppress(OSError):  # a closed terminal
+            print(f"{time.strftime('%H:%M')}  {line}", file=self.out, flush=True)
+
+    def _stands(self, status: str) -> None:
+        """Log the status of the walk once, as long as no other one comes in between."""
+        if status and status != self._status:
+            self._status = status
+            if status == "The study is complete":
+                status = f"{status}. Press Finish on the page, or Ctrl-C here."
+            self._log(status)
 
     def show(self, state: dict[str, object]) -> None:
         """Take the state and add its headline to the conversation if it is new."""
         with self._lock:
             self._state = dict(state)
-        self._tell(str(state["headline"]))
+        self._stands(str(state.get("status", "")))
+        self._say(str(state["headline"]), once=True)
 
     def open(self, path: Path, line: int = 0) -> bool:
         """Open the file in VS Code, here or on the machine that follows."""
@@ -190,8 +196,13 @@ class Page:
                 "status": decision.get("status", ""),
                 "place": decision["place"],
             }
-        with contextlib.suppress(OSError):
-            print("A question waits on the page.", file=self.out, flush=True)
+        self._stands(str(decision.get("status", "")))
+        total = int(decision.get("total", 1))  # type: ignore[call-overload]
+        if decision.get("place") in ("gate", "coding"):
+            which = f"{decision.get('position', 1)} of {total}"
+            self._log(f"Your judgement is needed on the page (question {which}).")
+        elif len(decision["options"]) > 1:  # type: ignore[arg-type]
+            self._log("A question waits on the page.")
         project = self._state.get("project", "")
         text = f"{project}: a question waits for you."
         # a followed program calls nobody: the machine of the person does
@@ -204,10 +215,12 @@ class Page:
                 due.cancel()
         with self._lock:
             self._state = self._state | {"decision": None}
+        if answer.choice == "change":
+            self._say("You take back an earlier answer.")
+            return answer
         labels = {o["key"]: o["label"] for o in decision["options"]}  # type: ignore[attr-defined]
         said = ", ".join(labels[k] for k in answer.picked or (answer.choice,))
         why = f" Why: {answer.reason}" if answer.reason else ""
-        total = int(decision.get("total", 1))  # type: ignore[call-overload]
         which = f"Question {decision['position']} of {total}. " if total > 1 else ""
         self._say(f"{which}Your answer: {said}.{why}")
         return answer
@@ -242,7 +255,8 @@ class Page:
                 )
                 with self._lock:
                     self._state, self._elsewhere = made, int(made["pid"])
-                self._tell(made["headline"])
+                self._stands(str(made.get("status", "")))
+                self._say(made["headline"], once=True)
             time.sleep(2)
         with self._lock:
             self._state, self._elsewhere = self._state | {"decision": None}, 0
@@ -250,17 +264,15 @@ class Page:
 
 def _end(place: str) -> dict[str, object]:
     """The question of the page when the walk has ended."""
-    keys = [_STOP] if place == "done" else ["go on", _STOP]
-    labels = {"go on": "go on", _STOP: "stop babregen"}
+    done = place == "done"
+    keys = [_STOP] if done else ["go on", _STOP]
+    labels = {"go on": "go on", _STOP: "Finish" if done else "stop babregen"}
     return {
         "id": "end",
         "place": place,
-        "question": (
-            "There is nothing left to do."
-            if place == "done"
-            else "babregen waits for you."
-        ),
+        "question": "The study is complete." if done else "babregen waits for you.",
         "options": [{"key": k, "label": labels[k]} for k in keys],
+        "finish": done,
     }
 
 
@@ -307,9 +319,8 @@ def _running(note: Path) -> dict[str, object] | None:
 def detach(root: Path, machine: str = "") -> int:
     """Print where the page program of `root` answers, and start it first if none runs.
 
-    The program gets a session of its own and writes to a log beside its note, so that it
-    goes on when the ssh connection that started it ends. The line printed is JSON with
-    ``port``, ``token``, ``version`` and ``away``.
+    It gets a session of its own and a log beside its note, so that it goes on when the
+    ssh connection ends. The line printed is JSON: ``port``, ``token``, ``version``, ``away``.
 
     Args:
         root: The project root.
@@ -359,8 +370,7 @@ def detach(root: Path, machine: str = "") -> int:
 def run(root: Path, machine: str = "") -> int:
     """Serve the page of the project at `root` and walk its study until it is stopped.
 
-    A page program that runs already for this project is not started again: its address
-    is printed and opened.
+    A program that already runs for this project is not started again: its page is opened.
 
     Args:
         root: The project root.
@@ -408,7 +418,10 @@ def run(root: Path, machine: str = "") -> int:
             place = walk(root, page)
             if place == "busy":
                 page.follow()
-            if page.ask(_end(place)).choice == _STOP:
+            answer = page.ask(_end(place) | {"answered": answered(root)})
+            if answer.choice == "change":
+                change(root, answer.picked[0])
+            elif answer.choice == _STOP:
                 return 0
     except KeyboardInterrupt:
         if page.stopped:

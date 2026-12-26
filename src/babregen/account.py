@@ -13,13 +13,17 @@ them, and none holds the time of writing, so the same study always gives the sam
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from collections.abc import Mapping
 from itertools import combinations
 from pathlib import Path
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import read_toml, write_atomic
 from babregen.chart import figure, short_name
 from babregen.decide import words
+from babregen.decide.answers import FILE as ANSWERS
 from babregen.decide.answers import Answers, count, read, said
 from babregen.decide.items import failure_kinds
 from babregen.limits import (
@@ -44,7 +48,15 @@ from babregen.studyfacts import (
 )
 from babregen.studyplan import UiConfig, model_tag
 
-__all__ = ["RUN_SAID", "comparisons", "counts", "numbers", "text", "write_account"]
+__all__ = [
+    "RUN_SAID",
+    "closing",
+    "comparisons",
+    "counts",
+    "numbers",
+    "text",
+    "write_account",
+]
 
 RUN_SAID = (
     "A run is one attempt of the model to write a unit anew from its records (a "
@@ -261,34 +273,19 @@ def _failures(study: Path, facts: StudyFacts, ui: UiConfig, units: list) -> list
 
 
 def _suggestions(stored: Answers) -> dict[str, object]:
-    """What became of the suggestions of a model, and what they closed."""
+    """What became of the suggestions of a model."""
 
     def answer(block: Mapping) -> str:
         return str(stored.decisions.get(str(block["id"]), {}).get("answer", ""))
 
     accepted = [b for b in stored.suggested if answer(b) == "accept"]
-    closed: dict[str, set[str]] = {}
-    for block in accepted:
-        if block["kind"] == "evaluation":
-            closed.setdefault(str(block["unit"]), set()).update(
-                map(str, block["notices"])  # type: ignore[call-overload]
-            )
-    asked: dict[str, list[bool]] = {}
-    for ident, block in stored.decisions.items():
-        if block.get("place") == "coding" and block.get("answer") in (
-            "record-gap",
-            "overstrict-evaluation",
-        ):
-            latest = stored.suggestions.get(ident)
-            done = latest is not None and answer(latest) == "accept"
-            asked.setdefault(str(block["unit"]), []).append(done)
     open_ = [
         {
             "unit": str(block["unit"]),
             "kind": str(block["kind"]),
             "problem": str(block["problem"]),
         }
-        for block in stored.suggestions.values()
+        for block in stored.latest
         if block["problem"] or answer(block) == "not applied"
     ]
     return {
@@ -297,8 +294,6 @@ def _suggestions(stored: Answers) -> dict[str, object]:
         + sum(answer(b) == "not applied" for b in stored.suggested),
         "accepted": len(accepted),
         "refused": sum(answer(b) == "leave" for b in stored.suggested),
-        "closed": {unit: sorted(names) for unit, names in closed.items()},
-        "reworded": sorted(unit for unit, done in asked.items() if all(done)),
         "open": open_,
     }
 
@@ -374,6 +369,14 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         "mutation": _judged(made["mutation"], read(study)),  # type: ignore[arg-type]
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
         "suggestions": _suggestions(read(study)),
+        "todo": _todo(spec, study, facts),
+        "judged": dict(
+            Counter(
+                str(b.get("answer"))
+                for b in read(study).decisions.values()
+                if b.get("place") in ("gate", "coding")
+            )
+        ),
         "recheck": _rechecked(study, ui),
         "failures": _failures(study, facts, ui, made["units"]),  # type: ignore[arg-type]
         "checks": {
@@ -571,69 +574,152 @@ def _still(r: Mapping) -> str:
     return said
 
 
-def _next(n: Mapping, study: str) -> list[str]:
-    """What the answers leave for the person to do."""
-    lines = []
-    done = n["suggestions"]
-    gaps = [
-        f"{short_name(m['unit'])} {', '.join(left)}"
-        for m in n["mutation"]
-        if (
-            left := [
-                name
-                for name in m["judged"].get("evaluation-gap", [])
-                if name not in done["closed"].get(m["unit"], [])
-            ]
+_ASKING = ("evaluation-gap", "record-gap", "overstrict-evaluation", words.UNDECIDED)
+"""The answers that leave something for the person to do, in the order of the list."""
+
+
+def _state(spec: RegenSpec, study: Path, stored: Answers, ident: str) -> str:
+    """What became of the suggestion for the answer `ident`."""
+    block = stored.suggestions.get(ident)
+    if block is None:
+        return "no suggestion yet"
+    if block["problem"]:
+        return "no suggestion (the model gave none that passes the check)"
+    answer = str(stored.decisions.get(str(block["id"]), {}).get("answer", ""))
+    if answer == "accept":
+        file = (study / ANSWERS).relative_to(spec.root)
+        search = f'-Sid = "{block["id"]}"'
+        found = _git.run(
+            spec.root, "log", "-n1", "--format=%h", search, "--", str(file)
         )
+        return f"accepted and committed as {found.stdout.strip()}".rstrip()
+    said = {"leave": "not accepted", "not applied": "could not be applied"}
+    return said.get(answer, "suggested, not yet answered")
+
+
+def _line_of(path: Path, text: str) -> str:
+    """``:n`` for the line of the file that holds `text`, or nothing."""
+    rows = path.read_text(encoding="utf-8").split("\n")
+    return next((f":{n}" for n, row in enumerate(rows, 1) if row.strip() == text), "")
+
+
+def _todo(spec: RegenSpec, study: Path, facts: StudyFacts) -> list[dict]:
+    """One entry for each answer that leaves something to do, with its places."""
+    stored = read(study)
+    made = []
+    for ident, block in stored.decisions.items():
+        answer, place = str(block.get("answer")), block.get("place")
+        if place not in ("gate", "coding") or answer not in _ASKING:
+            continue
+        unit = spec.units[str(block["unit"])]
+        records = unit.source.relative_to(spec.root).as_posix()
+        if place == "gate":
+            names = list(map(str, block["members"]))  # type: ignore[call-overload]
+            report = read_toml(spec.root / facts.reports[str(block["unit"])])
+            lines = sorted(
+                {m["line"] for m in report.get("mutant", []) if m["id"] in names}
+            )
+            about = (
+                f"change{'s' if len(names) > 1 else ''} {', '.join(names)} at "
+                + ", ".join(f"{unit.path}:{line}" for line in lines)
+            )
+        else:
+            about = f"rebuild {block['members'][0]}"  # type: ignore[index]
+        intent = str(stored.suggestions.get(ident, {}).get("intent", "")) or next(
+            (
+                i.id
+                for i in unit.intent
+                if re.search(
+                    rf"(?<![\w-]){re.escape(i.id)}(?![\w-])", str(block["reason"])
+                )
+            ),
+            "",
+        )
+        at = _line_of(unit.source, f'id = "{intent}"') if intent else ""
+        made.append(
+            {
+                "answer": answer,
+                "unit": short_name(str(block["unit"])),
+                "about": about,
+                "tests": " and ".join(unit.evaluations),
+                "records": records + at,
+                "suggestion": (
+                    ""
+                    if answer == words.UNDECIDED
+                    else _state(spec, study, stored, ident)
+                ),
+            }
+        )
+    return sorted(made, key=lambda e: _ASKING.index(e["answer"]))
+
+
+def closing(n: Mapping) -> str:
+    """The closing statement of a study: the result and what is left to do.
+
+    It is the section "What to do next" of the account, and the walk and the page say it
+    at the end of a study.
+
+    Args:
+        n: The numbers, as `numbers` gives them or ``account.json`` holds them.
+
+    Returns:
+        str: Markdown: one sentence on the result, a list with one entry for each answer
+            that asks for a change, and how to go on.
+
+    Examples:
+        ```{python}
+        from babregen.account import closing
+
+        print(closing({"study": "s", "units": [], "todo": [], "judged": {}}))
+        ```
+    """
+    outcomes_ = [o for u in n["units"] for o in u["outcomes"] if o is not None]
+    accepted = sum(map(bool, outcomes_))
+    lines = [
+        f"The study is complete: {accepted} of {len(outcomes_)} rebuilds were accepted."
     ]
-    if gaps:
-        lines.append(
-            "- Write tests for the changes with the verdict Evaluation gap: "
-            f"{'; '.join(gaps)}. Each change is shown under its name in the files of "
-            f"{study}/mutation/."
-        )
-    advice = {
-        "record-gap": (
-            "- Record gap: say more clearly in the records what the code must do (the intent items "
-            "in regen/units/), for {}."
-        ),
+    do = {
+        "evaluation-gap": "add a test to {tests}",
+        "record-gap": "say in {records} what the code must do",
         "overstrict-evaluation": (
-            "- Overstrict evaluation: loosen the tests that ask for something that no record states, or write "
-            "the demand into the records, for {}."
+            "loosen the test in {tests}, or write the demand into {records}"
         ),
-        "model-gap": (
-            "- Change nothing for the failures with the verdict Model gap ({}): "
-            "your records say what the code must do."
+        words.UNDECIDED: (
+            "look again, and delete the answer in regen/runs/"
+            + str(n["study"])
+            + "/decisions.toml to be asked once more"
         ),
     }
-    for answer, said_so in advice.items():
-        if units := [
-            short_name(f["unit"])
-            for f in n["failures"]
-            if answer in f["answers"]
-            and (answer == "model-gap" or f["unit"] not in done["reworded"])
-        ]:
-            lines.append(said_so.format(" and ".join(units)))
-    undecided = sum(
-        words.UNDECIDED in part
-        for part in (
-            *(m["judged"] for m in n["mutation"]),
-            *(f["answers"] for f in n["failures"]),
-        )
-    )
-    if undecided:
-        lines.append(
-            "- Look again at what you could not decide: delete those blocks in "
-            f"{study}/decisions.toml, and babregen asks you again."
-        )
-    open_ = gaps or any(line.startswith(("- Record", "- Overstrict")) for line in lines)
-    if not (open_ or done["accepted"]):
-        lines.insert(0, "Your answers ask for no change of your records or tests.")
-    else:
-        lines.append(
-            "After these changes, a new study shows whether fewer rebuilds fail."
-        )
-    return lines
+    entries = [
+        f"- {words.LABELS[e['answer']]}, {e['unit']}, {e['about']}: "
+        + do[e["answer"]].format(**e)
+        + "."
+        + (f" Suggestion: {e['suggestion']}." if e["suggestion"] else "")
+        for e in n["todo"]
+    ]
+    if entries:
+        lines += ["", "To do:", "", *entries]
+    if none := {k: v for k, v in n["judged"].items() if k in ("model-gap", "harmless")}:
+        labels = " or ".join(words.LABELS[k] for k in none)
+        count_ = sum(none.values())
+        lines += [
+            "",
+            (
+                f"For {_many(count_, 'answer')} you chose {labels}: there is nothing "
+                "to change for them."
+            ),
+        ]
+    lines += [
+        "",
+        (
+            "When the list is done, run babregen again: a follow-up study shows whether "
+            "fewer rebuilds fail."
+            if entries
+            else "There is nothing left to do: your answers ask for no change of your "
+            "records or tests."
+        ),
+    ]
+    return "\n".join(lines)
 
 
 def _checked(n: Mapping) -> list[str]:
@@ -695,7 +781,6 @@ def text(n: Mapping) -> str:
         print(text.__name__)  # it says the numbers of a finished study
         ```
     """
-    study = f"regen/runs/{n['study']}"
     parts = [("The rebuilds", _rebuilds(n))]
     if n["comparisons"]:
         parts.append(
@@ -712,7 +797,7 @@ def text(n: Mapping) -> str:
     if suggested := _suggested(n):
         parts.append(("The suggestions", suggested))
     parts += [
-        ("What to do next", _next(n, study)),
+        ("What to do next", closing(n).split("\n")),
         ("What was checked, and what this study cannot show", _checked(n)),
     ]
     lines = [
@@ -723,6 +808,7 @@ def text(n: Mapping) -> str:
     for number, (title, body) in enumerate(parts, 1):
         lines += ["", f"## {number} {title}", ""]
         # an empty line ends a list, and stands between two paragraphs
+        body = [line for line in body if line]
         for before, line in zip(["", *body], body, strict=False):
             listed = line.startswith("- ")
             if before and not (listed and before.startswith("- ")):

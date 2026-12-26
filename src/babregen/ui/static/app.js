@@ -38,9 +38,11 @@ async function answer(choice, reason, picked) {
 }
 
 part("ask").addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-choice], button[data-several]");
+  const button = event.target.closest("button[data-choice], button[data-several], button[data-change]");
   if (!button) return;
-  if (button.dataset.several) {
+  if (button.dataset.change) {
+    answer("change", "", [button.dataset.change]);
+  } else if (button.dataset.several) {
     const picked = [...part("ask").querySelectorAll("input:checked")].map((b) => b.value);
     answer(picked[0] || "", "", picked);
   } else if (button.dataset.reason) {
@@ -92,6 +94,7 @@ events.addEventListener("state", (event) => {
   const name = project ? `${project} - babregen` : "babregen";
   part("name").textContent = name;
   part("status").textContent = state.status || "";
+  part("stop").hidden = Boolean(state.decision && state.decision.finish);
   document.title = (can_answer && state.decision ? "Needs you: " : "") + name;
 });
 events.onopen = () => {

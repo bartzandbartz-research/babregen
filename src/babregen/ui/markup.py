@@ -3,9 +3,8 @@
 
 """The text of records, advice and suggestions as HTML, with no mark of its source.
 
-Only what the records use is read: code in backticks, emphasis, lists, headings and fenced
-code. Every text is escaped. A name that the caller knows becomes a link to its file and line,
-and an id of an intent item becomes a label.
+Only what the records use is read: code, emphasis, lists and headings. Every text is escaped,
+a known name becomes a link to its file and line, and an id of an intent item a label.
 """
 
 from __future__ import annotations
@@ -68,15 +67,15 @@ def _plain(text: str, find: Find, ids: Collection[str], tip: str) -> str:
 
 
 def inline(
-    text: str, find: Find = lambda _: "", ids: Collection[str] = (), tip: str = ""
+    text: str, find: Find = {}.get, ids: Collection[str] = (), tip: str = ""
 ) -> str:
     """One line of text: code without its backticks, emphasis, links and ids.
 
     Args:
         text: The text.
         find: What gives the place of a name.
-        ids: The ids of intent items that the text may name.
-        tip: What a label says when the pointer rests on it.
+        ids: The ids of intent items that the text may name; `tip` explains them.
+        tip: What a label says.
 
     Returns:
         str: The HTML.
@@ -99,15 +98,12 @@ def inline(
 
 
 def rich(
-    text: str, find: Find = lambda _: "", ids: Collection[str] = (), tip: str = ""
+    text: str, find: Find = {}.get, ids: Collection[str] = (), tip: str = ""
 ) -> str:
     """A text of several lines: paragraphs, lists, headings and fenced code.
 
     Args:
-        text: The text.
-        find: What gives the place of a name.
-        ids: The ids of intent items that the text may name.
-        tip: What a label says when the pointer rests on it.
+        text: The text; `find`, `ids` and `tip` are those of `inline`.
 
     Returns:
         str: The HTML.
@@ -170,7 +166,7 @@ def finder(root: Path, study: str = "") -> Find:
     root = Path(root).resolve()
     tests: dict[str, str] = {}
 
-    def scan() -> None:
+    def scan() -> None:  # once, at the first name of a test
         for path in sorted(root.glob("tests/**/*.py")):
             rel = path.relative_to(root).as_posix()
             tree = ast.parse(path.read_text(encoding="utf-8"))

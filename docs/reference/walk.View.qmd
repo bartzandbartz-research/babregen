@@ -7,8 +7,9 @@ walk.View()
 What shows a study, asks its questions and opens its files.
 
 ``go_on`` says in the middle of a sentence how the person goes on after the walk has
-ended, ``stay_open`` what has to stay open while it runs, and ``sides`` where a
-question shows what it is judged by.
+ended, ``stay_open`` what has to stay open while it runs, ``sides`` where a question
+shows what it is judged by, and ``change`` how an answer is changed, with ``{id}`` for
+its id.
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -19,6 +20,7 @@ class Silent:
     go_on = "call walk again"
     stay_open = "this program running"
     sides = "Each question stands below what it is about."
+    change = "you delete the block {id} in that file"
 
     def show(self, state: dict[str, object]) -> None: ...
     def ask(self, decision: dict[str, object]) -> Answer | None: ...

@@ -125,6 +125,12 @@ def _row(
     }
 
 
+def _bare(name: str, line: str = "", pytest: str = "") -> dict:
+    """The row of an evaluation of which there is no test to show."""
+    row = {"name": name, "cases": [], "line": line, "pytest": pytest}
+    return row | dict.fromkeys(("test", "code", "rebuild"), "")
+
+
 def what_failed(
     spec: RegenSpec, unit: str, run: runs.Run, named: Collection[str] = ()
 ) -> dict[str, object]:
@@ -167,28 +173,10 @@ def what_failed(
     }
     for nodeid, listed in cases.items():
         if nodeid not in rows:
-            rows[nodeid] = {
-                "name": nodeid,
-                "cases": [],
-                "line": _plain(listed[0].crash, "?"),
-                "test": "",
-                "code": "",
-                "pytest": "\n".join(listed[0].crash),
-                "rebuild": "",
-            }
+            crash = listed[0].crash
+            rows[nodeid] = _bare(nodeid, _plain(crash, "?"), "\n".join(crash))
     if not rows:  # a run that no evaluation rejected
-        rows = {
-            name: {
-                "name": name,
-                "cases": [],
-                "line": "",
-                "test": "",
-                "code": "",
-                "pytest": "",
-                "rebuild": "",
-            }
-            for name in runs.failure_kind(run)
-        }
+        rows = {name: _bare(name) for name in runs.failure_kind(run)}
     groups, left = [], set(rows)
     for item in spec.units[unit].intent:
         mine = [r for n, r in rows.items() if r["name"] in item.evaluations]

@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""What belongs to the machine at which the person sits: the editor, the call for an
-answer and the signals."""
+"""The machine of the person: the editor, the call for an answer and the signals."""
 
 from __future__ import annotations
 

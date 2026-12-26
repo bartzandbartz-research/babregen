@@ -61,6 +61,7 @@ class Person:
     go_on = "type babregen again"
     stay_open = "this terminal open"
     sides = "Above your choices."
+    change = "you delete the block {id} there"
 
     def __init__(self, **answers: str) -> None:
         self.answers = answers
@@ -655,8 +656,8 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     gate, coding = questions(person)
     assert said[0] == (
         'babregen stored your answer "Evaluation gap" in regen/runs/study/decisions.toml.'
-        f' To change it, you delete the block with id "{gate["id"]}" there; babregen '
-        "then asks you again."
+        f' To change it, you delete the block {gate["id"]} there; babregen then asks '
+        "you again."
     )
     assert '"Model gap"' in said[1] and len(said) == 2
     # what the sentence says is true: without its block a question is asked again
@@ -865,7 +866,7 @@ def test_a_suggestion_shows_the_sentence_that_stands_now(tmp_path, model):
     walk(root, again)
     (question,) = again.asked
     assert "has changed since the model wrote" in question["question"]
-    assert "add returns the sum." in question["evidence"][0]["text"]
+    assert "[-add returns-] the [-sum.-]" == question["evidence"][0]["text"]
 
 
 def test_the_person_can_stop_at_the_account(tmp_path, model):
@@ -913,3 +914,58 @@ def test_accepted_rebuilds_are_scored_against_the_new_evaluations(tmp_path, mode
     head = git(root, "rev-parse", "HEAD")
     assert walk(root, Person()) == "done"
     assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_an_answer_taken_back_is_asked_again(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+
+    class Changes(Person):
+        def ask(self, decision):
+            given = decision["answered"]
+            if decision["place"] == "coding" and given and not self.opened:
+                self.opened.append(decision)
+                return Answer("change", "", (given[0]["id"],))
+            return super().ask(decision)
+
+    person = Changes(plan="1", gate="evaluation-gap", coding="model-gap")
+    assert walk(root, person) == "account"
+    gate = [q for q in questions(person) if q["place"] == "gate"]
+    assert len(gate) == 2 and gate[0]["id"] == gate[1]["id"]
+    assert gate[1]["answered"] == [] and "advice" in gate[1]
+    (shown,) = person.opened[0]["answered"]
+    assert shown["said"] == "the changes M003, M004 of core.calc: Evaluation gap"
+    assert [b["id"] for b in answers(root)["decision"]] == [
+        gate[0]["id"],
+        questions(person)[-1]["id"],
+    ]
+
+
+def test_a_finished_study_closes_with_one_statement(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="harmless", coding="model-gap", after="3")
+    assert walk(root, person) == "done"
+    (told,) = [x for x in person.lines if x.startswith("The study is complete: ")]
+    said = (root / "regen/runs/study/account.md").read_text()
+    assert told.split("\n")[0] in said
+    assert "The study is complete: 1 of 2 rebuilds were accepted." in said
+    assert "For 2 answers you chose Harmless change or Model gap" in said
+    assert "There is nothing left to do" in said and "To do:" not in said
+
+
+def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(
+        plan="1", gate="record-gap", coding="record-gap", after="1", say="1"
+    )
+    assert walk(root, person) == "suggestions"
+    blocks = answers(root)["suggestion"]
+    others = {b["for"] for b in blocks[:-1]}
+    assert others == set(blocks[-1]["also"])
+    (asked,) = [q for q in person.asked if q["place"] == "suggestions"]
+    assert asked["total"] == 1
+    old, new = asked["evidence"]
+    assert "[-" in old["text"] and "{+" in new["text"]

@@ -30,7 +30,7 @@ body {
 
 header, footer { padding: 0.6rem 1.2rem; background: var(--soft); }
 header { border-bottom: 1px solid var(--line); }
-footer { border-top: 1px solid var(--line); }
+footer { border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
 h1 { margin: 0; font-size: 1.1rem; }
 #status { margin: 0; color: var(--accent); font-weight: 600; }
 h2 { font-size: 1.05rem; }
@@ -96,13 +96,12 @@ pre {
 }
 .line { display: block; min-height: 1.45em; padding: 0 0.7rem 0 2.2rem; text-indent: -1.5rem; }
 .mark { background: var(--mark); font-weight: 600; }
-.add { background: var(--add); }
-.del { background: var(--del); }
+.add, ins { background: var(--add); text-decoration: none; }
+.del, del { background: var(--del); }
 .hunk { color: var(--quiet); }
 
 summary { cursor: pointer; margin: 1rem 0; }
-details.group, details.row { margin: 0.3rem 0; }
-details.group > summary, details.row > summary { margin: 0.2rem 0; }
+details.group, details.row, details.group > summary, details.row > summary { margin: 0.25rem 0; }
 details.group > :not(summary), details.row > :not(summary) { margin-left: 1rem; }
 .count { color: var(--quiet); font-size: 0.85em; }
 .marked { background: var(--mark); border-radius: 4px; padding: 0 0.3em; font-size: 0.85em; }
@@ -113,10 +112,9 @@ th, td { text-align: left; vertical-align: top; padding: 0.3rem 1rem 0.3rem 0; }
 svg { display: block; max-width: 100%; fill: var(--text); font-size: 13px; }
 .ok { fill: var(--accent); }
 .bad, .out, .now { fill: none; stroke: var(--text); stroke-width: 1.5; }
-.out { stroke: var(--line); }
+.out, .scale { stroke: var(--line); }
 .now { stroke-dasharray: 3 2; }
 .cross, .scale, .interval { fill: none; stroke: var(--text); stroke-width: 1.5; }
-.scale { stroke: var(--line); }
 .interval { stroke: var(--accent); stroke-width: 4; }
 .rate { fill: var(--text); }
 

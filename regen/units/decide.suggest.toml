@@ -104,6 +104,17 @@ evaluations = [
 ]
 decisions = ["suggestions-close-the-loop"]
 
+[[intent]]
+id = "SUGGEST-9"
+scope = "shown"
+invariant = """
+A new sentence is shown under the old one. In the old one what goes is marked [-so-] and in
+the new one what comes {+so+}; the page strikes the one and colours the other."""
+reason = """
+A person sees what changes without reading two long sentences word by word."""
+evaluations = ["test_a_new_sentence_is_shown_with_what_changed_in_it"]
+decisions = ["suggestions-close-the-loop"]
+
 [[consumers]]
 ref = "tests/test_regen_eval_decide_suggest.py"
 kind = "test"

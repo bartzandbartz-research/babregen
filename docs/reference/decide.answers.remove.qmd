@@ -1,0 +1,39 @@
+# decide.answers.remove { #babregen.decide.answers.remove }
+
+```python
+decide.answers.remove(study, ident)
+```
+
+Take the answer to the question `ident` out of the file, so that it is asked again.
+
+With it go the answers to the single changes of its place and everything that was made
+for it: what the records should say, the suggestions and their answers. The advice stays.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description             | Default    |
+|--------|------------------------|-------------------------|------------|
+| study  | [Path](`pathlib.Path`) | The study directory.    | _required_ |
+| ident  | [str](`str`)           | The id of the question. | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                 |
+|--------|--------------------------------------------|-----------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.answers import add_decision, read, remove
+
+item = {"id": "a", "place": "gate", "unit": "calc", "names": [], "members": []}
+with TemporaryDirectory() as tmp:
+    add_decision(Path(tmp), item, "harmless", "no", decided_by="me",
+                 decided_at="2026-12-26T10:00:00Z")
+    remove(Path(tmp), "a")
+    print(read(Path(tmp)).decisions)
+```

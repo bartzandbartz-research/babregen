@@ -318,3 +318,10 @@ def test_a_change_that_the_check_refuses_is_put_back(made):
     assert paths == [] and problem.startswith("babregen check then reports: EVAL")
     assert {p: p.read_bytes() for p in spec.root.rglob("*.py")} == before
     assert git(spec.root, "status", "--porcelain", "--", "regen/units", "tests") == ""
+
+
+def test_a_new_sentence_is_shown_with_what_changed_in_it():
+    block = {"kind": "sentence", "intent": "CAL-1", "old": "It adds two numbers."}
+    old, new = suggest.shown(block | {"text": "It adds two integers."})
+    assert old["text"] == "It adds two [-numbers.-]"
+    assert new["text"] == "It adds two {+integers.+}"

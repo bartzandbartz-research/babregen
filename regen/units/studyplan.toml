@@ -216,7 +216,7 @@ reason = """
 Only a plan that names the study before lets a follow-up be told from a first study
 without a guess from names."""
 evaluations = ["test_the_plan_may_name_the_study_that_it_follows"]
-decisions = ["study-report"]
+decisions = ["account-in-place-of-the-report"]
 
 [[consumers]]
 ref = "src/babregen/drivers/chat.py"

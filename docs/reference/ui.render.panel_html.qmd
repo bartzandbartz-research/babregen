@@ -1,7 +1,7 @@
 # ui.render.panel_html { #babregen.ui.render.panel_html }
 
 ```python
-ui.render.panel_html(state, now, find=_nothing)
+ui.render.panel_html(state, now, find={}.get)
 ```
 
 The panel: the evidence of the open question, the plan, the account of a finished
@@ -13,7 +13,7 @@ study, or what runs and the runs.
 |--------|--------------------------------------|-------------------------------------------------------------|------------|
 | state  | [Mapping](`collections.abc.Mapping`) | The state document (`babregen.state.document`).             | _required_ |
 | now    | [float](`float`)                     | The time as seconds since 1970, for the clock of what runs. | _required_ |
-| find   | [Find](`babregen.ui.markup.Find`)    | What gives the place of a file or test that is named.       | `_nothing` |
+| find   | [Find](`babregen.ui.markup.Find`)    | What gives the place of a file or test that is named.       | `{}.get`   |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -26,7 +26,5 @@ study, or what runs and the runs.
 ```{python}
 from babregen.ui.render import panel_html
 
-unit = {"unit": "core.calc", "bundle": "full", "outcomes": [True, False],
-        "stop": "open", "sentence": "1 of 2 runs failed so far."}
-print(panel_html({"results": {"units": [unit]}}, 0.0)[:60])
+print(panel_html({"decision": {"plan": [("units", "calc")]}}, 0.0))
 ```

@@ -1,0 +1,12 @@
+{
+  "hash": "ba0b9181b6e3c2741f94c8941a8ba24a",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: account.closing\n---\n\n\n\n```python\naccount.closing(n)\n```\n\nThe closing statement of a study: the result and what is left to do.\n\nIt is the section \"What to do next\" of the account, and the walk and the page say it\nat the end of a study.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                 | Description                                                          | Default    |\n|--------|--------------------------------------|----------------------------------------------------------------------|------------|\n| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them or ``account.json`` holds them. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                                                           |\n|--------|--------------|-----------------------------------------------------------------------------------------------------------------------|\n| str    | [str](`str`) | Markdown: one sentence on the result, a list with one entry for each answer that asks for a change, and how to go on. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#09767db8 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.account import closing\n\nprint(closing({\"study\": \"s\", \"units\": [], \"todo\": [], \"judged\": {}}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nThe study is complete: 0 of 0 rebuilds were accepted.\n\nThere is nothing left to do: your answers ask for no change of your records or tests.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "account.closing_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

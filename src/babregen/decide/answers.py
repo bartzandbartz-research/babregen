@@ -6,12 +6,15 @@
 The file lies directly below the study directory. It holds a ``[[decision]]`` block for
 each answer of a person, an ``[[advice]]`` block for each advice of a model and a
 ``[[suggestion]]`` block for each suggestion of a model.
-Blocks are only appended, so that what stands in the file stays as it was written. The
+Blocks are only appended, so that what stands in the file stays as it was written, except
+for an answer that the person changes: `remove` takes its blocks out. The
 requests to the model and its replies lie beside it in ``advice.jsonl``.
 """
 
 from __future__ import annotations
 
+import re
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +33,7 @@ __all__ = [
     "add_suggestion",
     "count",
     "read",
+    "remove",
     "said",
 ]
 
@@ -69,8 +73,18 @@ class Answers:
 
     @property
     def suggestions(self) -> dict[str, Mapping[str, object]]:
-        """The last suggestion for each question, by the id of the question."""
-        return {str(block["for"]): block for block in self.suggested}
+        """The last suggestion for each question, by the id of the question. One
+        suggestion can stand for several questions (``for`` and ``also``)."""
+        return {
+            str(ident): block
+            for block in self.suggested
+            for ident in (block["for"], *block.get("also", []))  # type: ignore[misc]
+        }
+
+    @property
+    def latest(self) -> list[Mapping[str, object]]:
+        """The suggestions of `suggestions`, each once."""
+        return list({str(b["id"]): b for b in self.suggestions.values()}.values())
 
 
 def read(study: Path) -> Answers:
@@ -251,6 +265,57 @@ def add_suggestion(study: Path, block: Mapping[str, object]) -> None:
     """
     read(study)  # a file that cannot be read is not appended to
     _append(study, "suggestion", block)
+
+
+def remove(study: Path, ident: str) -> None:
+    """Take the answer to the question `ident` out of the file, so that it is asked again.
+
+    With it go the answers to the single changes of its place and everything that was made
+    for it: what the records should say, the suggestions and their answers. The advice stays.
+
+    Args:
+        study: The study directory.
+        ident: The id of the question.
+
+    Raises:
+        ConfigurationError: If the file cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.decide.answers import add_decision, read, remove
+
+        item = {"id": "a", "place": "gate", "unit": "calc", "names": [], "members": []}
+        with TemporaryDirectory() as tmp:
+            add_decision(Path(tmp), item, "harmless", "no", decided_by="me",
+                         decided_at="2026-12-26T10:00:00Z")
+            remove(Path(tmp), "a")
+            print(read(Path(tmp)).decisions)
+        ```
+    """
+    stored = read(study)
+    gone = {ident, f"say-{ident}"}
+    made = [b for b in stored.suggested if ident in (b["for"], *b.get("also", []))]  # type: ignore[misc]
+    gone |= {str(b["id"]) for b in made}
+    whole = set(stored.decisions.get(ident, {}).get("members", []))  # type: ignore[call-overload]
+    gone |= {
+        i
+        for i, b in stored.decisions.items()
+        if b.get("place") == "gate" and whole >= set(b["members"]) != set()  # type: ignore[arg-type]
+    }
+    path = study / FILE
+    head, *blocks = re.split(r"^(?=\[\[)", path.read_text("utf-8"), flags=re.MULTILINE)
+
+    def kept(block: str) -> bool:
+        table, _, body = block.partition("\n")
+        fields = tomllib.loads(body)
+        if table == "[[advice]]":
+            return True
+        return fields.get("id") not in gone
+
+    path.write_text(head + "".join(filter(kept, blocks)), encoding="utf-8")
 
 
 def count(answers: Answers) -> dict[str, int]:

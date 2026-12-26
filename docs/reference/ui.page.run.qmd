@@ -6,8 +6,7 @@ ui.page.run(root, machine='')
 
 Serve the page of the project at `root` and walk its study until it is stopped.
 
-A page program that runs already for this project is not started again: its address
-is printed and opened.
+A program that already runs for this project is not started again: its page is opened.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

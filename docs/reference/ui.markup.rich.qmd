@@ -1,19 +1,16 @@
 # ui.markup.rich { #babregen.ui.markup.rich }
 
 ```python
-ui.markup.rich(text, find=lambda _: '', ids=(), tip='')
+ui.markup.rich(text, find={}.get, ids=(), tip='')
 ```
 
 A text of several lines: paragraphs, lists, headings and fenced code.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                                       | Description                                     | Default        |
-|--------|------------------------------------------------------------|-------------------------------------------------|----------------|
-| text   | [str](`str`)                                               | The text.                                       | _required_     |
-| find   | [Find](`babregen.ui.markup.Find`)                          | What gives the place of a name.                 | `lambda _: ''` |
-| ids    | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The ids of intent items that the text may name. | `()`           |
-| tip    | [str](`str`)                                               | What a label says when the pointer rests on it. | `''`           |
+| Name   | Type         | Description                                              | Default    |
+|--------|--------------|----------------------------------------------------------|------------|
+| text   | [str](`str`) | The text; `find`, `ids` and `tip` are those of `inline`. | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

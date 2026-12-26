@@ -205,7 +205,7 @@ def pending(
         if not (asks := kind(decision)):
             continue
         if block := suggestions.get(ident):
-            if answered(block) != "another":
+            if block["for"] != ident or answered(block) != "another":
                 continue
         elif asks == "evaluation" and all(
             (str(decision["unit"]), str(name)) in noticed
@@ -677,7 +677,8 @@ def shown(block: Mapping[str, object]) -> list[dict[str, object]]:
 
     Returns:
         list[dict[str, object]]: For a test its text and what it did when it ran; for a
-            sentence the old one, the new one and the words that the new one lacks.
+            sentence the old one and the new one, with ``[-removed-]`` and ``{+added+}``
+            words.
 
     Examples:
         ```{python}
@@ -685,28 +686,25 @@ def shown(block: Mapping[str, object]) -> list[dict[str, object]]:
 
         block = {"kind": "sentence", "intent": "CAL-1", "old": "It adds two numbers.",
                  "text": "It adds two integers."}
-        print(shown(block)[2]["text"])
+        print(shown(block)[1]["text"])
         ```
     """
     old, new = str(block.get("old", "")), str(block["text"])
     if block["kind"] == "sentence":
         before, after = old.split(), new.split()
-        gone = [
-            " ".join(before[i:j])
-            for tag, i, j, _, _ in difflib.SequenceMatcher(
-                None, before, after, autojunk=False
-            ).get_opcodes()
-            if tag in ("delete", "replace")
-        ]
+        struck, added = [], []
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+            None, before, after, autojunk=False
+        ).get_opcodes():
+            gone, come = " ".join(before[i1:i2]), " ".join(after[j1:j2])
+            if gone:
+                struck.append(gone if tag == "equal" else f"[-{gone}-]")
+            if come:
+                added.append(come if tag == "equal" else f"{{+{come}+}}")
+        title = f"The old sentence ({block['intent']})"
         return [
-            _piece(f"The old sentence ({block['intent']})", "text", old, 40),
-            _piece("The new sentence", "text", new, 40),
-            _piece(
-                "Words of the old sentence that the new one does not have",
-                "text",
-                " / ".join(gone) or "none",
-                40,
-            ),
+            _piece(title, "words", " ".join(struck), 40),
+            _piece("The new sentence", "words", " ".join(added), 40),
         ]
     rebuilds, fails = int(block["rebuilds"]), int(block["fails"])  # type: ignore[call-overload]
     lines = [

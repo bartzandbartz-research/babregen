@@ -1,0 +1,12 @@
+{
+  "hash": "909850d554acd4cf11636c799e261562",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.change\n---\n\n\n\n```python\nwalk.change(root, ident)\n```\n\nTake back the answer `ident`, so that the walk asks its question again.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                         | Default    |\n|--------|------------------------|-----------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) | The project root.                                   | _required_ |\n| ident  | [str](`str`)           | The id of the question, one of those of `answered`. | _required_ |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                            |\n|--------|------------------------------------------------------------|----------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a file of the study cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#fcc60b43 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import change\n\nprint(change.__name__)  # it rewrites the answers of a study\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nchange\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.change_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
