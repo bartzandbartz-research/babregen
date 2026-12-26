@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner reads
-# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner was
+# asked for this record by its name on that day and approved it with his name.
 
 title = "The model gives one advice before each question, and the tool counts how often it was followed"
 date = 2026-12-26
@@ -15,7 +15,7 @@ decision = """
 The default model gives one advice before each question, a second answer comes only on request, and
 the tool counts how often the advice was followed without claiming that it was right. A machine
 that cannot hold the default model asks without advice."""
-approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
 evidence = [
     "file:src/babregen/decide/advice.py",
     "file:src/babregen/decide/answers.py",

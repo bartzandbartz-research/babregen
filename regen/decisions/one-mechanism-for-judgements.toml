@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner reads
-# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner was
+# asked for this record by its name on that day and approved it with his name.
 
 title = "A judgement of a person is a question with evidence, numbered answers and a reason, kept in decisions.toml"
 date = 2026-12-26
@@ -14,7 +14,7 @@ with a person on 2026-12-25 asked the same judgements in the terminal."""
 decision = """
 Gate, coding and later the suggestions are items with evidence, numbered answers and a reason,
 kept in `decisions.toml`; there are no review pages, no planting and no sealing."""
-approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
 evidence = [
     "file:src/babregen/decide/answers.py",
     "file:src/babregen/decide/items.py",

@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-26, with the build of stage 3 of babregen 4.0. The owner reads
-# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-26, with the build of stage 3 of babregen 4.0. The owner was
+# asked for this record by its name on that day and approved it with his name.
 
 title = "A study on another machine is followed from here through an ssh tunnel"
 date = 2026-12-26
@@ -18,7 +18,7 @@ own and listens on 127.0.0.1 only. (3) An ssh tunnel brings its page to this mac
 command stays, opens the tunnel again when it breaks, and Ctrl-C closes the tunnel only.
 (4) Notification and VS Code belong to the machine of the person: the program there calls nobody
 and opens nothing. (5) babregen copies no project and no results; git does that."""
-approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
 evidence = ["file:src/babregen/ui/remote.py", "file:src/babregen/ui/page.py"]
 assumes = [
     "a login by ssh key without a password works to the other machine",

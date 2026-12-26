@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-26, with the build of stage 3 of babregen 4.0. The owner reads
-# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-26, with the build of stage 3 of babregen 4.0. The owner was
+# asked for this record by its name on that day and approved it with his name.
 
 title = "babregen page shows the same walk on a page that babregen serves on this machine"
 date = 2026-12-26
@@ -22,7 +22,7 @@ server. (5) It shows a difference as coloured lines and the runs as a drawing of
 longer edits happen in VS Code. (6) The record supersedes browser-interface and
 interface-moves-to-babregen-slm: the interface is in babregen again, and babregen-slm ends with
 version 3."""
-approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
 evidence = [
     "file:src/babregen/ui/page.py",
     "file:src/babregen/ui/server.py",
