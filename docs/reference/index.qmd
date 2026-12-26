@@ -68,6 +68,12 @@ Where a study stands and what comes next.
 | [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study, asks its questions and opens its files. |
 | [walk.Answer](walk.Answer.qmd#babregen.walk.Answer) | What a person answered to a question of the walk. |
 | [walk.check](walk.check.qmd#babregen.walk.check) | What is wrong with `answer` to the question `decision`, or ``""``. |
+| [walk.advice_said](walk.advice_said.qmd#babregen.walk.advice_said) | The advice of the model as a person reads it, with the number of its choice. |
+| [walk.second_said](walk.second_said.qmd#babregen.walk.second_said) | What the second answer of the model says beside its first. |
+| [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
+| [ui.render.talk_html](ui.render.talk_html.qmd#babregen.ui.render.talk_html) | The conversation so far, one paragraph for each thing that was said. |
+| [ui.render.panel_html](ui.render.panel_html.qmd#babregen.ui.render.panel_html) | The panel: the evidence of the open question, the plan, or what runs and the runs. |
+| [ui.render.ask_html](ui.render.ask_html.qmd#babregen.ui.render.ask_html) | The open question with its advice and its choices, or the model that is asked. |
 | [talk.Terminal](talk.Terminal.qmd#babregen.talk.Terminal) | The view of a walk in a terminal. |
 | [desk.open_in_code](desk.open_in_code.qmd#babregen.desk.open_in_code) | Open the file `path` in VS Code, at the line `line` if it is given. |
 | [desk.stop_like_ctrl_c](desk.stop_like_ctrl_c.qmd#babregen.desk.stop_like_ctrl_c) | Let SIGHUP and SIGTERM raise `KeyboardInterrupt`, as Ctrl-C does. |

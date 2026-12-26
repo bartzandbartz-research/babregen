@@ -1,0 +1,12 @@
+{
+  "hash": "13c0a7f67fdd6e5c7eecffbcb386cca7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.render.ask_html\n---\n\n\n\n```python\nui.render.ask_html(state, turn, now, elsewhere=0)\n```\n\nThe open question with its advice and its choices, or the model that is asked.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name      | Type                                 | Description                                                               | Default    |\n|-----------|--------------------------------------|---------------------------------------------------------------------------|------------|\n| state     | [Mapping](`collections.abc.Mapping`) | The state document with the question under ``decision``.                  | _required_ |\n| turn      | [int](`int`)                         | The number of the question in this program, which an answer names.        | _required_ |\n| now       | [float](`float`)                     | The time as seconds since 1970, for the clock of a request to the model.  | _required_ |\n| elsewhere | [int](`int`)                         | The process in whose terminal the question waits; then it has no buttons. | `0`        |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                          |\n|--------|--------------|--------------------------------------|\n| str    | [str](`str`) | The HTML, empty if nothing is asked. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#6f6f2212 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.render import ask_html\n\nasked = {\"id\": \"plan\", \"question\": \"Start?\", \"options\":\n         [{\"key\": \"1\", \"label\": \"start this study\"}]}\nprint(ask_html({\"decision\": asked}, 1, 0.0))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n<section data-turn=\"1\" data-id=\"plan\"><p class=\"question\">Start?</p><div class=\"choices\"><button type=\"button\" data-choice=\"1\"><span class=\"n\">1</span> start this study</button></div><p class=\"problem\" role=\"alert\"></p></section>\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.render.ask_html_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -16,22 +16,21 @@ import textwrap
 import threading
 import time
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 from typing import TextIO
 
 from babregen.desk import open_in_code
-from babregen.walk import Answer, check
+from babregen.walk import (
+    Answer,
+    advice_said,
+    check,
+    progress_said,
+    second_said,
+)
 
 __all__ = ["Terminal"]
 
 _WIDTH = 88
-
-
-def _span(seconds: float) -> str:
-    minutes = round(seconds / 60)
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
 
 
 def _wrapped(text: str, indent: str = "") -> str:
@@ -50,58 +49,9 @@ def _wrapped(text: str, indent: str = "") -> str:
     return "\n".join(filled)
 
 
-def _choice(answer: str, options: list[dict]) -> str:
-    """The number and the words of the choice whose key is `answer`."""
-    return next(
-        f"{n}, {option['label']}"
-        for n, option in enumerate(options, 1)
-        if option["key"] == answer
-    )
-
-
-def _second(second: dict, differ: bool | None, options: list[dict]) -> str:
-    """What the second answer of the model says beside its first."""
-    if differ is None:
-        said = "The model gave no usable second answer."
-    elif differ:
-        said = (
-            f"The second answer differs: {_choice(second['answer'], options)}. "
-            f"{second['reason']} The model is not sure here, so decide from the lines "
-            "below."
-        )
-    else:
-        said = (
-            "The second answer is the same. It comes from the same model, so this is "
-            "weak support."
-        )
-    return textwrap.fill(said, _WIDTH, max_lines=6, placeholder=" …")
-
-
-def _advice(advice: dict | None, options: list[dict]) -> str:
-    """The advice of the model as one short paragraph, with the number of its choice."""
-    if not advice:
-        return "The model gave no usable advice for this case."
-    whom = (
-        f"Advice for the {advice['group']} changes of this place together"
-        if advice.get("group")
-        else "Advice"
-    )
-    said = f"{whom}: {_choice(advice['answer'], options)}. {advice['reason']}"
-    return textwrap.fill(said, _WIDTH, max_lines=5, placeholder=" …")
-
-
-def _progress(running: dict) -> str:
-    if running["what"] == "mutation":
-        return f"  {running['done']} faults tried."
-    elapsed = max(
-        time.time() - datetime.fromisoformat(running["started"]).timestamp(), 0
-    )
-    total = running["hours_used"] * 3600 + elapsed
-    left = max(running["left_seconds"] - elapsed, 0)
-    return (
-        f"  This rebuild: {_span(elapsed)}. The study: {_span(total)} so far, "
-        f"at most {_span(left)} left."
-    )
+def _short(said: str, lines: int) -> str:
+    """`said` as one paragraph of at most `lines` lines."""
+    return textwrap.fill(said, _WIDTH, max_lines=lines, placeholder=" …")
 
 
 class Terminal:
@@ -154,7 +104,7 @@ class Terminal:
         with self.lock:
             if self.running is None:
                 return
-            line = _progress(self.running)
+            line = "  " + progress_said(self.running, time.time())
             self.out.write("\r" + line.ljust(self.drawn))
             self.out.flush()
             self.drawn = len(line)
@@ -193,9 +143,10 @@ class Terminal:
         self._print(_wrapped(number + str(decision["question"])))
         if "advice" in decision:
             self._print()
-            self._print(_advice(decision["advice"], options))  # type: ignore[arg-type]
+            self._print(_short(advice_said(decision["advice"], options), 5))  # type: ignore[arg-type]
         if second := decision.get("second"):
-            self._print(_second(second, decision.get("differ"), options))  # type: ignore[arg-type]
+            said = second_said(second, decision.get("differ"), options)  # type: ignore[arg-type]
+            self._print(_short(said, 6))
         width = shutil.get_terminal_size().columns - 4
         if decision.get("evidence"):
             self._print()

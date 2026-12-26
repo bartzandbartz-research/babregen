@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the three parts of the page (`babregen.ui.render`)."""
+
+from __future__ import annotations
+
+import pytest
+
+from babregen.ui.render import ask_html, panel_html, talk_html
+
+pytestmark = pytest.mark.regen
+
+BAD = "<script>alert('x')</script>"
+OPTIONS = [
+    {"key": "gap", "label": "an evaluation is missing", "hint": ""},
+    {"key": "equivalent", "label": "no behaviour changes", "hint": ""},
+    {"key": "case", "label": "show the whole case in the editor", "reason": False},
+]
+
+
+def piece(kind: str, text: str, **more: object) -> dict:
+    return {"title": "The code", "kind": kind, "text": text, "path": ""} | more
+
+
+def question(**more: object) -> dict:
+    return {
+        "id": "gate-calc-6",
+        "question": "What is it?",
+        "options": OPTIONS,
+        "needs_reason": True,
+        "advice": {"answer": "equivalent", "reason": "One result."},
+        "evidence": [piece("code", "  1  x")],
+        "position": 2,
+        "total": 4,
+    } | more
+
+
+def test_every_text_is_escaped():
+    bad = piece("code", BAD, title=BAD, file=BAD, path=BAD)
+    asked = question(
+        id=BAD,
+        question=BAD,
+        options=[{"key": BAD, "label": BAD, "hint": BAD}],
+        advice={"answer": BAD, "reason": BAD},
+        evidence=[bad, piece("text", BAD, inline=True, title=BAD)],
+        whole=[bad],
+    )
+    unit = {
+        "unit": BAD,
+        "bundle": BAD,
+        "outcomes": [],
+        "stop": "open",
+        "sentence": BAD,
+    }
+    state = {"decision": asked, "headline": BAD}
+    running = {"headline": BAD, "running": {"what": "mutation", "done": BAD}}
+    made = [
+        talk_html([BAD]),
+        ask_html(state, 1, 0.0),
+        panel_html(state, 0.0),
+        panel_html(running | {"results": {"units": [unit]}}, 0.0),
+        panel_html({"decision": {"plan": [[BAD, BAD]]}}, 0.0),
+    ]
+    for html in made:
+        assert "<script" not in html and "&lt;script&gt;" in html
+        assert " style=" not in html and " on" + "click=" not in html
+
+
+def test_marked_and_changed_lines_have_their_classes():
+    code = piece("code", "  1  def f():\n> 2      return 1", path="calc.py")
+    diff = piece("diff", "--- original\n+++ rebuild\n@@\n-a\n+b\n+c\n d")
+    html = panel_html({"decision": {"evidence": [code, diff]}}, 0.0)
+    assert html.count("line mark") == 1
+    assert html.count('line del">-a<') == 1 and html.count("line add") == 2
+    assert html.count("line hunk") == 1
+    assert 'data-piece="0"' in html and 'data-piece="1"' not in html
+    assert "Compare" not in html and "whole case" not in html
+    whole = piece("diff", "-a", path="run/calc-1.py", against="calc.py")
+    html = panel_html({"decision": {"evidence": [code], "whole": [whole]}}, 0.0)
+    assert "Compare in VS Code" in html and "The whole case" in html
+
+
+def test_the_chart_has_a_square_for_each_run_and_the_rate_of_a_stopped_arm():
+    units = [
+        {
+            "unit": "pkg.update",
+            "bundle": "full",
+            "outcomes": [True, False, None],
+            "stop": "runs",
+            "rate": 0.5,
+            "low": 0.1,
+            "high": 0.9,
+            "sentence": "1 of 2 runs failed.",
+        },
+        {
+            "unit": "pkg.sample",
+            "bundle": "full",
+            "outcomes": [True],
+            "stop": "open",
+            "rate": None,
+            "sentence": "0 of 1 runs failed so far.",
+        },
+    ]
+    running = {
+        "what": "rebuild",
+        "unit": "pkg.sample",
+        "bundle": "full",
+        "started": "2026-01-01T10:00:00Z",
+        "hours_used": 0.0,
+        "left_seconds": 3600.0,
+        "expected_seconds": 600.0,
+    }
+    state = {"results": {"units": units}, "running": running, "headline": "Now."}
+    html = panel_html(state, 1767261960.0)
+    assert "This rebuild: 6 min, about 10 min expected." in html
+    assert html.count("<rect") == 5 and html.count('class="rate"') == 1
+    for name, number in (("ok", 2), ("bad", 1), ("out", 1), ("now", 1)):
+        assert html.count(f'<rect class="{name}"') == number
+    assert html.count('class="cross"') == 1
+    assert "1 of 2 runs failed." in html and "<h3>update</h3>" in html
+
+
+def test_the_question_has_numbered_choices_and_none_is_marked():
+    second = {"answer": "gap", "reason": "No call."}
+    state = {"decision": question(second=second, differ=True)}
+    html = ask_html(state, 7, 0.0)
+    assert 'data-turn="7"' in html and "Question 2 of 4" in html
+    assert "Advice: 2, no behaviour changes. One result." in html
+    assert "The second answer differs: 1, an evaluation is missing. No call." in html
+    assert html.count("data-choice=") == 2 and "whole case" not in html
+    assert html.count('data-reason="1"') == 2 and "picked" not in html
+    waiting = ask_html(state, 7, 0.0, elsewhere=4711)
+    assert "<button" not in waiting and "terminal of process 4711" in waiting
+    many = question(multiple=True, needs_reason=False, total=1)
+    assert ask_html({"decision": many}, 1, 0.0).count('type="checkbox"') == 2
+    asking = {"what": "advice", "started": "2026-01-01T10:00:00Z"}
+    assert "Asking the model: 6 min" in ask_html({"running": asking}, 1, 1767261960.0)
+    assert ask_html({}, 1, 0.0) == ""

@@ -1,0 +1,29 @@
+# walk.second_said { #babregen.walk.second_said }
+
+```python
+walk.second_said(second, differ, options)
+```
+
+What the second answer of the model says beside its first.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                 | Description                                                | Default    |
+|---------|--------------------------------------|------------------------------------------------------------|------------|
+| second  | [Mapping](`collections.abc.Mapping`) | The second answer with ``answer`` and ``reason``.          | _required_ |
+| differ  | [bool](`bool`) \| None               | Whether it names another choice; None if it is not usable. | _required_ |
+| options | [list](`list`)\[[dict](`dict`)\]     | The choices of the question.                               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description    |
+|--------|--------------|----------------|
+| str    | [str](`str`) | The sentences. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import second_said
+
+print(second_said({}, False, []))
+```

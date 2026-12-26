@@ -208,6 +208,18 @@ website:
                 file: docs/reference/walk.Answer.qmd
               - text: "check"
                 file: docs/reference/walk.check.qmd
+              - text: "advice_said"
+                file: docs/reference/walk.advice_said.qmd
+              - text: "second_said"
+                file: docs/reference/walk.second_said.qmd
+              - text: "progress_said"
+                file: docs/reference/walk.progress_said.qmd
+              - text: "talk_html"
+                file: docs/reference/ui.render.talk_html.qmd
+              - text: "panel_html"
+                file: docs/reference/ui.render.panel_html.qmd
+              - text: "ask_html"
+                file: docs/reference/ui.render.ask_html.qmd
               - text: "Terminal"
                 file: docs/reference/talk.Terminal.qmd
               - text: "open_in_code"
@@ -702,6 +714,12 @@ quartodoc:
         - walk.View
         - walk.Answer
         - walk.check
+        - walk.advice_said
+        - walk.second_said
+        - walk.progress_said
+        - ui.render.talk_html
+        - ui.render.panel_html
+        - ui.render.ask_html
         - talk.Terminal
         - desk.open_in_code
         - desk.stop_like_ctrl_c

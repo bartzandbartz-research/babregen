@@ -72,7 +72,15 @@ from babregen.studyfacts import (
 )
 from babregen.studyplan import Control, StudyPlan, write_ui
 
-__all__ = ["Answer", "View", "check", "walk"]
+__all__ = [
+    "Answer",
+    "View",
+    "advice_said",
+    "check",
+    "progress_said",
+    "second_said",
+    "walk",
+]
 
 _LOCK = "regen/runs/walk.lock"
 
@@ -169,6 +177,115 @@ def check(decision: Mapping[str, object], answer: Answer) -> str:
     if needed and not answer.reason.strip():
         return "Give a reason in one line."
     return ""
+
+
+def _span(seconds: float) -> str:
+    minutes = round(seconds / 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def _named(key: object, options: list[dict]) -> str:
+    """The number and the words of the choice whose key is `key`."""
+    return next(
+        f"{n}, {option['label']}"
+        for n, option in enumerate(options, 1)
+        if option["key"] == key
+    )
+
+
+def advice_said(advice: Mapping | None, options: list[dict]) -> str:
+    """The advice of the model as a person reads it, with the number of its choice.
+
+    Args:
+        advice: The advice with ``answer`` and ``reason``, and ``group`` if it is about
+            several changes; None if the model gave no usable one.
+        options: The choices of the question.
+
+    Returns:
+        str: The sentences.
+
+    Examples:
+        ```{python}
+        from babregen.walk import advice_said
+
+        options = [{"key": "gap", "label": "an evaluation is missing"}]
+        print(advice_said({"answer": "gap", "reason": "No call adds."}, options))
+        ```
+    """
+    if not advice:
+        return "The model gave no usable advice for this case."
+    whom = (
+        f"Advice for the {advice['group']} changes of this place together"
+        if advice.get("group")
+        else "Advice"
+    )
+    return f"{whom}: {_named(advice['answer'], options)}. {advice['reason']}"
+
+
+def second_said(second: Mapping, differ: bool | None, options: list[dict]) -> str:
+    """What the second answer of the model says beside its first.
+
+    Args:
+        second: The second answer with ``answer`` and ``reason``.
+        differ: Whether it names another choice; None if it is not usable.
+        options: The choices of the question.
+
+    Returns:
+        str: The sentences.
+
+    Examples:
+        ```{python}
+        from babregen.walk import second_said
+
+        print(second_said({}, False, []))
+        ```
+    """
+    if differ is None:
+        return "The model gave no usable second answer."
+    if differ:
+        return (
+            f"The second answer differs: {_named(second['answer'], options)}. "
+            f"{second['reason']} The model is not sure here, so decide from the lines "
+            "below."
+        )
+    return (
+        "The second answer is the same. It comes from the same model, so this is weak "
+        "support."
+    )
+
+
+def progress_said(running: Mapping, now: float) -> str:
+    """How far what runs now has come.
+
+    Args:
+        running: The entry ``running`` of the state document: ``what`` is ``mutation``,
+            ``advice`` or ``rebuild``.
+        now: The time as seconds since 1970.
+
+    Returns:
+        str: The faults tried, or the time that passed and what is expected.
+
+    Examples:
+        ```{python}
+        from babregen.walk import progress_said
+
+        print(progress_said({"what": "mutation", "done": 3}, 0.0))
+        ```
+    """
+    if running["what"] == "mutation":
+        return f"{running['done']} faults tried."
+    elapsed = max(now - datetime.fromisoformat(running["started"]).timestamp(), 0)
+    if running["what"] == "advice":
+        return f"Asking the model: {_span(elapsed)} so far."
+    total = running["hours_used"] * 3600 + elapsed
+    left = max(running["left_seconds"] - elapsed, 0)
+    mean = running.get("expected_seconds")
+    expected = f", about {_span(mean)} expected" if mean else ""
+    return (
+        f"This rebuild: {_span(elapsed)}{expected}. The study: {_span(total)} so far, "
+        f"at most {_span(left)} left."
+    )
 
 
 def _numbered(*labels: str) -> list[dict[str, str]]:
@@ -519,19 +636,31 @@ class _Walk:
         )
         if not self.advises:
             self.said.add("no-advice")  # the plan says it
-        answer = self.ask(
-            _question(
-                "plan",
-                "plan",
-                text,
-                _numbered(
-                    "start this study",
-                    "choose the units",
-                    "open the plan in the editor",
-                    "not now",
-                ),
-            )
+        rule = (
+            f"{_count(limits.failures, 'failed run')} or "
+            f"{_count(limits.runs, 'run')} of a unit"
         )
+        table = [
+            ["Units", units],
+            [
+                "Seeds",
+                f"{limits.first_seed}, {limits.first_seed + 1}, ... for each unit",
+            ],
+            ["Stopping rule", rule],
+            ["Time limit", _count(limits.hours, "hour")],
+        ]
+        asked = _question(
+            "plan",
+            "plan",
+            text,
+            _numbered(
+                "start this study",
+                "choose the units",
+                "open the plan in the editor",
+                "not now",
+            ),
+        )
+        answer = self.ask(asked | {"plan": table})
         if answer is None or answer.choice == "4":
             self.tell(
                 f"Nothing was changed. When you want to go on, {self.view.go_on}."
@@ -775,7 +904,8 @@ class _Walk:
             case = f"the changes of {unit} ({', '.join(names[:2])}{more})"
         else:
             case = f"the failed rebuild of {unit}, seed {item['seed']}"
-        self.tell(f"Advice {done + 1} of {total}: {case}.")
+        asking = {"what": "advice", "started": utc_now()}
+        self.tell(f"Advice {done + 1} of {total}: {case}.", running=asking)
         self.give_advice(item, loaded, n=1, seed=1)
         if len(self.found.items) == 1:
             self.commit_answers(
@@ -816,7 +946,8 @@ class _Walk:
             if loaded is None:
                 return False
             first = read_answers(study).advice.get(item["id"])
-            self.tell("Asking the model. This takes a few minutes.")
+            asking = {"what": "advice", "started": utc_now()}
+            self.tell("Asking the model. This takes a few minutes.", running=asking)
             self.give_advice(
                 item,
                 loaded,

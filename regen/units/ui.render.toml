@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The three parts of the page as HTML: the conversation, the panel with the evidence, the plan or
+the chart of the runs, and the open question."""
+pace = "slow"
+public = ["ask_html", "panel_html", "talk_html"]
+depends_on = ["babregen.walk"]
+evaluations = ["tests/test_regen_eval_ui_render.py"]
+unit_tests = []
+
+[[intent]]
+id = "RENDER-1"
+scope = "talk_html, panel_html, ask_html"
+invariant = """
+Every text is escaped, and no part holds a script, a style or an event handler."""
+reason = """
+The parts hold code, test output and the reply of a model, and the page runs what it is given."""
+evaluations = ["test_every_text_is_escaped"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "RENDER-2"
+scope = "panel_html"
+invariant = """
+Marked lines of code, removed and added lines of a difference and the runs of the chart carry
+their own classes. A removed line keeps its minus sign and an added line its plus sign. The chart
+has one square for each run in the order of the seeds, and the failure rate with its interval for
+an arm that has stopped."""
+reason = """
+A person must find the changed line at once, also one who cannot tell two colours apart."""
+evaluations = [
+    "test_marked_and_changed_lines_have_their_classes",
+    "test_the_chart_has_a_square_for_each_run_and_the_rate_of_a_stopped_arm",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "RENDER-3"
+scope = "ask_html"
+invariant = """
+The open question stands with the sentences of the terminal about advice and second answer, and
+with a numbered button for each choice. No choice is marked. A choice that needs a reason says so.
+The whole case is not offered as a choice, since the panel holds it. A question that waits in
+another terminal has no button."""
+reason = """
+A marked button decides for the person, and two places that take the same answer contradict each
+other."""
+evaluations = ["test_the_question_has_numbered_choices_and_none_is_marked"]
+decisions = ["walk-to-the-next-decision", "one-advice-counted"]

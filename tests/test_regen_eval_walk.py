@@ -28,7 +28,14 @@ from babregen.limits import Limits
 from babregen.study import read_study, report_markdown
 from babregen.studyfacts import study_changes
 from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
-from babregen.walk import Answer, check, walk
+from babregen.walk import (
+    Answer,
+    advice_said,
+    check,
+    progress_said,
+    second_said,
+    walk,
+)
 
 pytestmark = [
     pytest.mark.regen,
@@ -498,3 +505,33 @@ def test_a_question_holds_the_whole_case_and_the_files_to_open(tmp_path, model):
     (against,) = [p for p in coding["whole"] if p.get("against")]
     assert (root / against["path"]).read_text() == BAD_CALC
     assert (root / against["against"]).is_file()
+
+
+def test_the_sentences_of_the_views_are_made_in_one_place(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+
+    class Watching(Person):
+        def show(self, state):
+            super().show(state)
+            if running := state.get("running"):
+                self.kinds.add(running["what"])
+
+    person = Watching(plan="1", gate="gap", coding="generator")
+    person.kinds = set()
+    assert walk(root, person) == "done"
+    assert person.kinds == {"mutation", "rebuild", "advice"}
+    plan = dict(person.asked[0]["plan"])
+    assert plan["Units"] == "core.calc" and plan["Time limit"] == "8 hours"
+    assert plan["Stopping rule"] == "1 failed run or 3 runs of a unit"
+    options = [{"key": "gap", "label": "an evaluation is missing"}]
+    given = {"answer": "gap", "reason": "No call.", "group": 3}
+    assert advice_said(given, options) == (
+        "Advice for the 3 changes of this place together: 1, an evaluation is missing. "
+        "No call."
+    )
+    assert "no usable advice" in advice_said(None, options)
+    assert "weak support" in second_said(given, False, options)
+    asking = {"what": "advice", "started": "2026-01-01T10:00:00Z"}
+    assert progress_said(asking, 1767261960.0) == "Asking the model: 6 min so far."

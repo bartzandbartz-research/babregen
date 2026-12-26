@@ -1,0 +1,30 @@
+# ui.render.panel_html { #babregen.ui.render.panel_html }
+
+```python
+ui.render.panel_html(state, now)
+```
+
+The panel: the evidence of the open question, the plan, or what runs and the runs.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                 | Description                                                 | Default    |
+|--------|--------------------------------------|-------------------------------------------------------------|------------|
+| state  | [Mapping](`collections.abc.Mapping`) | The state document (`babregen.state.document`).             | _required_ |
+| now    | [float](`float`)                     | The time as seconds since 1970, for the clock of what runs. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                  |
+|--------|--------------|----------------------------------------------|
+| str    | [str](`str`) | The HTML, empty if there is nothing to show. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.render import panel_html
+
+unit = {"unit": "core.calc", "bundle": "full", "outcomes": [True, False],
+        "stop": "open", "sentence": "1 of 2 runs failed so far."}
+print(panel_html({"results": {"units": [unit]}}, 0.0)[:60])
+```

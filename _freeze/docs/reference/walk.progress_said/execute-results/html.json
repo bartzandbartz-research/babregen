@@ -1,0 +1,12 @@
+{
+  "hash": "6f14cc24ad824d9cfd48a76731472ae2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.progress_said\n---\n\n\n\n```python\nwalk.progress_said(running, now)\n```\n\nHow far what runs now has come.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                 | Description                                                                                       | Default    |\n|---------|--------------------------------------|---------------------------------------------------------------------------------------------------|------------|\n| running | [Mapping](`collections.abc.Mapping`) | The entry ``running`` of the state document: ``what`` is ``mutation``, ``advice`` or ``rebuild``. | _required_ |\n| now     | [float](`float`)                     | The time as seconds since 1970.                                                                   | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                     |\n|--------|--------------|-----------------------------------------------------------------|\n| str    | [str](`str`) | The faults tried, or the time that passed and what is expected. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#33c0ecae .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import progress_said\n\nprint(progress_said({\"what\": \"mutation\", \"done\": 3}, 0.0))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n3 faults tried.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.progress_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

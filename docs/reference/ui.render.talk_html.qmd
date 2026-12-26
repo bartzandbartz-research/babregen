@@ -1,0 +1,27 @@
+# ui.render.talk_html { #babregen.ui.render.talk_html }
+
+```python
+ui.render.talk_html(lines)
+```
+
+The conversation so far, one paragraph for each thing that was said.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                   | Description                   | Default    |
+|--------|--------------------------------------------------------|-------------------------------|------------|
+| lines  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The sentences in their order. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description     |
+|--------|--------------|-----------------|
+| str    | [str](`str`) | The paragraphs. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.render import talk_html
+
+print(talk_html(["Model loaded: <m>."]))
+```

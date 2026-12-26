@@ -1,0 +1,28 @@
+# walk.progress_said { #babregen.walk.progress_said }
+
+```python
+walk.progress_said(running, now)
+```
+
+How far what runs now has come.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                 | Description                                                                                       | Default    |
+|---------|--------------------------------------|---------------------------------------------------------------------------------------------------|------------|
+| running | [Mapping](`collections.abc.Mapping`) | The entry ``running`` of the state document: ``what`` is ``mutation``, ``advice`` or ``rebuild``. | _required_ |
+| now     | [float](`float`)                     | The time as seconds since 1970.                                                                   | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                     |
+|--------|--------------|-----------------------------------------------------------------|
+| str    | [str](`str`) | The faults tried, or the time that passed and what is expected. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import progress_said
+
+print(progress_said({"what": "mutation", "done": 3}, 0.0))
+```

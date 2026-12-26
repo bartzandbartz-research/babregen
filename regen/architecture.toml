@@ -73,6 +73,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # the state document; walk, freeze and talk build on it.
 # desk is what belongs to the machine of the person, the editor and the signals; it imports
 # nothing of babregen.
+# ui is the page in the browser: the second view of a walk. It shows what walk hands to a view
+# and imports no other part of the study.
 # limits (decision stopping-rule) is the stopping rule of a study; it imports nothing of babregen.
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
@@ -101,6 +103,7 @@ explain = ["checks", "spec"]
 cli = ["_tools", "commands", "desk", "drivers", "figures", "jsonout", "mutation", "spec", "study", "talk", "walk"]
 walk = ["_git", "_tools", "commands", "decide", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
 desk = []
+ui = ["walk"]
 talk = ["desk", "walk"]
 figures = []
 study = ["_git", "_tools", "checks", "decide", "figures", "limits", "redraft", "spec", "studyfacts", "studyplan"]

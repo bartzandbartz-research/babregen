@@ -1,0 +1,12 @@
+{
+  "hash": "d6f6775876d890ba03b3ae8289db13aa",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.advice_said\n---\n\n\n\n```python\nwalk.advice_said(advice, options)\n```\n\nThe advice of the model as a person reads it, with the number of its choice.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                         | Description                                                                                                                    | Default    |\n|---------|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|------------|\n| advice  | [Mapping](`collections.abc.Mapping`) \\| None | The advice with ``answer`` and ``reason``, and ``group`` if it is about several changes; None if the model gave no usable one. | _required_ |\n| options | [list](`list`)\\[[dict](`dict`)\\]             | The choices of the question.                                                                                                   | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description    |\n|--------|--------------|----------------|\n| str    | [str](`str`) | The sentences. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#91f7b1a3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import advice_said\n\noptions = [{\"key\": \"gap\", \"label\": \"an evaluation is missing\"}]\nprint(advice_said({\"answer\": \"gap\", \"reason\": \"No call adds.\"}, options))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nAdvice: 1, an evaluation is missing. No call adds.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.advice_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

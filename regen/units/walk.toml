@@ -5,7 +5,15 @@ summary = """
 The driver of babregen without a command: it takes the next step of a study until a person is
 needed, asks the questions through a view and keeps every result in the files of the study."""
 pace = "slow"
-public = ["Answer", "View", "check", "walk"]
+public = [
+    "Answer",
+    "View",
+    "advice_said",
+    "check",
+    "progress_said",
+    "second_said",
+    "walk",
+]
 depends_on = [
     "babregen._git",
     "babregen._tools",
@@ -168,6 +176,23 @@ A page shows the whole case in place and opens a piece in the editor, so both mu
 question and not only in a file that the walk writes."""
 evaluations = ["test_a_question_holds_the_whole_case_and_the_files_to_open"]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-9"
+scope = "walk, advice_said, second_said, progress_said"
+invariant = """
+The sentences about an advice, a second answer and the time of what runs are made in one place
+for every view. While the model is asked, the state document says so with the time of the start.
+The question of the plan holds its units, seeds, stopping rule and time limit as a table."""
+reason = """
+Two views with their own wording drift apart, and a person who waits for a model must see that
+something happens."""
+evaluations = ["test_the_sentences_of_the_views_are_made_in_one_place"]
+decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/ui/render.py"
+kind = "code"
 
 [[consumers]]
 ref = "src/babregen/cli.py"

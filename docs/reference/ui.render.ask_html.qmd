@@ -1,0 +1,32 @@
+# ui.render.ask_html { #babregen.ui.render.ask_html }
+
+```python
+ui.render.ask_html(state, turn, now, elsewhere=0)
+```
+
+The open question with its advice and its choices, or the model that is asked.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                 | Description                                                               | Default    |
+|-----------|--------------------------------------|---------------------------------------------------------------------------|------------|
+| state     | [Mapping](`collections.abc.Mapping`) | The state document with the question under ``decision``.                  | _required_ |
+| turn      | [int](`int`)                         | The number of the question in this program, which an answer names.        | _required_ |
+| now       | [float](`float`)                     | The time as seconds since 1970, for the clock of a request to the model.  | _required_ |
+| elsewhere | [int](`int`)                         | The process in whose terminal the question waits; then it has no buttons. | `0`        |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                          |
+|--------|--------------|--------------------------------------|
+| str    | [str](`str`) | The HTML, empty if nothing is asked. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.render import ask_html
+
+asked = {"id": "plan", "question": "Start?", "options":
+         [{"key": "1", "label": "start this study"}]}
+print(ask_html({"decision": asked}, 1, 0.0))
+```

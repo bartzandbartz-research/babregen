@@ -1,0 +1,12 @@
+{
+  "hash": "d472686ea8a5298f9db6a52ceb8b0a04",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.second_said\n---\n\n\n\n```python\nwalk.second_said(second, differ, options)\n```\n\nWhat the second answer of the model says beside its first.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                 | Description                                                | Default    |\n|---------|--------------------------------------|------------------------------------------------------------|------------|\n| second  | [Mapping](`collections.abc.Mapping`) | The second answer with ``answer`` and ``reason``.          | _required_ |\n| differ  | [bool](`bool`) \\| None               | Whether it names another choice; None if it is not usable. | _required_ |\n| options | [list](`list`)\\[[dict](`dict`)\\]     | The choices of the question.                               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description    |\n|--------|--------------|----------------|\n| str    | [str](`str`) | The sentences. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8c13e887 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import second_said\n\nprint(second_said({}, False, []))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nThe second answer is the same. It comes from the same model, so this is weak support.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.second_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
