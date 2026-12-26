@@ -1,0 +1,33 @@
+# decide.answers.add_suggestion { #babregen.decide.answers.add_suggestion }
+
+```python
+decide.answers.add_suggestion(study, block)
+```
+
+Append one suggestion of a model, with what its check found.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                                                 | Default    |
+|--------|--------------------------------------------------------------------------|-------------------------------------------------------------|------------|
+| study  | [Path](`pathlib.Path`)                                                   | The study directory.                                        | _required_ |
+| block  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The suggestion, as `babregen.decide.suggest.make` gives it. | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                              |
+|--------|--------------------------------------------|------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.answers import add_suggestion, read
+
+with TemporaryDirectory() as tmp:
+    add_suggestion(Path(tmp), {"id": "suggest-a", "for": "a", "problem": ""})
+    print(read(Path(tmp)).suggestions["a"]["id"])
+```

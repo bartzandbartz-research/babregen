@@ -1,0 +1,54 @@
+# mutation.kills { #babregen.mutation.kills }
+
+```python
+mutation.kills(
+    spec,
+    unit,
+    ids,
+    function,
+    *,
+    code='',
+    modules=None,
+    python=None,
+    timeout,
+)
+```
+
+Where one test function fails: the original, named mutants and other modules.
+
+The function runs alone in a copy of the repository, twice on the unchanged module;
+if it fails there, nothing else runs.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                       | Description                                                                | Default    |
+|----------|----------------------------------------------------------------------------|----------------------------------------------------------------------------|------------|
+| spec     | [RegenSpec](`babregen.spec.RegenSpec`)                                     | The loaded spec.                                                           | _required_ |
+| unit     | [str](`str`)                                                               | The unit, as a dotted module name or its unique suffix.                    | _required_ |
+| ids      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                     | The mutants, by the ids of `generate_mutants` for the module as it is now. | _required_ |
+| function | [str](`str`)                                                               | The test as ``path::name``.                                                | _required_ |
+| code     | [str](`str`)                                                               | Text to append to the file of the function in the copy.                    | `''`       |
+| modules  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] \| None | Further versions of the module, by a name of the caller's choice.          | `None`     |
+| python   | [Path](`pathlib.Path`) \| None                                             | Interpreter for pytest, as in `mutation_score`.                            | `None`     |
+| timeout  | [float](`float`)                                                           | Seconds one run may take. A run that takes longer fails.                   | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                         | Description                                                                                                                                     |
+|--------|----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [str](`str`)\] | dict[str, str]: The output of pytest where the function fails and ``""`` where it passes, for ``original``, each id and each name of `modules`. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                 |
+|--------|------------------------------------------------------------|---------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)                     | If `unit` matches no unit or more than one. |
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If an id names no mutant of the module.     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.mutation import kills
+
+print(kills.__name__)  # it runs a test against the mutants of a unit
+```

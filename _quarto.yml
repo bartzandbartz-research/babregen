@@ -841,6 +841,7 @@ quartodoc:
         - measures.UnitMeasures
         - mutation.mutation_score
         - mutation.generate_mutants
+        - mutation.kills
         - mutation.score_markdown
         - mutation.score_toml
         - mutation.ScoreReport
@@ -916,6 +917,7 @@ quartodoc:
         - decide.answers.read
         - decide.answers.add_decision
         - decide.answers.add_advice
+        - decide.answers.add_suggestion
         - decide.answers.count
         - decide.answers.said
         - decide.answers.LOG
@@ -949,6 +951,14 @@ quartodoc:
         - decide.items.coding_items
         - decide.items.failure_kinds
         - decide.items.advised
+        - decide.suggest.GO
+        - decide.suggest.kind
+        - decide.suggest.pending
+        - decide.suggest.names_no_fact
+        - decide.suggest.make
+        - decide.suggest.shown
+        - decide.suggest.apply
+        - decide.suggest.unscored
     - title: "Drivers"
       desc: |
         Regeneration with a local model.

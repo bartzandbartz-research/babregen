@@ -151,3 +151,7 @@ note = "prints runs_document for `babregen runs`"
 [[consumers]]
 ref = "src/babregen/decide/items.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/suggest.py"
+kind = "code"

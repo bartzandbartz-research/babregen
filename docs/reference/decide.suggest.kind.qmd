@@ -1,0 +1,27 @@
+# decide.suggest.kind { #babregen.decide.suggest.kind }
+
+```python
+decide.suggest.kind(decision)
+```
+
+What the answer of a person asks a model for.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                     | Description                                              | Default    |
+|----------|--------------------------------------------------------------------------|----------------------------------------------------------|------------|
+| decision | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The block of an answer (`babregen.decide.answers.read`). | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                  |
+|--------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | ``evaluation`` for a ``gap`` of the gate, ``sentence`` for ``records`` or ``evaluation`` of a failed rebuild, ``""`` for every other answer. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.suggest import kind
+
+print(kind({"place": "gate", "answer": "gap"}))
+```

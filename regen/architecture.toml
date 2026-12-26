@@ -50,7 +50,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # need no change of cli;
 # decide (decision one-mechanism-for-judgements) reads run directories, builds the questions of
 # a study from the reports and the runs, says what a model is asked about them and keeps the
-# advice and the answers; it imports no driver, so it cannot call a model.
+# advice and the answers, and checks and writes what a model suggests after an answer
+# (decision suggestions-close-the-loop); it imports no driver, so it cannot call a model.
 # _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers and
 # studyfacts build on it.
 # studyplan reads and writes regen/ui.toml, the tracked file of a study with its plan; studyfacts
@@ -105,7 +106,7 @@ commands = ["_tools", "checks", "compact", "context", "decide", "events", "expla
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "judge", "spec", "studyplan"]
-decide = ["_git", "_tools", "limits", "context", "judge", "spec"]
+decide = ["_git", "_tools", "checks", "limits", "context", "judge", "mutation", "spec"]
 start = ["_tools", "checks", "scan", "spec"]
 observe = ["_pytest_runner", "_tools", "judge", "spec", "write"]
 studyplan = ["_tools", "context", "limits", "spec"]

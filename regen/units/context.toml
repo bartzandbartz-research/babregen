@@ -400,3 +400,7 @@ note = "checks the bundles of a plan"
 [[consumers]]
 ref = "src/babregen/decide/items.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/suggest.py"
+kind = "code"

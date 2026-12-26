@@ -26,7 +26,7 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from babregen._tools import ENDPOINT, ConfigurationError, ExternalToolError
@@ -248,13 +248,17 @@ class Session:
             fh.write(json.dumps(entry))
             fh.write("\n")
 
-    def __call__(self, kind: str, user: str, seed: int) -> str:
+    def __call__(
+        self, kind: str, user: str, seed: int, follow: Sequence[str] = ()
+    ) -> str:
         """Send one fresh request.
 
         Args:
             kind: ``"generate"`` or ``"repair"``.
             user: The user message of this session.
             seed: Sampling seed.
+            follow: The turns after the user message, the model's and the user's in
+                turn: a refused reply and why it was refused.
 
         Returns:
             str: The answer: the content of the reply, without the reasoning.
@@ -272,6 +276,10 @@ class Session:
         messages = [
             {"role": "system", "content": self.system},
             {"role": "user", "content": user},
+            *(
+                {"role": "user" if n % 2 else "assistant", "content": turn}
+                for n, turn in enumerate(follow)
+            ),
         ]
         body = {
             "model": made.model,

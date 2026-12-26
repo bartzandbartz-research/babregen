@@ -4,7 +4,8 @@
 """The only reader and writer of ``decisions.toml``, the answers of a study.
 
 The file lies directly below the study directory. It holds a ``[[decision]]`` block for
-each answer of a person and, once a model advises, an ``[[advice]]`` block for each advice.
+each answer of a person, an ``[[advice]]`` block for each advice of a model and a
+``[[suggestion]]`` block for each suggestion of a model.
 Blocks are only appended, so that what stands in the file stays as it was written. The
 requests to the model and its replies lie beside it in ``advice.jsonl``.
 """
@@ -26,6 +27,7 @@ __all__ = [
     "Answers",
     "add_advice",
     "add_decision",
+    "add_suggestion",
     "count",
     "read",
     "said",
@@ -49,6 +51,8 @@ class Answers:
             id of the question.
         second (Mapping[str, Mapping[str, object]]): The second answer of the model
             (``n = 2``) by the id of the question.
+        suggested (tuple[Mapping[str, object], ...]): Every suggestion, in the order of
+            the file.
 
     Examples:
         ```{python}
@@ -61,6 +65,12 @@ class Answers:
     decisions: Mapping[str, Mapping[str, object]]
     advice: Mapping[str, Mapping[str, object]]
     second: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+    suggested: tuple[Mapping[str, object], ...] = ()
+
+    @property
+    def suggestions(self) -> dict[str, Mapping[str, object]]:
+        """The last suggestion for each question, by the id of the question."""
+        return {str(block["for"]): block for block in self.suggested}
 
 
 def read(study: Path) -> Answers:
@@ -91,7 +101,10 @@ def read(study: Path) -> Answers:
         for n in (1, 2)
     )
     return Answers(
-        {str(b.get("id")): b for b in data.get("decision", [])}, first, second
+        {str(b.get("id")): b for b in data.get("decision", [])},
+        first,
+        second,
+        tuple(data.get("suggestion", [])),
     )
 
 
@@ -212,6 +225,32 @@ def add_advice(
         "seconds": round(seconds, 1),
     }
     _append(study, "advice", block)
+
+
+def add_suggestion(study: Path, block: Mapping[str, object]) -> None:
+    """Append one suggestion of a model, with what its check found.
+
+    Args:
+        study: The study directory.
+        block: The suggestion, as `babregen.decide.suggest.make` gives it.
+
+    Raises:
+        ConfigurationError: If the file is there and cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.decide.answers import add_suggestion, read
+
+        with TemporaryDirectory() as tmp:
+            add_suggestion(Path(tmp), {"id": "suggest-a", "for": "a", "problem": ""})
+            print(read(Path(tmp)).suggestions["a"]["id"])
+        ```
+    """
+    read(study)  # a file that cannot be read is not appended to
+    _append(study, "suggestion", block)
 
 
 def count(answers: Answers) -> dict[str, int]:

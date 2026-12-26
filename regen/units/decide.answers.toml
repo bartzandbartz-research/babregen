@@ -8,7 +8,7 @@ summary = """
 The only reader and writer of decisions.toml, the answers of a study: what a person answered on
 a question, and the advice that a model gave before. LOG names the log of those requests."""
 pace = "slow"
-public = ["FILE", "LOG", "Answers", "add_advice", "add_decision", "count", "read", "said"]
+public = ["FILE", "LOG", "Answers", "add_advice", "add_suggestion", "add_decision", "count", "read", "said"]
 depends_on = [
     "babregen._tools",
     "babregen.decide.advice",
@@ -70,6 +70,18 @@ The count is what remains of the measurement by planted proposals. It must not b
 statement about the quality of the advice, which it cannot show."""
 evaluations = ["test_the_counts_take_the_first_advice_and_name_a_second_answer"]
 decisions = ["one-advice-counted"]
+
+[[intent]]
+id = "ANS-4"
+scope = "add_suggestion, Answers"
+invariant = """
+add_suggestion appends one [[suggestion]] block with what it is given and changes no byte of what
+the file held. read gives every suggestion in the order of the file, and Answers.suggestions the
+last one for each question."""
+reason = """
+A second suggestion for one answer takes the place of the first, and the account counts both."""
+evaluations = ["test_the_suggestions_of_a_study_are_stored_beside_its_answers"]
+decisions = ["suggestions-close-the-loop"]
 
 [[consumers]]
 ref = "src/babregen/state.py"

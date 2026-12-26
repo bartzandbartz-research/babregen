@@ -16,6 +16,7 @@ from babregen.decide.answers import (
     Answers,
     add_advice,
     add_decision,
+    add_suggestion,
     count,
     read,
     said,
@@ -145,3 +146,12 @@ def test_the_counts_take_the_first_advice_and_name_a_second_answer():
         "the advice was right."
     )
     assert said(count(Answers({}, {}))) == ""
+
+
+def test_the_suggestions_of_a_study_are_stored_beside_its_answers(tmp_path):
+    block = {"id": "suggest-a", "for": "a", "problem": ""}
+    add_suggestion(tmp_path, block | {"text": "def test_a():\n    assert 1\n"})
+    add_suggestion(tmp_path, block | {"id": "suggest-a-2", "text": "b"})
+    stored = read(tmp_path)
+    assert stored.suggestions["a"]["id"] == "suggest-a-2"
+    assert stored.suggested[0]["text"] == "def test_a():\n    assert 1\n"

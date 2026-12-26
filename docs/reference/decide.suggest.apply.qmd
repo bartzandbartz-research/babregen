@@ -1,0 +1,38 @@
+# decide.suggest.apply { #babregen.decide.suggest.apply }
+
+```python
+decide.suggest.apply(spec, block)
+```
+
+Write an accepted suggestion into the project, if ``babregen check`` allows it.
+
+The check may give no finding that it did not give before, apart from ``PROV08`` for
+the changed unit: a changed record has another bundle than the archived runs judged.
+The files are put back if it does.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                                                  | Default    |
+|--------|--------------------------------------------------------------------------|--------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                                   | The records of the project, read from its files as they are. | _required_ |
+| block  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The suggestion.                                              | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                             | Description                                                                                  |
+|--------|------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[list](`list`)\[[str](`str`)\], [str](`str`)\] | tuple[list[str], str]: The changed files and ``""``, or no file and why nothing was changed. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                         |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If git fails, or a file that would be changed holds changes that are not committed. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.suggest import apply
+
+print(apply.__name__)  # it writes into a finished study
+```

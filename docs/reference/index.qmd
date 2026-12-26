@@ -218,6 +218,7 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | [measures.UnitMeasures](measures.UnitMeasures.qmd#babregen.measures.UnitMeasures) | The pace, the coverage and the size of the specification of one unit. |
 | [mutation.mutation_score](mutation.mutation_score.qmd#babregen.mutation.mutation_score) | Run the unit's evaluations against every mutant of its module. |
 | [mutation.generate_mutants](mutation.generate_mutants.qmd#babregen.mutation.generate_mutants) | All mutants of a module, in source order. |
+| [mutation.kills](mutation.kills.qmd#babregen.mutation.kills) | Where one test function fails: the original, named mutants and other modules. |
 | [mutation.score_markdown](mutation.score_markdown.qmd#babregen.mutation.score_markdown) | The surviving mutants and the mutation score, as Markdown. |
 | [mutation.score_toml](mutation.score_toml.qmd#babregen.mutation.score_toml) | The full result as TOML, one ``[[mutant]]`` table per mutant, for archiving. |
 | [mutation.ScoreReport](mutation.ScoreReport.qmd#babregen.mutation.ScoreReport) | Mutation score of one unit. |
@@ -308,6 +309,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.answers.read](decide.answers.read.qmd#babregen.decide.answers.read) | The answers of the study in the directory `study`. |
 | [decide.answers.add_decision](decide.answers.add_decision.qmd#babregen.decide.answers.add_decision) | Append the answer of a person to the question `item`. |
 | [decide.answers.add_advice](decide.answers.add_advice.qmd#babregen.decide.answers.add_advice) | Append what the model advised on the question `ident`. |
+| [decide.answers.add_suggestion](decide.answers.add_suggestion.qmd#babregen.decide.answers.add_suggestion) | Append one suggestion of a model, with what its check found. |
 | [decide.answers.count](decide.answers.count.qmd#babregen.decide.answers.count) | How often the first advice was followed, and what a second answer said. |
 | [decide.answers.said](decide.answers.said.qmd#babregen.decide.answers.said) | The counts of `count` as sentences, or ``""`` if no advice could be followed. |
 | [decide.answers.LOG](decide.answers.LOG.qmd#babregen.decide.answers.LOG) | The name of the log of the requests for advice, beside `FILE`. |
@@ -341,6 +343,14 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each of the most frequent kinds of failure of a unit. |
 | [decide.items.failure_kinds](decide.items.failure_kinds.qmd#babregen.decide.items.failure_kinds) | The failed runs of a unit by their kind: runs that fail the same evaluations. |
 | [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The evidence of a question whose advice names lines. |
+| [decide.suggest.GO](decide.suggest.GO.qmd#babregen.decide.suggest.GO) | The id of the answer with which a person asks for suggestions after the account. |
+| [decide.suggest.kind](decide.suggest.kind.qmd#babregen.decide.suggest.kind) | What the answer of a person asks a model for. |
+| [decide.suggest.pending](decide.suggest.pending.qmd#babregen.decide.suggest.pending) | The answers for which a suggestion has to be written. |
+| [decide.suggest.names_no_fact](decide.suggest.names_no_fact.qmd#babregen.decide.suggest.names_no_fact) | Whether a reason names no value and no name from the code of a unit, so that a |
+| [decide.suggest.make](decide.suggest.make.qmd#babregen.decide.suggest.make) | One suggestion for one answer, checked; a refused reply is asked once more. |
+| [decide.suggest.shown](decide.suggest.shown.qmd#babregen.decide.suggest.shown) | The evidence of the question about a suggestion. |
+| [decide.suggest.apply](decide.suggest.apply.qmd#babregen.decide.suggest.apply) | Write an accepted suggestion into the project, if ``babregen check`` allows it. |
+| [decide.suggest.unscored](decide.suggest.unscored.qmd#babregen.decide.suggest.unscored) | The accepted rebuilds that are not scored against the accepted evaluations. |
 
 ## Drivers
 

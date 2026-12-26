@@ -29,12 +29,17 @@ scope = "Session"
 invariant = """
 A call of a session posts one request to /v1/chat/completions of the endpoint. Its body holds
 the model, the system message and the user message, max_tokens, temperature, top_p, top_k, the
-seed and stream false, and nothing else. No conversation is carried from one call to the next."""
+seed and stream false, and nothing else. After the user message stand only the turns that the
+caller gives with this call, the model's and the user's in turn. No conversation is carried from
+one call to the next by the session itself."""
 reason = """
 The server renders the prompt with the chat template of the model file, so a model that is new
 to the tool needs no template here, and a template that is copied by hand cannot differ from the
 one of the model."""
-evaluations = ["test_a_session_posts_one_chat_request"]
+evaluations = [
+  "test_a_session_posts_one_chat_request",
+  "test_the_turns_that_a_caller_gives_follow_the_user_message",
+]
 decisions = ["one-model-through-the-chat-interface"]
 
 [[intent]]

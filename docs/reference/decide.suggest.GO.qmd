@@ -1,0 +1,5 @@
+# decide.suggest.GO { #babregen.decide.suggest.GO }
+
+`decide.suggest.GO`
+
+The id of the answer with which a person asks for suggestions after the account.

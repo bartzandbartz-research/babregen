@@ -152,3 +152,15 @@ def test_only_a_server_on_this_machine_is_asked(tmp_path):
         session("http://example.com:1234", tmp_path)("generate", "u", 1)
     with pytest.raises(ExternalToolError, match="cannot reach a model server"):
         probe_endpoint("http://127.0.0.1:9", timeout=1.0)
+
+
+def test_the_turns_that_a_caller_gives_follow_the_user_message(tmp_path):
+    with server() as (url, seen):
+        session(url, tmp_path)("suggest", "USER", 2, ["REFUSED", "WHY"])
+    ((_, body),) = seen
+    assert [(m["role"], m["content"]) for m in body["messages"]] == [
+        ("system", "SYSTEM"),
+        ("user", "USER"),
+        ("assistant", "REFUSED"),
+        ("user", "WHY"),
+    ]

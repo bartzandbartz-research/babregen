@@ -1,0 +1,37 @@
+# decide.suggest.names_no_fact { #babregen.decide.suggest.names_no_fact }
+
+```python
+decide.suggest.names_no_fact(spec, unit, reason)
+```
+
+Whether a reason names no value and no name from the code of a unit, so that a
+new sentence cannot be written from it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                 | Default    |
+|--------|----------------------------------------|-----------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The records of the project. | _required_ |
+| unit   | [str](`str`)                           | The unit.                   | _required_ |
+| reason | [str](`str`)                           | The reason of the person.   | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                                                                                                                          |
+|--------|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| bool   | [bool](`bool`) | True if the reason holds no digit, no backtick and none of the names that the records and the contract of the unit write in backticks, and none of its public names. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.decide.suggest import names_no_fact
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(names_no_fact(spec, "samplepkg.core.calc", "unclear"))
+    print(names_no_fact(spec, "samplepkg.core.calc", "add 1 and 2 give 3"))
+```

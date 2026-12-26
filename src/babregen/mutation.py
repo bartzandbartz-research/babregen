@@ -33,7 +33,7 @@ import difflib
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -56,6 +56,7 @@ __all__ = [
     "MutantResult",
     "ScoreReport",
     "generate_mutants",
+    "kills",
     "mutation_score",
     "score_markdown",
     "score_toml",
@@ -563,6 +564,84 @@ def mutation_score(
         packages,
         timeout,
     )
+
+
+def kills(
+    spec: RegenSpec,
+    unit: str,
+    ids: Sequence[str],
+    function: str,
+    *,
+    code: str = "",
+    modules: Mapping[str, str] | None = None,
+    python: Path | None = None,
+    timeout: float,
+) -> dict[str, str]:
+    """Where one test function fails: the original, named mutants and other modules.
+
+    The function runs alone in a copy of the repository, twice on the unchanged module;
+    if it fails there, nothing else runs.
+
+    Args:
+        spec: The loaded spec.
+        unit: The unit, as a dotted module name or its unique suffix.
+        ids: The mutants, by the ids of `generate_mutants` for the module as it is now.
+        function: The test as ``path::name``.
+        code: Text to append to the file of the function in the copy.
+        modules: Further versions of the module, by a name of the caller's choice.
+        python: Interpreter for pytest, as in `mutation_score`.
+        timeout: Seconds one run may take. A run that takes longer fails.
+
+    Returns:
+        dict[str, str]: The output of pytest where the function fails and ``""`` where
+            it passes, for ``original``, each id and each name of `modules`.
+
+    Raises:
+        SpecError: If `unit` matches no unit or more than one.
+        ConfigurationError: If an id names no mutant of the module.
+
+    Examples:
+        ```{python}
+        from babregen.mutation import kills
+
+        print(kills.__name__)  # it runs a test against the mutants of a unit
+        ```
+    """
+    require_timeout(timeout, "--timeout")
+    found = resolve_unit(spec, unit)
+    root = spec.root
+    interpreter = resolve_python(root, python)
+    original = (root / found.path).read_text(encoding="utf-8")
+    mutants = {m.id: m.source for m in generate_mutants(original)}
+    if unknown := [ident for ident in ids if ident not in mutants]:
+        raise ConfigurationError(f"{found.name} has no mutant {', '.join(unknown)}")
+    with tempfile.TemporaryDirectory(prefix="babregen-kills-") as tmp:
+        work = Path(tmp)
+        _copy_repo(root, found, work)
+        if code:
+            test = work / function.split("::")[0]
+            test.write_text(
+                test.read_text(encoding="utf-8").rstrip("\n") + "\n\n\n" + code,
+                encoding="utf-8",
+            )
+
+        def fails(source: str) -> str:
+            (work / found.path).write_text(source, encoding="utf-8")
+            tally, output = evaluate(
+                work,
+                [function],
+                interpreter,
+                spec.architecture.source_dir,
+                timeout,
+                requires=found.requires,
+            )
+            return "" if accept(tally, Tally(0, 0, 0)) else output or "failed"
+
+        out = {"original": fails(original) or fails(original)}
+        if not out["original"]:
+            variants = {ident: mutants[ident] for ident in ids} | dict(modules or {})
+            out |= {name: fails(source) for name, source in variants.items()}
+    return out
 
 
 def score_markdown(report: ScoreReport) -> str:

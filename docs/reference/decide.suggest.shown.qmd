@@ -1,0 +1,29 @@
+# decide.suggest.shown { #babregen.decide.suggest.shown }
+
+```python
+decide.suggest.shown(block)
+```
+
+The evidence of the question about a suggestion.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                         | Default    |
+|--------|--------------------------------------------------------------------------|-------------------------------------|------------|
+| block  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | A suggestion that passed its check. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                 | Description                                                                                                                                             |
+|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: For a test its text and what it did when it ran; for a sentence the old one, the new one and the words that the new one lacks. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.suggest import shown
+
+block = {"kind": "sentence", "intent": "CAL-1", "old": "It adds two numbers.",
+         "text": "It adds two integers."}
+print(shown(block)[2]["text"])
+```

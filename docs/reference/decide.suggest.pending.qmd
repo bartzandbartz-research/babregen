@@ -1,0 +1,28 @@
+# decide.suggest.pending { #babregen.decide.suggest.pending }
+
+```python
+decide.suggest.pending(decisions, suggestions)
+```
+
+The answers for which a suggestion has to be written.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                                                                                           | Description                                       | Default    |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|------------|
+| decisions   | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The answers by the id of the question.            | _required_ |
+| suggestions | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The last suggestion for each question, by its id. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                                                                                                                                                                                                                                                                          |
+|--------|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: The ids of the questions, in the order of the answers, whose answer asks for a suggestion and has none, or whose suggestion the person asked to have written again. A gap whose changes are all noticed by a suggestion that waits or was accepted needs none; it comes back if that one is not accepted. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.suggest import pending
+
+print(pending({}, {}))
+```

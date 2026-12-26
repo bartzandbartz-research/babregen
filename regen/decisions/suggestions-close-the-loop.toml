@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-26, with the build of stage 4 of babregen 4.0, from the design of
+# that stage, what was changed after the two tests with the model, and the answer of the owner on
+# that day. The owner approved that his name stands on the records of this stage; he has not read
+# this text.
+
+title = "Two answers lead to a suggestion, which code checks and a person accepts one at a time"
+date = 2026-12-26
+status = "active"
+driver = """
+The answers of a study named what was missing in the tests and unclear in the records, and the
+person had to write both by hand. A developer who is new to the method does not know how such a
+test or such a sentence looks."""
+decision = """
+(1) There are two roles, each one request: after the answer that an evaluation is missing, one
+test function and the intent item that it guards; after the answer that the records are silent or
+unclear, or that an evaluation demands what no record states, a new wording of the invariant of
+one intent item. The second role sees the record and the public contract of the unit and never a
+function body. (2) Code checks every reply, and a refused reply is asked once more with the
+refused reply and why it was refused. A suggested test passes twice on the module and notices at
+least one change of its gap; the program adds the import of the public names of its unit. A new
+sentence keeps within 5 sentences and 120 words and writes in backticks only what the records or
+the contract write. When the reason of the person names no fact, the walk asks what the records
+should say before the request. (3) The suggestions are written before the first is asked, and the
+person accepts each by itself or not. An accepted one is one commit, written only if babregen
+check gives no error and no warning other than PROV08 for the changed item. (4) Only the default
+model suggests; a machine that cannot hold it offers no suggestion and says so. (5) The accepted
+rebuilds of a unit with a new test are scored against it into recheck/, and the first study keeps
+its counts."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
+evidence = ["file:src/babregen/decide/suggest.py"]
+
+[[alternatives]]
+option = "patch files and a command that applies them"
+rejected_because = "git already keeps each change as a commit"
+
+[[alternatives]]
+option = "suggested changes of docstrings"
+rejected_because = "they sit in the code file, and the person does that better in the editor"
+
+[[alternatives]]
+option = "one request for all gaps of a unit"
+rejected_because = "one bad function would spoil the whole reply"

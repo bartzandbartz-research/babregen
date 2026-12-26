@@ -546,3 +546,7 @@ note = "compares the counts of a run with Tally"
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/suggest.py"
+kind = "code"

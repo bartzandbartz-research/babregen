@@ -1,0 +1,12 @@
+{
+  "hash": "3edc7798aa652d069cf286a97d82bfbe",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.suggest.names_no_fact\n---\n\n\n\n```python\ndecide.suggest.names_no_fact(spec, unit, reason)\n```\n\nWhether a reason names no value and no name from the code of a unit, so that a\nnew sentence cannot be written from it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                 | Default    |\n|--------|----------------------------------------|-----------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The records of the project. | _required_ |\n| unit   | [str](`str`)                           | The unit.                   | _required_ |\n| reason | [str](`str`)                           | The reason of the person.   | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                                                                                                                                          |\n|--------|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n| bool   | [bool](`bool`) | True if the reason holds no digit, no backtick and none of the names that the records and the contract of the unit write in backticks, and none of its public names. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a5da3be5 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.decide.suggest import names_no_fact\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(names_no_fact(spec, \"samplepkg.core.calc\", \"unclear\"))\n    print(names_no_fact(spec, \"samplepkg.core.calc\", \"add 1 and 2 give 3\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\nFalse\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.suggest.names_no_fact_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

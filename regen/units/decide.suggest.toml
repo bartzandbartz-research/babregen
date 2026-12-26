@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-26. The maintainer reads the intent items and rewrites what he
+# sees differently.
+
+summary = """
+What a model suggests after a person answered a question: a test for a missing evaluation, or a
+new wording of one invariant where the records are at fault. Code checks each reply before a
+person sees it, and writes an accepted one into the project. It sends nothing."""
+pace = "slow"
+public = ["GO", "apply", "kind", "make", "names_no_fact", "pending", "shown", "unscored"]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.checks",
+    "babregen.context",
+    "babregen.decide.advice",
+    "babregen.decide.runs",
+    "babregen.judge",
+    "babregen.mutation",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_decide_suggest.py"]
+unit_tests = []
+
+[[intent]]
+id = "SUG-1"
+scope = "GO, kind, pending"
+invariant = """
+A gap of the gate asks for an evaluation; records and evaluation of a failed rebuild ask for a
+new sentence. No other answer asks for anything. pending gives the answers without a suggestion
+and those whose suggestion the person asked to have written again. A gap whose changes are all
+noticed by a suggestion that passed its check and was not dropped gets none, and it comes back
+if that suggestion is not accepted."""
+reason = """
+A second test for changes that a first one notices would cost a request and a question and
+guard nothing more."""
+evaluations = ["test_a_covered_gap_gets_no_request_and_comes_back_if_refused"]
+decisions = ["suggestions-close-the-loop"]
+
+[[intent]]
+id = "SUG-2"
+scope = "make"
+invariant = """
+A suggested evaluation is one function test_... without an import and with a name that no
+evaluation of the unit has; a name with a leading underscore stands in it only as a name that
+the function binds itself. It passes twice on the module, notices at least one change of its
+gap, and is run on all surviving changes of the unit and on every accepted rebuild. The import
+of public names of the unit that it uses and that the file of the evaluations does not bind is
+added by the program. A reply that is refused is asked once more with the next seed, the
+refused reply and why it was refused; a reply that says that no intent item promises the
+behaviour is not asked again. A suggestion with a problem has no text."""
+reason = """
+A person can judge a test only if it is already known to run and to notice what it is for, and
+a model repairs a fault that it is told about more often than one it has to guess."""
+evaluations = [
+    "test_a_suggested_evaluation_must_notice_its_gap",
+    "test_a_test_that_fails_on_the_module_is_refused",
+    "test_a_private_name_is_refused_only_if_unbound_or_an_attribute",
+    "test_the_import_of_a_public_name_is_added",
+    "test_no_intent_item_promises_is_listed_and_not_asked_again",
+]
+decisions = ["suggestions-close-the-loop"]
+
+[[intent]]
+id = "SUG-3"
+scope = "make, names_no_fact"
+invariant = """
+The request for a new sentence holds the record of the unit, its public contract, the names and
+error lines of the evaluations that failed and the reason of the person, and never a line of a
+function body. The new invariant differs from the old one, is one paragraph of plain ASCII of at
+most 5 sentences and 120 words, and every expression that it writes in backticks stands in the
+records or the contract; quotation marks around it are removed first. A reason names no fact if
+it holds no digit, no backtick, no name that the records write in backticks and no public name."""
+reason = """
+A role that never sees code cannot copy code into the records, and a formula that the model
+made up would be taken for one that the person wrote."""
+evaluations = [
+    "test_the_role_for_a_sentence_never_sees_the_module",
+    "test_the_rules_of_a_new_sentence",
+    "test_a_reason_without_a_value_or_name_of_the_code_names_no_fact",
+]
+decisions = ["suggestions-close-the-loop"]
+
+[[intent]]
+id = "SUG-4"
+scope = "apply, shown, unscored"
+invariant = """
+apply writes a suggestion only if the files that it changes are committed as they are. A test
+goes to the end of the first file of evaluations and its name into the intent item; a sentence
+replaces the invariant and nothing else. If babregen check then gives a finding that it did not
+give before, apart from PROV08 for the unit, the files are put back and the finding is named.
+unscored gives the accepted rebuilds of each unit with an accepted evaluation that recheck/ has
+not judged against the unit as it is committed."""
+reason = """
+An accepted suggestion becomes one commit, which must hold nothing else and must not leave the
+records at odds with the code."""
+evaluations = [
+    "test_an_accepted_suggestion_is_written_under_its_intent_item",
+    "test_a_new_sentence_replaces_the_invariant_alone",
+    "test_a_change_that_the_check_refuses_is_put_back",
+]
+decisions = ["suggestions-close-the-loop"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_suggest.py"
+kind = "test"

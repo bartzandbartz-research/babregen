@@ -20,6 +20,7 @@ from babregen._tools import ConfigurationError
 from babregen.cli import main
 from babregen.mutation import (
     generate_mutants,
+    kills,
     mutation_score,
     score_markdown,
     score_toml,
@@ -347,3 +348,33 @@ def test_a_repository_that_is_not_under_git_cannot_be_scored_for_its_base(tmp_pa
     root = make_sample_repo(tmp_path / "plain")
     with pytest.raises(ConfigurationError, match="not inside a git repository"):
         mutation_score(load_spec(root), "core.calc", python=PY, timeout=60)
+
+
+def test_one_test_function_runs_on_the_module_on_mutants_and_on_other_modules(tmp_path):
+    spec = load_spec(make_sample_repo(tmp_path / "demo"))
+    ids = [
+        m.id
+        for m in generate_mutants(
+            (spec.root / spec.units["samplepkg.core.calc"].path).read_text()
+        )
+    ]
+    found = kills(
+        spec,
+        "core.calc",
+        ids,
+        "tests/test_regen_eval_calc.py::test_more",
+        code="def test_more():\n    assert add(4, 1) == 5\n",
+        modules={"other": "def add(a, b):\n    return 0\n"},
+        python=Path(sys.executable),
+        timeout=60,
+    )
+    assert found["original"] == "" and found["other"]
+    assert any(found[ident] for ident in ids)
+    with pytest.raises(ConfigurationError, match="no mutant M999"):
+        kills(
+            spec,
+            "core.calc",
+            ["M999"],
+            "tests/test_regen_eval_calc.py::test_add",
+            timeout=60,
+        )

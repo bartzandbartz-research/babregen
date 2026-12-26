@@ -1,0 +1,12 @@
+{
+  "hash": "4b969c619f32e33cd5760f052447e502",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.add_suggestion\n---\n\n\n\n```python\ndecide.answers.add_suggestion(study, block)\n```\n\nAppend one suggestion of a model, with what its check found.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                     | Description                                                 | Default    |\n|--------|--------------------------------------------------------------------------|-------------------------------------------------------------|------------|\n| study  | [Path](`pathlib.Path`)                                                   | The study directory.                                        | _required_ |\n| block  | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\] | The suggestion, as `babregen.decide.suggest.make` gives it. | _required_ |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                              |\n|--------|--------------------------------------------|------------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0f7723f1 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.answers import add_suggestion, read\n\nwith TemporaryDirectory() as tmp:\n    add_suggestion(Path(tmp), {\"id\": \"suggest-a\", \"for\": \"a\", \"problem\": \"\"})\n    print(read(Path(tmp)).suggestions[\"a\"][\"id\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsuggest-a\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.add_suggestion_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

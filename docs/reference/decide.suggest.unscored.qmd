@@ -1,0 +1,38 @@
+# decide.suggest.unscored { #babregen.decide.suggest.unscored }
+
+```python
+decide.suggest.unscored(spec, study, decisions, suggestions)
+```
+
+The accepted rebuilds that are not scored against the accepted evaluations.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                                                                                           | Description                                            | Default    |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|------------|
+| spec        | [RegenSpec](`babregen.spec.RegenSpec`)                                                                                         | The records of the project.                            | _required_ |
+| study       | [Path](`pathlib.Path`)                                                                                                         | The study directory.                                   | _required_ |
+| decisions   | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The answers of the study.                              | _required_ |
+| suggestions | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The suggestions of the study, as `pending` takes them. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                               | Description                                                                                                                                                                |
+|--------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`)\] | list[babregen.decide.runs.Run]: The rebuilds of each unit that got an accepted evaluation, without those that ``recheck/`` judged against the unit as it is committed now. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                     |
+|--------|------------------------------------------------------------|-------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a run directory cannot be read or git fails. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.decide.suggest import unscored
+
+print(unscored(None, Path("no-study"), {}, {}))
+```

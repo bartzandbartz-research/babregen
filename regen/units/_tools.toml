@@ -360,3 +360,11 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/account.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/suggest.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_suggest.py"
+kind = "test"
