@@ -4,7 +4,7 @@
 title = """
 A browser interface in the package, standard library only, reachable from this machine only"""
 date = 2026-11-30
-status = "active"
+status = "superseded"
 driver = """
 The workflow is operated from a terminal. The owner asked for a way to choose the package
 directories, see the state of every unit and start the steps with buttons, without a new runtime

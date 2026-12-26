@@ -37,9 +37,9 @@ make test-fast       # tests without the slow end-to-end tests
   driver module.
 * `babregen.decide` is the one mechanism for the judgements of a person: it reads the run
   directories, builds the questions and is the only reader and writer of `decisions.toml`.
-* babregen is a command line tool and has no browser interface. The graphical interface is the
-  package babregen-slm (`babregen_slm.ui`, `babregen-slm start`; decision record
-  `interface-moves-to-babregen-slm`), and the rules of ADR 0002 for the server hold there.
+* babregen shows a study in the terminal and, with `babregen page`, on a page in the browser
+  (`babregen.ui`; decision record `one-page-is-a-second-view`). Both are views of one walk
+  (`babregen.walk.View`), so a step or a sentence is written once.
 * `babregen.studyplan` reads and writes `regen/ui.toml`, the tracked file of a study with its
   plan. `babregen.studyfacts` counts what a study directory holds against that plan. Neither imports a driver, a judge or a
   mutation module. Each has a unit record, and babregen-slm builds on both, so a change of

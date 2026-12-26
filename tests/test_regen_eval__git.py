@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import ast
 import os
+import signal
 import stat
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -266,3 +268,29 @@ def test_commit_takes_the_named_paths_and_nothing_else(tmp_path):
     assert _git.commit(tmp_path, ["a.txt"], "a again") == head
     (tmp_path / "a.txt").unlink()
     assert _git.commit(tmp_path, ["a.txt"], "gone") != head
+
+
+def test_a_stop_during_a_commit_waits_for_its_end(tmp_path):
+    for args in (
+        ["init", "-q"],
+        ["config", "user.name", "t"],
+        ["config", "user.email", "t@example.org"],
+    ):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    hook = tmp_path / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\nsleep 2\n")
+    hook.chmod(0o755)
+    (tmp_path / "a.txt").write_text("a")
+    main = threading.get_ident()
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    stop = threading.Timer(0.8, signal.pthread_kill, (main, signal.SIGINT))
+    try:
+        stop.start()
+        with pytest.raises(KeyboardInterrupt):
+            _git.commit(tmp_path, ["a.txt"], "add a")
+            time.sleep(5)  # if the commit ended before the signal
+    finally:
+        stop.join()
+        signal.signal(signal.SIGINT, before)
+    assert not (tmp_path / ".git/index.lock").exists()
+    assert _git.out(tmp_path, "log", "--format=%s") == "add a"

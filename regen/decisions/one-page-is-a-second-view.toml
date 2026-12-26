@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-26, with the build of stage 3 of babregen 4.0. The owner reads
+# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "babregen page shows the same walk on a page that babregen serves on this machine"
+date = 2026-12-26
+status = "active"
+driver = """
+A terminal shows a case cut to a few lines, and a person who is new to the method needs the
+code, the records and the runs side by side. The browser interface of the package
+babregen-slm has its own steps beside those of the tool and cannot run with a babregen of
+version 4."""
+decision = """
+(1) babregen page runs the walk of babregen without a command with a second view. There is one
+process and no second order of the steps. (2) A question has exactly one place where it can be
+answered: in the terminal, or on the page. (3) The standard library serves the page on
+127.0.0.1 only, with a token as the first part of the path. (4) The HTML is made and escaped in
+Python; the page has one script file without a build step and loads nothing from another
+server. (5) It shows a difference as coloured lines and the runs as a drawing of its own, and
+longer edits happen in VS Code. (6) The record supersedes browser-interface and
+interface-moves-to-babregen-slm: the interface is in babregen again, and babregen-slm ends with
+version 3."""
+approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+evidence = [
+    "file:src/babregen/ui/page.py",
+    "file:src/babregen/ui/server.py",
+    "file:src/babregen/ui/render.py",
+]
+assumes = [
+    "the browser and babregen run on the same machine under the same user",
+    "a person has VS Code for the edits that a page does not offer",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "keep the interface in the package babregen-slm"
+rejected_because = "two packages with their own order of the steps drift apart"
+
+[[alternatives]]
+option = "answer in the terminal and on the page at the same time"
+rejected_because = "a blocked input cannot be withdrawn, and the terminal would show a dead question"
+
+[[alternatives]]
+option = "an editor and a chart library in the page"
+rejected_because = "two large copies of other projects would serve one difference and one drawing"
+
+[[alternatives]]
+option = "a launch token, a session cookie and a form token"
+rejected_because = "a lost session sent the person back to the terminal, and the token in the path protects as much"

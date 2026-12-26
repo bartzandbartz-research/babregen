@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2026 bartzbeielstein
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Shows the parts that the program sends and sends back what the person presses.
+// The HTML is made and escaped by the program.
+"use strict";
+
+const part = (name) => document.getElementById(name);
+let running = null;
+
+async function send(address, body) {
+  const reply = await fetch(address, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return reply.json();
+}
+
+function enable(on) {
+  part("ask").querySelectorAll("button, input").forEach((e) => (e.disabled = !on));
+}
+
+async function answer(choice, reason, picked) {
+  const asked = part("ask").querySelector("section");
+  enable(false);
+  const reply = await send("answer", {
+    turn: Number(asked.dataset.turn),
+    id: asked.dataset.id,
+    choice,
+    reason,
+    picked,
+  });
+  if (reply.problem) {
+    enable(true);
+    asked.querySelector(".problem").textContent = reply.problem;
+  }
+}
+
+part("ask").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-choice], button[data-several]");
+  if (!button) return;
+  if (button.dataset.several) {
+    const picked = [...part("ask").querySelectorAll("input:checked")].map((b) => b.value);
+    answer(picked[0] || "", "", picked);
+  } else if (button.dataset.reason) {
+    part("ask").querySelectorAll("button").forEach((b) => b.classList.remove("picked"));
+    button.classList.add("picked");
+    const form = part("ask").querySelector("form");
+    form.hidden = false;
+    form.reason.focus();
+  } else {
+    answer(button.dataset.choice, "", []);
+  }
+});
+
+part("ask").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const picked = part("ask").querySelector("button.picked");
+  answer(picked.dataset.choice, event.target.reason.value, []);
+});
+
+part("panel").addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const body = button.dataset.compare ? { compare: true } : { piece: Number(button.dataset.piece) };
+  const reply = await send("open", body);
+  if (!reply.opened) button.after(` VS Code did not open. The file is ${reply.path}.`);
+});
+
+part("stop").addEventListener("click", () => {
+  if (running !== "rebuild" || confirm("The rebuild that runs now is repeated next time. Stop?")) {
+    send("stop", {});
+  }
+});
+
+const events = new EventSource("events");
+events.addEventListener("state", (event) => {
+  const { state, html, can_answer } = JSON.parse(event.data);
+  running = state.running && state.running.what;
+  for (const [name, content] of Object.entries(html)) {
+    part(name).innerHTML = content;
+  }
+  if ("talk" in html) part("talk").scrollTop = part("talk").scrollHeight;
+  const name = state.project ? `${state.project} - babregen` : "babregen";
+  part("name").textContent = name;
+  document.title = (can_answer && state.decision ? "Needs you: " : "") + name;
+});
+events.onopen = () => {
+  part("gone").hidden = true;
+  part("stop").disabled = false;
+};
+events.onerror = () => {
+  part("gone").hidden = false;
+  part("stop").disabled = true;
+};

@@ -6,6 +6,7 @@
 Subcommands, in the order of ``--help``::
 
     babregen                             # walk the study to the next decision that is yours
+    babregen page                        # the same walk on a page in the browser
     babregen --version                   # print the installed version
     babregen init [--package NAME] [--source-dir DIR] [--dry-run]
                                           # draft regen/architecture.toml from the tree
@@ -38,7 +39,8 @@ Subcommands, in the order of ``--help``::
     babregen runs DIR [--replies]        # the run records below DIR, as JSON
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
-three that this module registers itself (the call without a command is its own too): ``mutate`` and ``run`` import `babregen.mutation`
+four that this module registers itself (the call without a command is its own too): ``page``
+imports the page in the browser (`babregen.ui`) only when it runs, ``mutate`` and ``run`` import `babregen.mutation`
 and `babregen.drivers`, which the architecture lets only ``cli`` import, and ``run`` keeps its
 options here so that building the parser and printing ``babregen run --help`` import no
 driver. ``report`` is the third: its report is deterministic (`babregen.study`), and only its
@@ -121,6 +123,24 @@ def _walk(args: argparse.Namespace, spec: None) -> int:
     finally:
         restore()
     return 2 if place == "fault" else 0
+
+
+@position(2)
+def _register_page(sub: argparse._SubParsersAction) -> None:
+    add_command(
+        sub,
+        "page",
+        _page,
+        needs_spec=False,
+        help="walk the study on a page in the browser, served on this machine only",
+    )
+
+
+def _page(args: argparse.Namespace, spec: None) -> int:
+    """Run ``babregen page``; the page and its server are imported only here."""
+    from babregen.ui.page import run as serve
+
+    return serve(_walk_root(args))
 
 
 def _walk_root(args: argparse.Namespace) -> Path:
@@ -529,7 +549,7 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-_BUILTIN = [_register_mutate, _add_local, _register_report]
+_BUILTIN = [_register_page, _register_mutate, _add_local, _register_report]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

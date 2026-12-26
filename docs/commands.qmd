@@ -15,6 +15,7 @@ refused).
 | [`init`](#init) | draft `regen/architecture.toml` from the source tree | no | the file |
 | [`check`](#check) | validate `regen/` against the source tree, with the compaction candidates and the measures on request | yes | no |
 | [`babregen` alone](#walk) | walk a study to the next decision of the person | no | the study |
+| [`page`](#page) | the same walk on a page in the browser | no | the study |
 | [`deletion-test`](#deletion-test) | blast radius and knowledge gaps of one unit | yes | no |
 | [`graph`](#graph) | the record graph: the nodes behind the bundles, with their hashes | yes | with `-o` |
 | [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run; with `--bundle` the bundle | yes | with `-o` |
@@ -163,6 +164,19 @@ request. At the end the walk says how often the advice was followed, which does 
 whether it was right. Typed again, it goes on. Before a study
 is possible it names the command that the project still needs, such as `babregen init`. The page [A study in the terminal](tutorials/study.qmd) shows a
 whole walk.
+
+## page {#page}
+
+`babregen page` runs the walk of `babregen` without a command and shows it on a page in the
+browser. The walk is the same, so the files of a study are the same. The server is that of the
+standard library and listens on 127.0.0.1 only; the address holds a token. The terminal prints
+the address and one line for each step and reads nothing: a question is answered on the page.
+"Stop babregen" on the page or Ctrl-C in the terminal ends the program, and the next
+`babregen page` goes on from the files. A closed tab changes nothing.
+
+```{python}
+babregen("page", "--help")
+```
 
 ## deletion-test {#deletion-test}
 

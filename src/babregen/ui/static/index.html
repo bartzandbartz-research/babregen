@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 bartzbeielstein -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>babregen</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header><h1 id="name">babregen</h1></header>
+  <div id="gone" role="alert" hidden>babregen is not running. Type <code>babregen page</code>
+    in the project. This page then goes on by itself.</div>
+  <main>
+    <div id="left">
+      <div id="talk" aria-live="polite"></div>
+      <div id="ask" aria-live="polite"></div>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+  <footer><button type="button" id="stop">Stop babregen</button></footer>
+  <script src="app.js"></script>
+</body>
+</html>

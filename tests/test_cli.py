@@ -322,15 +322,16 @@ def test_measures_has_no_options_and_reads_files_only(repo, capsys, option):
     assert "unrecognized arguments" in capsys.readouterr().err
 
 
-def test_help_lists_the_eight_commands_first_and_no_removed_one(capsys):
+def test_help_lists_the_nine_commands_first_and_no_removed_one(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--help"])
     assert exc.value.code == 0
     text = capsys.readouterr().out
     commands = text[text.index("{") + 1 : text.index("}")].split(",")
-    assert commands[:8] == [
+    assert commands[:9] == [
         "init",
         "check",
+        "page",
         "deletion-test",
         "mutate",
         "score",

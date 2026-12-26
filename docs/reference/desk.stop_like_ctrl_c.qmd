@@ -4,7 +4,7 @@
 desk.stop_like_ctrl_c()
 ```
 
-Let SIGHUP and SIGTERM raise `KeyboardInterrupt`, as Ctrl-C does.
+Let SIGHUP, SIGTERM and SIGUSR1 raise `KeyboardInterrupt`, as Ctrl-C does.
 
 A closed terminal window then records a run that was going as interrupted. The second
 signal is ignored, so that it cannot cut off that record. A signal that was ignored

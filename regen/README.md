@@ -94,8 +94,8 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 | `jsonout-provenance` | the provenance of `jsonout`: a draft by an agent whose `approved_by` the maintainer sets |
 | `study-protocol` | the protocol of the study on 0.1.0: five units, one generator, one human rater; the freeze is the release tag |
 | `review-pages` | the two human steps are the command groups `coding` and `gate` with offline pages and numbered file formats; a draft by an agent whose `approved_by` the maintainer sets |
-| `browser-interface` | a browser interface in the package, standard library only |
-| `interface-moves-to-babregen-slm` | the browser interface moves to the package babregen-slm; babregen is a command line tool |
+| `browser-interface`, `interface-moves-to-babregen-slm` | superseded by `one-page-is-a-second-view` |
+| `one-page-is-a-second-view` | `babregen page` shows the walk on a page that babregen serves on this machine; a draft by an agent whose `approved_by` the maintainer sets |
 | `bundle-names-keys` | the bundle and the prompts call every object by one name |
 | `cite-edits-one-line` | `add decision --cite` may add one id to the one-line list `decisions` of the architecture |
 | `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |

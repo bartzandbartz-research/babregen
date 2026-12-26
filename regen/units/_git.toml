@@ -26,9 +26,21 @@ public = [
     "states",
     "status_entries",
 ]
-depends_on = ["babregen._tools"]
+depends_on = ["babregen._tools", "babregen.desk"]
 evaluations = ["tests/test_regen_eval__git.py"]
 unit_tests = []
+
+[[intent]]
+id = "GIT-10"
+scope = "commit"
+invariant = """
+A stop that arrives while git commits is delivered after the commit, and no lock file of git
+stays."""
+reason = """
+A git that is killed in its middle leaves .git/index.lock behind, and every later commit of the
+study fails until a person deletes it."""
+evaluations = ["test_a_stop_during_a_commit_waits_for_its_end"]
+decisions = ["git-has-one-starter", "one-page-is-a-second-view"]
 
 [[consumers]]
 ref = "src/babregen/decide/runs.py"

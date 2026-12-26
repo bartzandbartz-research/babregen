@@ -1,0 +1,30 @@
+# ui.page.run { #babregen.ui.page.run }
+
+```python
+ui.page.run(root)
+```
+
+Serve the page of the project at `root` and walk its study until it is stopped.
+
+A page program that runs already for this project is not started again: its address
+is printed and opened.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description       | Default    |
+|--------|------------------------|-------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                         |
+|--------|--------------|---------------------------------------------------------------------|
+| int    | [int](`int`) | 0 after "Stop babregen" or for a running program, 130 after Ctrl-C. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.page import run
+
+print(run.__name__)  # it serves until a person stops it
+```

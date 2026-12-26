@@ -5,27 +5,28 @@ summary = """
 What belongs to the machine at which the person sits: a file is opened in VS Code, and a closed
 terminal stops babregen as Ctrl-C does."""
 pace = "slow"
-public = ["open_in_code", "stop_like_ctrl_c"]
+public = ["HELD", "compare_in_code", "open_in_code", "stop_like_ctrl_c"]
 depends_on = []
 evaluations = ["tests/test_regen_eval_desk.py"]
 unit_tests = []
 
 [[intent]]
 id = "DESK-1"
-scope = "open_in_code"
+scope = "open_in_code, compare_in_code"
 invariant = """
-A file is opened with the command code at the given line. Without the command nothing is started
+A file is opened with the command code at the given line, and two files are shown as their
+difference. Without the command nothing is started
 and the answer is False, so that the caller names the file instead."""
 reason = """
 VS Code is where longer edits happen, and it is not on every machine."""
 evaluations = ["test_a_file_is_opened_at_its_line_or_not_at_all"]
-decisions = ["walk-to-the-next-decision"]
+decisions = ["walk-to-the-next-decision", "one-page-is-a-second-view"]
 
 [[intent]]
 id = "DESK-2"
-scope = "stop_like_ctrl_c"
+scope = "stop_like_ctrl_c, HELD"
 invariant = """
-SIGHUP and SIGTERM raise KeyboardInterrupt in the main thread, so that a run that was going is
+SIGHUP, SIGTERM and SIGUSR1 raise KeyboardInterrupt in the main thread, so that a run that was going is
 recorded as interrupted. A second signal is ignored, an ignored signal stays ignored and the
 handlers can be put back."""
 reason = """
@@ -35,7 +36,19 @@ evaluations = [
     "test_a_closed_terminal_stops_as_ctrl_c_does",
     "test_an_ignored_signal_stays_ignored",
 ]
-decisions = ["walk-to-the-next-decision"]
+decisions = ["walk-to-the-next-decision", "one-page-is-a-second-view"]
+
+[[consumers]]
+ref = "src/babregen/_git.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/page.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/server.py"
+kind = "code"
 
 [[consumers]]
 ref = "src/babregen/talk.py"

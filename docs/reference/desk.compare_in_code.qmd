@@ -1,0 +1,32 @@
+# desk.compare_in_code { #babregen.desk.compare_in_code }
+
+```python
+desk.compare_in_code(left, right)
+```
+
+Show the difference of two files in VS Code.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description      | Default    |
+|--------|------------------------|------------------|------------|
+| left   | [Path](`pathlib.Path`) | The file before. | _required_ |
+| right  | [Path](`pathlib.Path`) | The file after.  | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                               |
+|--------|----------------|-----------------------------------------------------------|
+| bool   | [bool](`bool`) | Whether the command ``code`` is there and took the files. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from unittest import mock
+
+from babregen.desk import compare_in_code
+
+with mock.patch("shutil.which", return_value=None):
+    print(compare_in_code(Path("a.py"), Path("b.py")))
+```

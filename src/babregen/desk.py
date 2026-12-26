@@ -11,7 +11,46 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-__all__ = ["open_in_code", "stop_like_ctrl_c"]
+__all__ = ["HELD", "compare_in_code", "open_in_code", "stop_like_ctrl_c"]
+
+
+# Every signal that stops babregen: Ctrl-C, the two below and SIGUSR1, with which the
+# page stops the walk in the main thread.
+_STOPS = (signal.SIGHUP, signal.SIGTERM, signal.SIGUSR1)
+HELD = (signal.SIGINT, *_STOPS)
+"""The signals that stop babregen; `_git.commit` holds them back while it commits."""
+
+
+def compare_in_code(left: Path, right: Path) -> bool:
+    """Show the difference of two files in VS Code.
+
+    Args:
+        left: The file before.
+        right: The file after.
+
+    Returns:
+        bool: Whether the command ``code`` is there and took the files.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from unittest import mock
+
+        from babregen.desk import compare_in_code
+
+        with mock.patch("shutil.which", return_value=None):
+            print(compare_in_code(Path("a.py"), Path("b.py")))
+        ```
+    """
+    return _code("--diff", str(left), str(right))
+
+
+def _code(*arguments: str) -> bool:
+    editor = shutil.which("code")
+    if not editor:
+        return False
+    done = subprocess.run([editor, *arguments], check=False, capture_output=True)
+    return done.returncode == 0
 
 
 def open_in_code(path: Path, line: int = 0) -> bool:
@@ -35,16 +74,11 @@ def open_in_code(path: Path, line: int = 0) -> bool:
             print(open_in_code(Path("calc.py"), 3))
         ```
     """
-    editor = shutil.which("code")
-    if not editor:
-        return False
-    where = f"{path}:{line}" if line else str(path)
-    done = subprocess.run([editor, "--goto", where], check=False, capture_output=True)
-    return done.returncode == 0
+    return _code("--goto", f"{path}:{line}" if line else str(path))
 
 
 def stop_like_ctrl_c() -> Callable[[], None]:
-    """Let SIGHUP and SIGTERM raise `KeyboardInterrupt`, as Ctrl-C does.
+    """Let SIGHUP, SIGTERM and SIGUSR1 raise `KeyboardInterrupt`, as Ctrl-C does.
 
     A closed terminal window then records a run that was going as interrupted. The second
     signal is ignored, so that it cannot cut off that record. A signal that was ignored
@@ -72,7 +106,7 @@ def stop_like_ctrl_c() -> Callable[[], None]:
         signal.signal(number, signal.SIG_IGN)
         raise KeyboardInterrupt
 
-    before = {n: signal.getsignal(n) for n in (signal.SIGHUP, signal.SIGTERM)}
+    before = {n: signal.getsignal(n) for n in _STOPS}
     for number, old in before.items():
         if old != signal.SIG_IGN:
             signal.signal(number, interrupt)

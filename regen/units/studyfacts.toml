@@ -54,7 +54,7 @@ evaluations = [
     "test_the_facts_count_the_controls_the_runs_and_their_copies",
     "test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named",
 ]
-decisions = ["interface-moves-to-babregen-slm"]
+decisions = ["one-page-is-a-second-view"]
 
 [[consumers]]
 ref = "src/babregen/walk.py"

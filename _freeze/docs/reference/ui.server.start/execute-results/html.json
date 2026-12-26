@@ -1,0 +1,12 @@
+{
+  "hash": "086b2eff613b8b5fe814d544da9c46a2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.server.start\n---\n\n\n\n```python\nui.server.start(page, port, token)\n```\n\nA server of `page` that runs in a thread of its own.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                | Description                                  | Default    |\n|--------|-------------------------------------|----------------------------------------------|------------|\n| page   | [_Page](`babregen.ui.server._Page`) | What it shows.                               | _required_ |\n| port   | [int](`int`)                        | The port to take if it is free; 0 takes any. | _required_ |\n| token  | [str](`str`)                        | The first part of every path.                | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                |\n|--------|---------------------------------------|--------------------------------------------|\n| Server | [Server](`babregen.ui.server.Server`) | The running server; `Server.stop` ends it. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#6b7d38cb .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom urllib.request import urlopen\n\nfrom babregen.ui.page import Page\nfrom babregen.ui.server import start\n\nserver = start(Page(Path(\".\")), 0, \"secret\")\nprint(urlopen(server.url + \"state\").read())\nserver.stop()\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nb'{}'\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.server.start_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,51 @@
+# ui.server.Server { #babregen.ui.server.Server }
+
+```python
+ui.server.Server(port, page, token)
+```
+
+The HTTP server of one page.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                                                  | Description                                     |
+|---------|-------------------------------------------------------------------------------------------------------|-------------------------------------------------|
+| page    | [babregen](`babregen`).[ui](`babregen.ui`).[page](`babregen.ui.page`).[Page](`babregen.ui.page.Page`) | What it shows and where the answers go.         |
+| token   | [str](`str`)                                                                                          | The first part of every path.                   |
+| closing | [bool](`bool`)                                                                                        | Set before it shuts down; the streams end then. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.ui.page import Page
+from babregen.ui.server import start
+
+server = start(Page(Path(".")), 0, "secret")
+print(server.url.endswith("/secret/"))
+server.stop()
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [handle_error](#babregen.ui.server.Server.handle_error) | A tab that was closed is no error to report. |
+| [stop](#babregen.ui.server.Server.stop) | End the streams, the server and its socket. |
+
+### handle_error { #babregen.ui.server.Server.handle_error }
+
+```python
+ui.server.Server.handle_error(request, client_address)
+```
+
+A tab that was closed is no error to report.
+
+### stop { #babregen.ui.server.Server.stop }
+
+```python
+ui.server.Server.stop()
+```
+
+End the streams, the server and its socket.

@@ -10,11 +10,13 @@ project root, and the prefix of the project inside the repository is added.
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
 from babregen._tools import ConfigurationError, require_executable
+from babregen.desk import HELD
 
 __all__ = [
     "TIMEOUT",
@@ -222,6 +224,8 @@ def commit(root: Path, paths: Sequence[str], message: str) -> str:
 
     Raises:
         ConfigurationError: If git refuses, for example for a hook or a missing name.
+        KeyboardInterrupt: After the commit, if a stop came while git wrote: a git that
+            is killed in its middle leaves ``.git/index.lock`` behind.
 
     Examples:
         ```{python}
@@ -240,20 +244,25 @@ def commit(root: Path, paths: Sequence[str], message: str) -> str:
             print(len(_git.commit(root, ["a.txt"], "add a")))
         ```
     """
-    named = ["--literal-pathspecs"]
-    for args in (
-        ["add", "-A", "-f", "--", *paths],
-        ["commit", "-q", "-m", message, "--", *paths],
-    ):
-        if args[0] == "commit" and not out(
-            root, *named, "status", "--porcelain", "--", *paths
+    # blocked here and in git, which inherits the mask; a stop is delivered afterwards
+    held = signal.pthread_sigmask(signal.SIG_BLOCK, HELD)
+    try:
+        named = ["--literal-pathspecs"]
+        for args in (
+            ["add", "-A", "-f", "--", *paths],
+            ["commit", "-q", "-m", message, "--", *paths],
         ):
-            break
-        done = run(root, *named, *args)
-        if done.returncode != 0:
-            said = (done.stderr or done.stdout).strip()
-            raise ConfigurationError(f"git {args[0]} failed in {root}: {said}")
-    return commit_of(root)
+            if args[0] == "commit" and not out(
+                root, *named, "status", "--porcelain", "--", *paths
+            ):
+                break
+            done = run(root, *named, *args)
+            if done.returncode != 0:
+                said = (done.stderr or done.stdout).strip()
+                raise ConfigurationError(f"git {args[0]} failed in {root}: {said}")
+        return commit_of(root)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, held)
 
 
 def commit_of(root: Path, rev: str = "HEAD") -> str:

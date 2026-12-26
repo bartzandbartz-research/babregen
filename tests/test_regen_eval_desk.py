@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from babregen.desk import open_in_code, stop_like_ctrl_c
+from babregen.desk import compare_in_code, open_in_code, stop_like_ctrl_c
 
 pytestmark = pytest.mark.regen
 
@@ -32,9 +32,12 @@ def test_a_file_is_opened_at_its_line_or_not_at_all(tmp_path, monkeypatch):
         ["/bin/code", "--goto", f"{tmp_path / 'a.py'}:3"],
         ["/bin/code", "--goto", str(tmp_path / "a.py")],
     ]
+    assert compare_in_code(tmp_path / "a.py", tmp_path / "b.py")
+    files = [str(tmp_path / "a.py"), str(tmp_path / "b.py")]
+    assert started[-1] == ["/bin/code", "--diff", *files]
 
 
-@pytest.mark.parametrize("number", [signal.SIGHUP, signal.SIGTERM])
+@pytest.mark.parametrize("number", [signal.SIGHUP, signal.SIGTERM, signal.SIGUSR1])
 def test_a_closed_terminal_stops_as_ctrl_c_does(number):
     before = signal.getsignal(number)
     restore = stop_like_ctrl_c()

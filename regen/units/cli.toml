@@ -10,6 +10,7 @@ public = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
 depends_on = [
     "babregen.desk",
     "babregen.talk",
+    "babregen.ui.page",
     "babregen.walk",
     "babregen._tools",
     "babregen.commands",
@@ -236,6 +237,19 @@ reason = """
 A person new to the method knows one word, the name of the tool, and no command."""
 evaluations = ["test_babregen_without_a_command_walks_and_exits_by_the_place"]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "CLI-13"
+scope = "main, babregen page"
+invariant = """
+babregen page serves the page of the project of --root, else of the folder above, else the
+working directory, needs no records and exits with the code of the page program. Building the
+parser imports neither the page nor its server."""
+reason = """
+The second view starts like the first, with one word more, also in a folder that has no records
+yet."""
+evaluations = ["test_babregen_page_serves_the_project_and_needs_no_records"]
+decisions = ["one-page-is-a-second-view"]
 
 [[intent]]
 id = "CLI-8"

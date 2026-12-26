@@ -1,0 +1,5 @@
+# desk.HELD { #babregen.desk.HELD }
+
+`desk.HELD`
+
+The signals that stop babregen; `_git.commit` holds them back while it commits.

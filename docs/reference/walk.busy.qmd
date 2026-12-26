@@ -1,0 +1,29 @@
+# walk.busy { #babregen.walk.busy }
+
+```python
+walk.busy(root)
+```
+
+Whether a walk of another process works on the project at `root`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description       | Default    |
+|--------|------------------------|-------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                              |
+|--------|----------------|------------------------------------------|
+| bool   | [bool](`bool`) | True while the lock of the walk is held. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.walk import busy
+
+print(busy(Path("no-project")))
+```

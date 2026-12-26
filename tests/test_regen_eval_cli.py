@@ -67,7 +67,7 @@ def test_every_command_of_the_parser_has_a_handler_and_says_whether_it_needs_the
     without_a_tree = {
         n for n, p in (commands | kinds).items() if not p._defaults["needs_spec"]
     }
-    assert without_a_tree == {"init", "help", "redraft", "trace", "runs"}
+    assert without_a_tree == {"init", "help", "page", "redraft", "trace", "runs"}
 
 
 def test_a_module_of_the_commands_package_is_registered_without_a_list():
@@ -580,6 +580,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
     assert names == [
         "init",
         "check",
+        "page",
         "deletion-test",
         "mutate",
         "score",
@@ -919,3 +920,12 @@ def test_report_with_format_json_names_every_refused_option(tmp_path, capsys):
     )
     message = json.loads(capsys.readouterr().out)["error"]["message"]
     assert "--out, --html, --figures" in message
+
+
+def test_babregen_page_serves_the_project_and_needs_no_records(tmp_path, monkeypatch):
+    from babregen.ui import page
+
+    served = []
+    monkeypatch.setattr(page, "run", lambda root: served.append(root) or 130)
+    assert main(["--root", str(tmp_path), "page"]) == 130
+    assert served == [tmp_path]

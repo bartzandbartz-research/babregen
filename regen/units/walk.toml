@@ -9,6 +9,7 @@ public = [
     "Answer",
     "View",
     "advice_said",
+    "busy",
     "check",
     "progress_said",
     "second_said",
@@ -147,7 +148,7 @@ decisions = ["one-advice-counted"]
 
 [[intent]]
 id = "WALK-7"
-scope = "walk, View, check"
+scope = "walk, View, check, busy"
 invariant = """
 A file is opened through the view alone, and every text that says how to go on takes the words
 of the view. A walk on a project on which another walk works shows the state, starts nothing and
@@ -191,6 +192,14 @@ evaluations = ["test_the_sentences_of_the_views_are_made_in_one_place"]
 decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]
+ref = "src/babregen/ui/page.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/server.py"
+kind = "code"
+
+[[consumers]]
 ref = "src/babregen/ui/render.py"
 kind = "code"
 
@@ -201,3 +210,11 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/talk.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_page.py"
+kind = "test"
+
+[[consumers]]
+ref = "CONTRIBUTING.md"
+kind = "doc"

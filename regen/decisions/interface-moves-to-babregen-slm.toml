@@ -4,7 +4,7 @@
 title = """
 The browser interface moves to the package babregen-slm; babregen is a command line tool"""
 date = 2026-12-11
-status = "active"
+status = "superseded"
 driver = """
 Two packages offered a way through a study in the browser: babregen ui, and the cockpit of
 babregen-slm, which had no launch token and no check of Origin and Host. The owner decided on

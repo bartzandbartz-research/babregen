@@ -1,0 +1,35 @@
+# ui.server.start { #babregen.ui.server.start }
+
+```python
+ui.server.start(page, port, token)
+```
+
+A server of `page` that runs in a thread of its own.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                | Description                                  | Default    |
+|--------|-------------------------------------|----------------------------------------------|------------|
+| page   | [_Page](`babregen.ui.server._Page`) | What it shows.                               | _required_ |
+| port   | [int](`int`)                        | The port to take if it is free; 0 takes any. | _required_ |
+| token  | [str](`str`)                        | The first part of every path.                | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                |
+|--------|---------------------------------------|--------------------------------------------|
+| Server | [Server](`babregen.ui.server.Server`) | The running server; `Server.stop` ends it. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from urllib.request import urlopen
+
+from babregen.ui.page import Page
+from babregen.ui.server import start
+
+server = start(Page(Path(".")), 0, "secret")
+print(urlopen(server.url + "state").read())
+server.stop()
+```

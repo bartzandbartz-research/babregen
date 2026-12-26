@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+babregen page: the second view of a walk, which runs in the main thread beside the server of the
+page. It keeps the conversation, waits for the answer of the page, follows a walk of another
+process and notes port and token for a later start."""
+pace = "slow"
+public = ["Page", "run"]
+depends_on = ["babregen.desk", "babregen.ui.server", "babregen.walk"]
+evaluations = ["tests/test_regen_eval_ui_page.py"]
+unit_tests = []
+
+[[intent]]
+id = "PAGE-1"
+scope = "Page, run"
+invariant = """
+The answers given on the page leave the same decisions.toml as the same answers in the terminal.
+The first answer to a question counts; a second one, one to another question and one that
+walk.check refuses change nothing."""
+reason = """
+Several tabs may be open, and a person must not get another study from the page."""
+evaluations = [
+    "test_the_page_and_the_terminal_are_one_walk",
+    "test_a_question_takes_one_answer_and_checks_it",
+]
+decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "PAGE-2"
+scope = "run"
+invariant = """
+A closed tab changes nothing. Stop babregen and SIGHUP during a rebuild record it as
+interrupted. A second start while the program runs opens its page, and a start after its end
+takes the same port and token, asks the same question and asks the model for no advice that it
+has. When the walk ends, the page offers to go on or to stop."""
+reason = """
+A study takes hours. The person closes tabs and terminals and comes back, and must find the
+study where it was."""
+evaluations = [
+    "test_a_closed_tab_changes_nothing_and_the_end_is_a_question",
+    "test_a_stop_during_a_rebuild_records_it_as_interrupted",
+    "test_a_restart_has_the_same_address_and_asks_the_same_question",
+]
+decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "PAGE-3"
+scope = "run, Page"
+invariant = """
+While another walk works on the project, the page shows its state without buttons and starts
+nothing; when it lets go, the page offers to go on."""
+reason = """
+Two walks would write into the same directories, and the page must never take over by itself."""
+evaluations = ["test_a_busy_project_is_shown_without_buttons"]
+decisions = ["one-page-is-a-second-view"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/page_client.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_server.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"

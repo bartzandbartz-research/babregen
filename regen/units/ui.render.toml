@@ -49,3 +49,7 @@ A marked button decides for the person, and two places that take the same answer
 other."""
 evaluations = ["test_the_question_has_numbered_choices_and_none_is_marked"]
 decisions = ["walk-to-the-next-decision", "one-advice-counted"]
+
+[[consumers]]
+ref = "src/babregen/ui/server.py"
+kind = "code"

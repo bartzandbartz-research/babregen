@@ -208,6 +208,20 @@ website:
                 file: docs/reference/walk.Answer.qmd
               - text: "check"
                 file: docs/reference/walk.check.qmd
+              - text: "busy"
+                file: docs/reference/walk.busy.qmd
+              - text: "Page"
+                file: docs/reference/ui.page.Page.qmd
+              - text: "run"
+                file: docs/reference/ui.page.run.qmd
+              - text: "Server"
+                file: docs/reference/ui.server.Server.qmd
+              - text: "start"
+                file: docs/reference/ui.server.start.qmd
+              - text: "HELD"
+                file: docs/reference/desk.HELD.qmd
+              - text: "compare_in_code"
+                file: docs/reference/desk.compare_in_code.qmd
               - text: "advice_said"
                 file: docs/reference/walk.advice_said.qmd
               - text: "second_said"
@@ -714,6 +728,13 @@ quartodoc:
         - walk.View
         - walk.Answer
         - walk.check
+        - walk.busy
+        - ui.page.Page
+        - ui.page.run
+        - ui.server.Server
+        - ui.server.start
+        - desk.HELD
+        - desk.compare_in_code
         - walk.advice_said
         - walk.second_said
         - walk.progress_said

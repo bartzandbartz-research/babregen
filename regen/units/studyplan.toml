@@ -55,7 +55,7 @@ evaluations = [
     "test_ui_toml_is_strict_and_names_the_file",
     "test_a_ui_toml_of_babregen_0_13_with_pilots_is_refused_with_the_way_out",
 ]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+decisions = ["one-page-is-a-second-view"]
 
 [[intent]]
 id = "PLAN-2"
@@ -72,7 +72,7 @@ evaluations = [
     "test_ui_toml_round_trips",
     "test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set",
 ]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+decisions = ["one-page-is-a-second-view"]
 
 [[intent]]
 id = "PLAN-3"
@@ -160,7 +160,7 @@ evaluations = [
     "test_the_boundaries_of_the_sampling_are_accepted",
     "test_a_filled_generator_has_the_defaults_of_a_run",
 ]
-decisions = ["browser-interface", "one-model-through-the-chat-interface"]
+decisions = ["one-page-is-a-second-view", "one-model-through-the-chat-interface"]
 
 [[intent]]
 id = "PLAN-6"
@@ -250,4 +250,12 @@ kind = "code"
 
 [[consumers]]
 ref = "tests/test_regen_eval_walk.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_page_browser.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_page.py"
 kind = "test"

@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The server of the page: the standard library on 127.0.0.1, a token in the path, the files of the
+page, server-sent events with the parts that changed, and the posts of an answer, a file to
+open and the stop."""
+pace = "slow"
+public = ["Server", "start"]
+depends_on = ["babregen.desk", "babregen.ui.render", "babregen.walk"]
+evaluations = ["tests/test_regen_eval_ui_server.py"]
+unit_tests = []
+
+[[intent]]
+id = "SERVER-1"
+scope = "Server, start"
+invariant = """
+The server listens on 127.0.0.1 only. A path without the token, a foreign host, a post from
+another origin, one that is not JSON and one of more than 64 KiB are refused. The reply allows
+scripts, styles and connections from this server alone, and nothing is logged."""
+reason = """
+The server answers questions that are committed and opens files. Another page in the same
+browser must not be able to do either."""
+evaluations = ["test_every_other_request_is_refused"]
+decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "SERVER-2"
+scope = "Server"
+invariant = """
+A new stream gets all three parts of the page, and a later event only those that changed. A
+file is opened by the number of a piece of the open question, never by a path of the request."""
+reason = """
+A part that is sent again would take away a half typed reason."""
+evaluations = [
+    "test_a_new_stream_gets_all_parts_and_then_those_that_changed",
+    "test_a_piece_of_the_question_is_opened_by_its_number",
+]
+decisions = ["one-page-is-a-second-view"]
+
+[[consumers]]
+ref = "src/babregen/ui/page.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_page_browser.py"
+kind = "test"

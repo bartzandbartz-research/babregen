@@ -76,6 +76,7 @@ __all__ = [
     "Answer",
     "View",
     "advice_said",
+    "busy",
     "check",
     "progress_said",
     "second_said",
@@ -1139,6 +1140,32 @@ class _Walk:
                     place="fault",
                 )
                 return "fault"
+
+
+def busy(root: Path) -> bool:
+    """Whether a walk of another process works on the project at `root`.
+
+    Args:
+        root: The project root.
+
+    Returns:
+        bool: True while the lock of the walk is held.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.walk import busy
+
+        print(busy(Path("no-project")))
+        ```
+    """
+    with contextlib.suppress(FileNotFoundError), (root / _LOCK).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
 
 
 def walk(root: Path, view: View) -> str:

@@ -80,3 +80,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_decide_items.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_page.py"
+kind = "test"

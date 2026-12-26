@@ -1,0 +1,102 @@
+# ui.page.Page { #babregen.ui.page.Page }
+
+```python
+ui.page.Page(root, out=None)
+```
+
+The view of a walk on a page: it holds what the page shows and takes the answers.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description                                                  | Default    |
+|--------|-----------------------------------|--------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`)            | The project root.                                            | _required_ |
+| out    | [TextIO](`typing.TextIO`) \| None | Where the lines of the terminal go; standard output if None. | `None`     |
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                   | Description                                                    |
+|---------|------------------------|----------------------------------------------------------------|
+| root    | [Path](`pathlib.Path`) | The project root.                                              |
+| stopped | [bool](`bool`)         | Whether the person pressed "Stop babregen" while the walk ran. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.ui.page import Page
+
+view = Page(Path("."))
+view.show({"headline": "Model loaded."})
+print(view.snapshot()[2])
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [ask](#babregen.ui.page.Page.ask) | Put the question on the page and wait for its answer. |
+| [follow](#babregen.ui.page.Page.follow) | Show what the walk of another process writes, until it lets go. |
+| [open](#babregen.ui.page.Page.open) | Open the file in VS Code, if it is there. |
+| [show](#babregen.ui.page.Page.show) | Take the state and add its headline to the conversation if it is new. |
+| [snapshot](#babregen.ui.page.Page.snapshot) | The state, the number of the question, the conversation and the process that |
+| [stop](#babregen.ui.page.Page.stop) | Stop the walk in the main thread as Ctrl-C would, wherever it is. |
+| [take](#babregen.ui.page.Page.take) | Take an answer of the page: the status of the reply and what is wrong. |
+
+### ask { #babregen.ui.page.Page.ask }
+
+```python
+ui.page.Page.ask(decision)
+```
+
+Put the question on the page and wait for its answer.
+
+### follow { #babregen.ui.page.Page.follow }
+
+```python
+ui.page.Page.follow()
+```
+
+Show what the walk of another process writes, until it lets go.
+
+### open { #babregen.ui.page.Page.open }
+
+```python
+ui.page.Page.open(path, line=0)
+```
+
+Open the file in VS Code, if it is there.
+
+### show { #babregen.ui.page.Page.show }
+
+```python
+ui.page.Page.show(state)
+```
+
+Take the state and add its headline to the conversation if it is new.
+
+### snapshot { #babregen.ui.page.Page.snapshot }
+
+```python
+ui.page.Page.snapshot()
+```
+
+The state, the number of the question, the conversation and the process that
+holds a busy project, as they are at one time.
+
+### stop { #babregen.ui.page.Page.stop }
+
+```python
+ui.page.Page.stop()
+```
+
+Stop the walk in the main thread as Ctrl-C would, wherever it is.
+
+### take { #babregen.ui.page.Page.take }
+
+```python
+ui.page.Page.take(turn, ident, answer)
+```
+
+Take an answer of the page: the status of the reply and what is wrong.
