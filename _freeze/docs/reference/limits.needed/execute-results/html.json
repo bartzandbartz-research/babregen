@@ -1,0 +1,12 @@
+{
+  "hash": "4e9761168fe92e2b90e3ebcc0c08302e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: limits.needed\n---\n\n\n\n```python\nlimits.needed(results, seed, limits)\n```\n\nWhether the run of `seed` can still count.\n\nAn earlier seed without an outcome, a run of another machine that is not here, is\ntaken as accepted: the arm is certainly not at its stop before `seed` otherwise.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                                                         | Description                                                    | Default    |\n|---------|------------------------------------------------------------------------------|----------------------------------------------------------------|------------|\n| results | [Mapping](`collections.abc.Mapping`)\\[[int](`int`), [bool](`bool`) \\| None\\] | The outcomes of the arm that are here, as `course` reads them. | _required_ |\n| seed    | [int](`int`)                                                                 | The seed in question.                                          | _required_ |\n| limits  | [Limits](`babregen.limits.Limits`)                                           | The limits of the rule.                                        | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                                              |\n|--------|----------------|--------------------------------------------------------------------------|\n| bool   | [bool](`bool`) | False if the arm has stopped before `seed` whatever the other runs give. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#46fdcb55 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.limits import Limits, needed\n\nprint(needed({1: False, 5: False}, 9, Limits(failures=2)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nFalse\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "limits.needed_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

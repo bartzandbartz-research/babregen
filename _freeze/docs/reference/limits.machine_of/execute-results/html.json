@@ -1,0 +1,12 @@
+{
+  "hash": "10cf487f1cafd21683892a94cbb7aa75",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: limits.machine_of\n---\n\n\n\n```python\nlimits.machine_of(seed, limits, machines)\n```\n\nThe number, from 1, of the machine that runs `seed` of every arm.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                               | Description                                 | Default    |\n|----------|------------------------------------|---------------------------------------------|------------|\n| seed     | [int](`int`)                       | A seed of the study.                        | _required_ |\n| limits   | [Limits](`babregen.limits.Limits`) | The limits of the rule, for the first seed. | _required_ |\n| machines | [int](`int`)                       | The number of machines of the study.        | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                |\n|--------|--------------|----------------------------|\n| int    | [int](`int`) | The number of the machine. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b6ce61f3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.limits import Limits, machine_of\n\nprint([machine_of(seed, Limits(), 4) for seed in range(1, 7)])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[1, 2, 3, 4, 1, 2]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "limits.machine_of_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
