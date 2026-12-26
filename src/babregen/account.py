@@ -579,8 +579,19 @@ _ASKING = ("evaluation-gap", "record-gap", "overstrict-evaluation", words.UNDECI
 
 
 def _state(spec: RegenSpec, study: Path, stored: Answers, ident: str) -> str:
-    """What became of the suggestion for the answer `ident`."""
-    block = stored.suggestions.get(ident)
+    """What became of the suggestion for the answer `ident`: of its own, or of a test for
+    another answer that notices all its changes."""
+    decision = stored.decisions[ident]
+    block = stored.suggestions.get(ident) or next(
+        (
+            b
+            for b in stored.latest
+            if (b["kind"], b["unit"]) == ("evaluation", decision["unit"])
+            and not b["problem"]
+            and set(decision["members"]) <= set(b["notices"])  # type: ignore[call-overload]
+        ),
+        None,
+    )
     if block is None:
         return "no suggestion yet"
     if block["problem"]:
