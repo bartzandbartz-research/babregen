@@ -118,3 +118,20 @@ def test_a_question_without_usable_advice_says_so():
     view, out = terminal("1")
     view.ask(QUESTION | {"advice": None})
     assert "The model gave no usable advice for this case." in out.getvalue()
+
+
+def test_a_second_answer_is_shown_below_the_first():
+    advice = {"answer": "gap", "reason": "No call."}
+    second = {"answer": "equivalent", "reason": "Both give one result."}
+    view, out = terminal("1")
+    view.ask(QUESTION | {"advice": advice, "second": second, "differ": True})
+    said = " ".join(out.getvalue().split())
+    assert "The second answer differs: 2, equivalent. Both give one result." in said
+    assert "The model is not sure here, so decide from the lines below." in said
+    view, out = terminal("1")
+    view.ask(QUESTION | {"advice": advice, "second": advice, "differ": False})
+    said = " ".join(out.getvalue().split())
+    assert "The second answer is the same." in said and "weak support" in said
+    view, out = terminal("1")
+    view.ask(QUESTION | {"advice": advice, "second": second, "differ": None})
+    assert "The model gave no usable second answer." in out.getvalue()

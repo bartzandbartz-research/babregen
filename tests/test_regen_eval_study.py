@@ -339,6 +339,21 @@ def test_an_answer_one_by_one_is_no_verdict(repo):
     assert (study.gate, study.verdicts) == ("not done", ())
 
 
+def test_the_report_says_how_often_the_advice_was_followed(repo):
+    make_study(repo)
+    said = "The person followed the advice"
+    assert said not in report_markdown(read(repo))
+    path = repo / DECISIONS
+    path.write_text(
+        path.read_text().replace('answer = "gap"', 'answer = "gap"\nfollowed = true')
+        + '[[advice]]\nid = "gate-I1"\nn = 1\nanswer = "gap"\n'
+    )
+    study = read(repo)
+    assert study.advice["followed"] == 1
+    assert [v["advice"] for v in study.verdicts] == ["gap", ""]
+    assert f"{said} in 1 of 1 question." in " ".join(report_markdown(study).split())
+
+
 def test_a_run_of_the_contract_bundle_is_not_asked_and_leaves_no_coding_open(repo):
     study_dir = make_study(repo)
     (study_dir / "decisions.toml").unlink()

@@ -43,8 +43,10 @@ from babregen._tools import (
 from babregen.commands.add_deviation import append
 from babregen.decide import advice as advising
 from babregen.decide.answers import FILE as ANSWERS
-from babregen.decide.answers import LOG, add_advice, add_decision
+from babregen.decide.answers import LOG, Answers, add_advice, add_decision
+from babregen.decide.answers import count as count_followed
 from babregen.decide.answers import read as read_answers
+from babregen.decide.answers import said as said_followed
 from babregen.decide.items import advised
 from babregen.decide.words import ONE_BY_ONE
 from babregen.drivers import lms
@@ -176,6 +178,15 @@ def _candidate(root: Path, spec: RegenSpec, study: str, control: Control) -> Pat
 
 def _count(number: float, word: str) -> str:
     return f"{number:g} {word}{'' if number == 1 else 's'}"
+
+
+def _minutes(stored: Answers) -> int:
+    """The minutes that a request for an advice took in this study, at least 1."""
+    took = [
+        float(block.get("seconds", 0))  # type: ignore[arg-type]
+        for block in (*stored.advice.values(), *stored.second.values())
+    ]
+    return max(round(sum(took) / len(took) / 60), 1) if took else 1
 
 
 def _time_hint(root: Path, plan: StudyPlan) -> str:
@@ -733,12 +744,24 @@ class _Walk:
             b.get("place") == item["place"] and b.get("answer") != ONE_BY_ONE
             for b in stored.decisions.values()
         )
-        asked = self._asked(item, stored.advice) | {
-            "position": done + 1,
-            "total": done + len(self.found.items),
-        }
-        while (answer := self.ask(asked)) and answer.choice == "case":
-            self._case(item, asked)
+        place = {"position": done + 1, "total": done + len(self.found.items)}
+        asked = self._asked(item, stored) | place
+        while (answer := self.ask(asked)) and answer.choice in ("case", "again"):
+            if answer.choice == "case":
+                self._case(item, asked)
+                continue
+            loaded = self.adviser()
+            if loaded is None:
+                return False
+            first = read_answers(study).advice.get(item["id"])
+            self.tell("Asking the model. This takes a few minutes.")
+            self.give_advice(
+                item,
+                loaded,
+                n=2 if first else 1,
+                seed=int(first["seed"]) + 1 if first else 1,
+            )
+            asked = self._asked(item, read_answers(study)) | place
         if answer is None:
             return False
         add_decision(
@@ -753,15 +776,15 @@ class _Walk:
             self.commit_answers()
         return True
 
-    def _asked(self, item: dict, advice: Mapping) -> dict[str, object]:
+    def _asked(self, item: dict, stored: Answers) -> dict[str, object]:
         """The question `item` as it is asked: with its advice, and with the evidence
         that the advice points at. A change that is asked singly shows the advice of its
         place."""
         group = item.get("group")
-        given = advice.get(item["id"])
+        own = given = stored.advice.get(item["id"])
         shown = None
         if given is None and group:
-            given = advice.get(group["id"])
+            given = stored.advice.get(group["id"])
             shown = group["changes"]
         usable = given if given and given.get("answer") else None
         question = item["question"]
@@ -772,18 +795,42 @@ class _Walk:
                 + (f"{others} runs fail" if others > 1 else "run fails")
                 + " the same tests, perhaps for another reason."
             )
-        said = usable and {
-            key: usable.get(key, "")
-            for key in ("answer", "reason", "model", "seed", "seconds")
-        }
-        if said and shown:
-            said["group"] = shown
+        first, again = (
+            block
+            and {
+                key: block.get(key, "")
+                for key in ("answer", "reason", "model", "seed", "seconds")
+            }
+            for block in (usable, stored.second.get(item["id"]))
+        )
+        if first and shown:
+            first["group"] = shown
+        # a question without an advice of its own can ask for one, and one with a
+        # usable advice for a second answer, once
+        label = None
+        if own is None and group:
+            label = "ask the model about this change alone"
+        elif own and own.get("answer") and not again:
+            label = "ask the model a second time"
+        options = list(item["options"])
+        if label:
+            minutes = _minutes(stored)
+            options.append(
+                {"key": "again", "label": f"{label} (about {minutes} min)"}
+                | {"reason": False}
+            )
         whole = {"key": "case", "label": "show the whole case in the editor"}
         return {k: v for k, v in item.items() if k != "material"} | {
             "question": question,
-            "advice": said,
+            "advice": first,
+            "second": again,
+            "differ": (
+                again["answer"] != first["answer"]
+                if first and again and again["answer"]
+                else None
+            ),
             "evidence": advised(item, usable) if usable else item["evidence"],
-            "options": [*item["options"], whole | {"reason": False}],
+            "options": [*options, whole | {"reason": False}],
         }
 
     def _case(self, item: dict, asked: Mapping) -> None:
@@ -793,8 +840,11 @@ class _Walk:
         assert ui is not None
         case = self.root / ui.study_dir / "case.txt"
         pieces = [f"{p['title']} {p['file']}:\n{p['text']}" for p in item["evidence"]]
-        if said := asked["advice"]:
-            pieces.append(f"Advice of the model: {said['answer']}. {said['reason']}")
+        for name, key in (("Advice", "advice"), ("Second answer", "second")):
+            if given := asked[key]:
+                pieces.append(
+                    f"{name} of the model: {given['answer']}. {given['reason']}"
+                )
         if paths := item["material"].get("paths"):
             pieces.append("The records and the rebuild:\n" + "\n".join(paths))
         text = "\n\n".join([*pieces, str(asked["question"])])
@@ -829,6 +879,9 @@ class _Walk:
         lines += [f"  {_short(u['unit'], u['bundle'])}: {u['sentence']}" for u in units]
         if any(u["stop"] == "time" for u in units):
             lines.append(TIME_NOTE)
+        stored = read_answers(self.root / ui.study_dir)
+        if counted := said_followed(count_followed(stored)):
+            lines.append(counted)
         lines.append(
             f"The results are in {ui.study_dir}. The written account of a study comes "
             "in a later version of babregen."

@@ -26,7 +26,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
-from babregen.decide.answers import read
+from babregen.decide.answers import count, read
 from babregen.decide.items import coding_items, gate_items
 from babregen.limits import Course, course, estimate, next_run, sentence
 from babregen.spec import RegenSpec, SpecError, load_spec
@@ -277,7 +277,12 @@ def position(root: Path) -> Position:
 def _results(found: Position) -> dict[str, object]:
     """The counts of the study as the document shows them."""
     facts, ui = found.facts, found.ui
-    empty: dict[str, object] = {"controls": None, "mutation": [], "units": []}
+    empty: dict[str, object] = {
+        "controls": None,
+        "mutation": [],
+        "units": [],
+        "advice": None,
+    }
     if facts is None or ui is None or ui.plan is None:
         return empty
     plan, study = ui.plan, found.root / ui.study_dir
@@ -318,6 +323,7 @@ def _results(found: Position) -> dict[str, object]:
         "controls": {"right": right, "planned": len(plan.controls)},
         "mutation": mutation,
         "units": units,
+        "advice": count(read(study)),
     }
 
 

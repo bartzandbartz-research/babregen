@@ -47,21 +47,43 @@ def _wrapped(text: str, indent: str = "") -> str:
     return "\n".join(filled)
 
 
+def _choice(answer: str, options: list[dict]) -> str:
+    """The number and the words of the choice whose key is `answer`."""
+    return next(
+        f"{n}, {option['label']}"
+        for n, option in enumerate(options, 1)
+        if option["key"] == answer
+    )
+
+
+def _second(second: dict, differ: bool | None, options: list[dict]) -> str:
+    """What the second answer of the model says beside its first."""
+    if differ is None:
+        said = "The model gave no usable second answer."
+    elif differ:
+        said = (
+            f"The second answer differs: {_choice(second['answer'], options)}. "
+            f"{second['reason']} The model is not sure here, so decide from the lines "
+            "below."
+        )
+    else:
+        said = (
+            "The second answer is the same. It comes from the same model, so this is "
+            "weak support."
+        )
+    return textwrap.fill(said, _WIDTH, max_lines=6, placeholder=" …")
+
+
 def _advice(advice: dict | None, options: list[dict]) -> str:
     """The advice of the model as one short paragraph, with the number of its choice."""
     if not advice:
         return "The model gave no usable advice for this case."
-    number, label = next(
-        (n, option["label"])
-        for n, option in enumerate(options, 1)
-        if option["key"] == advice["answer"]
-    )
     whom = (
         f"Advice for the {advice['group']} changes of this place together"
         if advice.get("group")
         else "Advice"
     )
-    said = f"{whom}: {number}, {label}. {advice['reason']}"
+    said = f"{whom}: {_choice(advice['answer'], options)}. {advice['reason']}"
     return textwrap.fill(said, _WIDTH, max_lines=5, placeholder=" …")
 
 
@@ -161,6 +183,8 @@ class Terminal:
         if "advice" in decision:
             self._print()
             self._print(_advice(decision["advice"], options))  # type: ignore[arg-type]
+        if second := decision.get("second"):
+            self._print(_second(second, decision.get("differ"), options))  # type: ignore[arg-type]
         width = shutil.get_terminal_size().columns - 4
         if decision.get("evidence"):
             self._print()

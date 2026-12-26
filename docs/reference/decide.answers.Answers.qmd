@@ -1,7 +1,7 @@
 # decide.answers.Answers { #babregen.decide.answers.Answers }
 
 ```python
-decide.answers.Answers(decisions, advice)
+decide.answers.Answers(decisions, advice, second=dict())
 ```
 
 What ``decisions.toml`` of a study holds.
@@ -12,6 +12,7 @@ What ``decisions.toml`` of a study holds.
 |-----------|--------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | decisions | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The answers of a person by the id of the question, in the order of the file. |
 | advice    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The first advice (``n = 1``) by the id of the question.                      |
+| second    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The second answer of the model (``n = 2``) by the id of the question.        |
 
 ## Examples {.doc-section .doc-section-examples}
 

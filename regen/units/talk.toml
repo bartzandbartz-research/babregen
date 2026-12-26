@@ -61,6 +61,18 @@ evaluations = [
 ]
 decisions = ["one-advice-counted"]
 
+[[intent]]
+id = "TALK-4"
+scope = "Terminal"
+invariant = """
+A second answer stands below the first. If it differs, it is shown with the number of its choice
+and its reason and the person is told to decide from the lines below. If it is the same, the
+person is told that this is weak support."""
+reason = """
+Two answers of one model are no two opinions."""
+evaluations = ["test_a_second_answer_is_shown_below_the_first"]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

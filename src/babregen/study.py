@@ -62,7 +62,7 @@ import re
 import tomllib
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path, PurePosixPath
@@ -72,8 +72,7 @@ from urllib.parse import quote
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.checks import CHECKS
-from babregen.decide import words
-from babregen.decide.answers import Answers, read
+from babregen.decide import answers, words
 from babregen.decide.place import split_lines
 from babregen.decide.runs import failing_evaluations
 from babregen.figures import Chart, Figure, Grid, Series, Spans, Strip, chart_svg
@@ -522,6 +521,8 @@ class Study:
         categories (tuple[Mapping[str, object], ...]): One row for each run that a person
             answered: ``run``, ``unit``, ``category``, ``reason``, ``item``, ``advice``
             and ``followed``, as `verdicts`.
+        advice (Mapping[str, int]): How often the advice of the model was followed, as
+            `babregen.decide.answers.count` gives it.
         deviations (tuple[str, ...]): What the files show against the protocol.
         recommendations (tuple[Recommendation, ...]): What follows, from fixed rules, in
             the order of the report: by place, and by priority within a place.
@@ -624,6 +625,7 @@ class Study:
     confirmed: tuple[str, ...] = ()
     drafts: tuple[DraftComparison, ...] = ()
     drafts_note: str = ""
+    advice: Mapping[str, int] = field(default_factory=dict)
     plan_note: str = ""
     integrity: tuple[_CheckRow, ...] = ()
     differences: tuple[str, ...] = ()
@@ -1494,7 +1496,7 @@ def _stage(started: bool, finished: bool) -> str:
 
 
 def _answered(
-    answered: Answers, units_of: Mapping[str, str]
+    answered: answers.Answers, units_of: Mapping[str, str]
 ) -> tuple[list[_VerdictRow], list[_CategoryRow]]:
     """The rows of the answers: a gate answer is one row for each change that it covers, a
     coding answer one row for each run. "Answer one by one" is no verdict."""
@@ -1718,7 +1720,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         )
     bases.pop("", None)
 
-    answered = read(path)
+    answered = answers.read(path)
     units_of = {str(r["name"]): str(r["unit"]) for r in runs}
     verdicts, categories = _answered(answered, units_of)
     judged = {(v["unit"], v["id"]) for v in verdicts}
@@ -1839,6 +1841,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         runs=tuple(runs),
         gate=gate,
         verdicts=tuple(verdicts),
+        advice=answers.count(answered),
         coding=coding,
         categories=tuple(categories),
         deviations=(),
@@ -4440,8 +4443,9 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             ),
             (
                 "The verdicts of the gate and the categories of the coding are the "
-                "judgement of one person. The advice of a model is a proposal."
-            ),
+                "judgement of one person. The advice of a model is a proposal. "
+                + (answers.said(study.advice, "The person") if study.advice else "")
+            ).rstrip(),
             (
                 "This report recomputes the SHA-256 of the kept module of each attempt, "
                 "of the final candidate, and of the archived `bundle.md` of each run. "

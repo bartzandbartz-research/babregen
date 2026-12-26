@@ -18,9 +18,9 @@ from studio import advice_reply, studio
 from test_regen_eval_drivers_lms import KEY, SMALL
 from walk_project import UNIT, controls, git, mutation, planned, project, run
 
-from babregen import load_spec, run_checks
+from babregen import load_spec, run_checks, state
 from babregen.limits import Limits
-from babregen.study import read_study
+from babregen.study import read_study, report_markdown
 from babregen.studyfacts import study_changes
 from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
 from babregen.walk import Answer, walk
@@ -317,3 +317,74 @@ def test_a_change_asked_singly_shows_the_advice_of_its_place(tmp_path, model):
     given = answers(root)["decision"]
     assert [d["answer"] for d in given][:1] == ["one by one"]
     assert [d.get("followed") for d in given] == [None, None, None, True]
+
+
+class Again(Person):
+    """Asks for a second answer where a question offers one, then answers."""
+
+    def ask(self, decision):
+        answer = super().ask(decision)
+        offered = [o["key"] for o in decision["options"]]
+        return Answer("again") if "again" in offered else answer
+
+
+def test_a_second_answer_is_asked_once_and_stored_beside_the_first(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    model.advice = [
+        advice_reply("gap"),
+        advice_reply("generator"),
+        advice_reply("gap"),  # the same at the gate
+        advice_reply("records"),  # another one for the failed rebuild
+    ]
+    person = Again(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    assert [body["seed"] for body in model.advised] == [1, 1, 2, 2]
+    gate, gate_again, _, coding_again = questions(person)
+    assert gate["second"] is None and gate["differ"] is None
+    assert gate["options"][-2]["label"] == ("ask the model a second time (about 1 min)")
+    assert (gate_again["differ"], coding_again["differ"]) == (False, True)
+    assert coding_again["second"]["answer"] == "records"
+    assert "again" not in [o["key"] for o in coding_again["options"]]
+    assert [a["n"] for a in answers(root)["advice"]] == [1, 1, 2, 2]
+    assert [d["followed"] for d in answers(root)["decision"]] == [True, True]
+    closing = person.lines[-1]
+    assert "You followed the advice in 2 of 2 questions." in closing
+    assert "asked for a second answer 2 times, and 1 differed." in closing
+    assert "do not show whether the advice was right" in closing
+    report = read_study(load_spec(root), root / "regen/runs/study")
+    assert (report.advice["followed"], report.advice["differ"]) == (2, 1)
+    text = report_markdown(report)
+    assert "The person followed the advice in 2 of 2 questions." in text
+    document = state.document(state.position(root))
+    assert document["results"]["advice"] == report.advice
+
+
+def test_a_change_asked_singly_can_get_an_advice_of_its_own(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+
+    class Singly(Person):
+        def ask(self, decision):
+            answer = super().ask(decision)
+            gate = decision["id"].startswith("gate")
+            if gate and len(decision["names"]) > 1:
+                return Answer("one by one")
+            if gate and decision["advice"].get("group") and decision["position"] == 1:
+                return Answer("again")
+            return answer
+
+    person = Singly(plan="1", gate="unknown", coding="records")
+    assert walk(root, person) == "done"
+    single = [q for q in questions(person) if "group" in q]
+    assert single[0]["options"][-2]["label"].startswith(
+        "ask the model about this change alone"
+    )
+    assert "group" not in single[1]["advice"]  # its own advice now
+    assert len(model.advised) == 3 and model.advised[-1]["seed"] == 1
+    closing = person.lines[-1]
+    # one by one is no answer, and only the change with an advice of its own counts
+    assert "You followed the advice in 0 of 2 questions" in closing
+    assert "answered otherwise in 1 and could not decide in 1." in closing

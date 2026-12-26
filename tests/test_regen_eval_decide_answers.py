@@ -11,7 +11,15 @@ import pytest
 
 from babregen._tools import ConfigurationError
 from babregen.decide.advice import Advice
-from babregen.decide.answers import FILE, Answers, add_advice, add_decision, read
+from babregen.decide.answers import (
+    FILE,
+    Answers,
+    add_advice,
+    add_decision,
+    count,
+    read,
+    said,
+)
 
 pytestmark = pytest.mark.regen
 
@@ -105,3 +113,35 @@ def test_an_advice_is_written_with_the_lines_it_names(tmp_path):
     } | facts | {"seconds": 94.2}
     unusable = read(tmp_path).advice["gate-calc-9"]
     assert (unusable["answer"], unusable["problem"]) == ("", "no JSON")
+
+
+def test_the_counts_take_the_first_advice_and_name_a_second_answer():
+    advice = {key: {"answer": "gap"} for key in "abcd"}
+    decisions = {
+        "a": {"answer": "gap", "followed": True},
+        "b": {"answer": "output", "followed": False},
+        "c": {"answer": "unknown"},
+        "d": {"answer": "one by one"},
+        "e": {"answer": "unknown"},  # no advice to follow
+    }
+    second = {"a": {"answer": "gap"}, "b": {"answer": "output"}, "c": {"answer": ""}}
+    counts = count(Answers(decisions, advice, second))
+    assert counts == {
+        "followed": 1,
+        "not_followed": 1,
+        "undecided": 1,
+        "second": 3,
+        "differ": 1,
+    }
+    assert said(counts) == (
+        "You followed the advice in 1 of 3 questions, answered otherwise in 1 and "
+        "could not decide in 1. You asked for a second answer 3 times, and 1 differed. "
+        "These counts do not show whether the advice was right."
+    )
+    once = counts | {"not_followed": 0, "undecided": 0, "second": 1, "differ": 0}
+    assert said(once, "The person") == (
+        "The person followed the advice in 1 of 1 question. The person asked for a "
+        "second answer once, and it did not differ. These counts do not show whether "
+        "the advice was right."
+    )
+    assert said(count(Answers({}, {}))) == ""

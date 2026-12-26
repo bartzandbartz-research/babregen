@@ -111,6 +111,24 @@ evaluations = [
 ]
 decisions = ["one-advice-counted"]
 
+[[intent]]
+id = "WALK-6"
+scope = "walk"
+invariant = """
+A question with a usable advice offers once to ask the model a second time, with the seed after
+that of the first advice; the reply is stored with n = 2 and the question asked again. A change
+that is asked singly and has no advice of its own offers to ask about it, and that advice is its
+first. The closing text says how often the advice was followed."""
+reason = """
+A second answer of the same model is weak support, so a person asks for it only where in doubt.
+An advice for several changes is counted only for a change that got its own, or it would be
+counted many times."""
+evaluations = [
+    "test_a_second_answer_is_asked_once_and_stored_beside_the_first",
+    "test_a_change_asked_singly_can_get_an_advice_of_its_own",
+]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

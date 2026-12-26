@@ -12,7 +12,7 @@ requests to the model and its replies lie beside it in ``advice.jsonl``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from babregen._tools import read_toml
@@ -20,7 +20,16 @@ from babregen.decide.advice import Advice
 from babregen.decide.words import ONE_BY_ONE
 from babregen.spec import toml_string
 
-__all__ = ["FILE", "LOG", "Answers", "add_advice", "add_decision", "read"]
+__all__ = [
+    "FILE",
+    "LOG",
+    "Answers",
+    "add_advice",
+    "add_decision",
+    "count",
+    "read",
+    "said",
+]
 
 FILE = "decisions.toml"
 """The name of the file of the answers, directly below the study directory."""
@@ -38,6 +47,8 @@ class Answers:
             of the question, in the order of the file.
         advice (Mapping[str, Mapping[str, object]]): The first advice (``n = 1``) by the
             id of the question.
+        second (Mapping[str, Mapping[str, object]]): The second answer of the model
+            (``n = 2``) by the id of the question.
 
     Examples:
         ```{python}
@@ -49,6 +60,7 @@ class Answers:
 
     decisions: Mapping[str, Mapping[str, object]]
     advice: Mapping[str, Mapping[str, object]]
+    second: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 
 
 def read(study: Path) -> Answers:
@@ -74,9 +86,12 @@ def read(study: Path) -> Answers:
     """
     path = study / FILE
     data = read_toml(path) if path.is_file() else {}
+    first, second = (
+        {str(b.get("id")): b for b in data.get("advice", []) if b.get("n") == n}
+        for n in (1, 2)
+    )
     return Answers(
-        {str(b.get("id")): b for b in data.get("decision", [])},
-        {str(b.get("id")): b for b in data.get("advice", []) if b.get("n") == 1},
+        {str(b.get("id")): b for b in data.get("decision", [])}, first, second
     )
 
 
@@ -197,6 +212,90 @@ def add_advice(
         "seconds": round(seconds, 1),
     }
     _append(study, "advice", block)
+
+
+def count(answers: Answers) -> dict[str, int]:
+    """How often the first advice was followed, and what a second answer said.
+
+    Args:
+        answers: The answers of a study, as `read` gives them.
+
+    Returns:
+        dict[str, int]: ``followed`` and ``not_followed`` answers, ``undecided`` (a
+            person who could not decide a question with a usable advice), ``second``
+            (the questions for which a second answer was asked) and ``differ`` (those
+            where it was another one).
+
+    Examples:
+        ```{python}
+        from babregen.decide.answers import Answers, count
+
+        print(count(Answers({"a": {"followed": True}}, {})))
+        ```
+    """
+    taken = [b.get("followed") for b in answers.decisions.values()]
+    return {
+        "followed": taken.count(True),
+        "not_followed": taken.count(False),
+        "undecided": sum(
+            b.get("answer") == "unknown"
+            and bool(answers.advice.get(i, {}).get("answer"))
+            for i, b in answers.decisions.items()
+        ),
+        "second": len(answers.second),
+        "differ": sum(
+            bool(b.get("answer"))
+            and b["answer"] != answers.advice.get(i, {}).get("answer")
+            for i, b in answers.second.items()
+        ),
+    }
+
+
+def said(counts: Mapping[str, int], who: str = "You") -> str:
+    """The counts of `count` as sentences, or ``""`` if no advice could be followed.
+
+    Args:
+        counts: As `count` gives them.
+        who: Who answered, the subject of the sentences.
+
+    Returns:
+        str: What `who` did with the advice, and that this does not show whether the
+            advice was right.
+
+    Examples:
+        ```{python}
+        from babregen.decide.answers import said
+
+        counts = {"followed": 2, "not_followed": 1, "undecided": 0, "second": 0,
+                  "differ": 0}
+        print(said(counts))
+        ```
+    """
+    followed, not_followed = counts["followed"], counts["not_followed"]
+    undecided, second, differ = counts["undecided"], counts["second"], counts["differ"]
+    total = followed + not_followed + undecided
+    if not total:
+        return ""
+    questions = "questions" if total > 1 else "question"
+    parts = [f"followed the advice in {followed} of {total} {questions}"]
+    if not_followed:
+        parts.append(f"answered otherwise in {not_followed}")
+    if undecided:
+        parts.append(f"could not decide in {undecided}")
+    listed = " and ".join(filter(None, [", ".join(parts[:-1]), parts[-1]]))
+    lines = [f"{who} {listed}."]
+    if second == 1:
+        lines.append(
+            f"{who} asked for a second answer once, and it "
+            + ("differed." if differ else "did not differ.")
+        )
+    elif second:
+        lines.append(
+            f"{who} asked for a second answer {second} times, and "
+            f"{differ or 'none'} differed."
+        )
+    lines.append("These counts do not show whether the advice was right.")
+    return " ".join(lines)
 
 
 def _value(value: object) -> str:

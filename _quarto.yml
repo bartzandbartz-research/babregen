@@ -474,6 +474,10 @@ website:
                     file: docs/reference/decide.answers.add_decision.qmd
                   - text: "add_advice"
                     file: docs/reference/decide.answers.add_advice.qmd
+                  - text: "count"
+                    file: docs/reference/decide.answers.count.qmd
+                  - text: "said"
+                    file: docs/reference/decide.answers.said.qmd
                   - text: "LOG"
                     file: docs/reference/decide.answers.LOG.qmd
               - section: "decide.words"
@@ -878,6 +882,8 @@ quartodoc:
         - decide.answers.read
         - decide.answers.add_decision
         - decide.answers.add_advice
+        - decide.answers.count
+        - decide.answers.said
         - decide.answers.LOG
         - decide.words.Term
         - decide.words.names

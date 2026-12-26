@@ -49,6 +49,19 @@ depends_on = [
 evaluations = ["tests/test_regen_eval_study.py"]
 unit_tests = []
 
+[[intent]]
+id = "STU-33"
+scope = "read_study, Study.advice"
+invariant = """
+Study.advice holds the counts of babregen.decide.answers.count, and the limits of the report say
+in words how often the person followed the advice of the model and that this does not show
+whether the advice was right."""
+reason = """
+A reader of the judgements must know that a model proposed them and how often the proposal was
+taken."""
+evaluations = ["test_the_report_says_how_often_the_advice_was_followed"]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

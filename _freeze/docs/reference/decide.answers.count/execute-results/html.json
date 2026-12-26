@@ -1,0 +1,12 @@
+{
+  "hash": "e5110559a1c9a7d5491c344203b03e31",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.count\n---\n\n\n\n```python\ndecide.answers.count(answers)\n```\n\nHow often the first advice was followed, and what a second answer said.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                         | Description                                   | Default    |\n|---------|----------------------------------------------|-----------------------------------------------|------------|\n| answers | [Answers](`babregen.decide.answers.Answers`) | The answers of a study, as `read` gives them. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                         | Description                                                                                                                                                                                                                                               |\n|--------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [int](`int`)\\] | dict[str, int]: ``followed`` and ``not_followed`` answers, ``undecided`` (a person who could not decide a question with a usable advice), ``second`` (the questions for which a second answer was asked) and ``differ`` (those where it was another one). |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b8e512b9 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.answers import Answers, count\n\nprint(count(Answers({\"a\": {\"followed\": True}}, {})))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{'followed': 1, 'not_followed': 0, 'undecided': 0, 'second': 0, 'differ': 0}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.count_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

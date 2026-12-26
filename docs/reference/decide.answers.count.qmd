@@ -1,0 +1,27 @@
+# decide.answers.count { #babregen.decide.answers.count }
+
+```python
+decide.answers.count(answers)
+```
+
+How often the first advice was followed, and what a second answer said.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                         | Description                                   | Default    |
+|---------|----------------------------------------------|-----------------------------------------------|------------|
+| answers | [Answers](`babregen.decide.answers.Answers`) | The answers of a study, as `read` gives them. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                         | Description                                                                                                                                                                                                                                               |
+|--------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [int](`int`)\] | dict[str, int]: ``followed`` and ``not_followed`` answers, ``undecided`` (a person who could not decide a question with a usable advice), ``second`` (the questions for which a second answer was asked) and ``differ`` (those where it was another one). |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.answers import Answers, count
+
+print(count(Answers({"a": {"followed": True}}, {})))
+```
