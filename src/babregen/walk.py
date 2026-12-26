@@ -672,7 +672,7 @@ class _Walk:
             many = _question(
                 "units",
                 "plan",
-                "Which units? Type their numbers with spaces between them.",
+                "Which units?",
                 _numbered(*(_short(u) for u in every)),
             )
             picked = self.ask(many | {"multiple": True})

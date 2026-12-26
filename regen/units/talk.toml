@@ -15,7 +15,8 @@ id = "TALK-1"
 scope = "Terminal"
 invariant = """
 A question is asked with its evidence and numbered choices, and another answer is asked again.
-A question that needs a reason asks for one line. End of input, Ctrl-C and a standard input
+A question that needs a reason asks for one line, and a question that takes several choices
+says how to type them. End of input, Ctrl-C and a standard input
 that is no terminal leave the question open. A headline is printed once."""
 reason = """
 The terminal is the basic interface. A free text that is read as a command, or an answer taken

@@ -51,8 +51,13 @@ def test_a_judgement_asks_for_a_reason_in_one_line():
 
 
 def test_several_numbers_answer_a_question_that_takes_several():
-    view, _ = terminal("2 1 2")
+    hint = "Type their numbers with spaces between them."
+    view, out = terminal("2 1 2")
     assert view.ask(QUESTION | {"multiple": True}).picked == ("equivalent", "gap")
+    assert hint in out.getvalue()
+    view, out = terminal("1")
+    view.ask(QUESTION)
+    assert hint not in out.getvalue()  # one choice needs no such hint
 
 
 def test_end_of_input_leaves_the_question_open():

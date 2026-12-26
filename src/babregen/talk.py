@@ -171,6 +171,8 @@ class Terminal:
         for number, option in enumerate(options, 1):
             hint = f": {option['hint']}" if option.get("hint") else ""
             self._print(_wrapped(f"  {number}  {option['label']}{hint}"))
+        if decision.get("multiple"):
+            self._print("Type their numbers with spaces between them.")
         if not self.interactive:
             self._print(
                 "This needs your answer, and there is no terminal to type it into. "
