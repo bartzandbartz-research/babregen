@@ -30,7 +30,8 @@ scope = "position, Position, PLACES"
 invariant = """
 The place is derived from the files and git alone, in the order of PLACES: setup while the
 records need a command, plan until plan and protocol record are committed, then controls,
-mutation, rebuilds under the stopping rule, rescore, archive, advice, gate, coding and done. The
+mutation, rebuilds under the stopping rule, rescore, archive, advice, gate, coding, the
+places of the suggestions, recheck and done. The
 place advice lasts while an open question has no first advice; a change that is asked singly
 has that of its place. Where no model can advise (advises is false) there is no place advice.
 A control

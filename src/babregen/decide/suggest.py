@@ -843,7 +843,7 @@ def unscored(
     study: Path,
     decisions: Mapping[str, Mapping[str, object]],
     suggestions: Mapping[str, Mapping[str, object]],
-) -> list[runs.Run]:
+) -> list[tuple[str, str, runs.Run]]:
     """The accepted rebuilds that are not scored against the accepted evaluations.
 
     Args:
@@ -853,8 +853,8 @@ def unscored(
         suggestions: The suggestions of the study, as `pending` takes them.
 
     Returns:
-        list[babregen.decide.runs.Run]: The rebuilds of each unit that got an accepted
-            evaluation, without those that ``recheck/`` judged against the unit as it is
+        list[tuple[str, str, babregen.decide.runs.Run]]: The unit, the bundle and the run
+            of each rebuild of a unit that got an accepted evaluation, without those that ``recheck/`` judged against the unit as it is
             committed now.
 
     Raises:
@@ -878,11 +878,13 @@ def unscored(
     made = []
     for unit in sorted(units):
         for run in _accepted_runs(study, unit):
+            inputs = read_toml(run.path / "run.toml").get("inputs", {})
+            bundle = str(inputs.get("bundle", "full"))
             record = study / "recheck" / run.path.name / "run.toml"
             if record.is_file():
-                judged = read_toml(record)["inputs"]
-                now = base_inputs(spec.root, "HEAD", unit, judged["bundle"]).bundle
-                if judged["bundle_sha256"] == hashlib.sha256(now.encode()).hexdigest():
+                now = base_inputs(spec.root, "HEAD", unit, bundle).bundle
+                judged = read_toml(record)["inputs"]["bundle_sha256"]
+                if judged == hashlib.sha256(now.encode()).hexdigest():
                     continue
-            made.append(run)
+            made.append((unit, bundle, run))
     return made

@@ -85,3 +85,15 @@ kind = "code"
 ref = "src/babregen/state.py"
 kind = "code"
 note = "counts"
+
+[[intent]]
+id = "ACC-5"
+scope = "numbers, text"
+invariant = """
+For each unit with rebuilds in recheck/ the account says how many of them still pass.
+The counts of the study stay those of its runs."""
+reason = """
+The reader must see whether the closed gaps changed a verdict, without losing the
+result of the study as it was."""
+evaluations = ["test_the_account_says_how_many_accepted_rebuilds_still_pass"]
+decisions = ["suggestions-close-the-loop"]

@@ -57,6 +57,7 @@ from babregen.decide.answers import (
 )
 from babregen.decide.answers import read as read_answers
 from babregen.decide.items import advised
+from babregen.decide.runs import candidate_file
 from babregen.decide.words import AGAIN_HINT, CASE_HINT, NOTED, ONE_BY_ONE
 from babregen.drivers import lms
 from babregen.drivers.chat import Session, SessionAborted
@@ -1206,6 +1207,47 @@ class _Walk:
             "account.svg the chart and account.json every number.",
             account={"text": said},
         )
+
+    def recheck(self) -> bool:
+        """Score the accepted rebuilds against the evaluations as they are now."""
+        ui, spec = self.found.ui, self.found.spec
+        assert ui is not None and ui.plan is not None and spec is not None
+        study = self.root / ui.study_dir
+        stored = read_answers(study)
+        self.tell(
+            "Scoring every accepted rebuild of the units that got a new test once more, "
+            "to see whether it still passes."
+        )
+        timeout = ui.plan.generator and ui.plan.generator.score_timeout
+        written = []
+        for unit, bundle, run in suggest.unscored(
+            spec, study, stored.decisions, stored.suggestions
+        ):
+            assert run.final is not None
+            candidate = candidate_file(run, run.final.n)
+            assert candidate is not None
+            out = study / "recheck" / run.path.name
+            shutil.rmtree(out, ignore_errors=True)
+            with contextlib.redirect_stdout(io.StringIO()):
+                score(
+                    spec,
+                    spec.units[unit],
+                    candidate,
+                    base="HEAD",
+                    python=None,
+                    timeout=timeout or DEFAULT_TIMEOUT,
+                    out=out,
+                    bundle=bundle,
+                )
+            written += [
+                str(p.relative_to(self.root)) for p in out.rglob("*") if p.is_file()
+            ]
+        _git.commit(
+            self.root,
+            written,
+            f"chore(study): the rebuilds against the new tests, {ui.study}",
+        )
+        return True
 
     def done(self) -> bool:
         self._account("The study is complete, and this is its account.")

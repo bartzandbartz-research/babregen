@@ -155,3 +155,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/decide/suggest.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

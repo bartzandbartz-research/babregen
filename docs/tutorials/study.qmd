@@ -369,3 +369,9 @@ You then accept each suggestion or not. An accepted one is one commit, made only
 they were. You take it back with `git revert`. The suggestions come from `mistral-5-nano`; on a
 machine that cannot hold it, `babregen` says so and suggests nothing.
 \n
+
+After the last suggestion, every accepted rebuild of a unit with a new test is scored once
+more, into `recheck/` of the study directory. The account then says in one sentence how many
+of them still pass. A rebuild that now fails shows that the gap was real; the counts of the
+study stay as they are.
+\n

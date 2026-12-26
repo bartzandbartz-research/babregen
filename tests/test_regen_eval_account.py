@@ -22,6 +22,7 @@ from walk_project import (
     mutation,
     planned,
     project,
+    put,
     rescored,
     run,
 )
@@ -181,3 +182,19 @@ def test_the_fourth_kind_of_failure_is_counted_and_not_asked(tmp_path):
     _, n = made(root)
     assert n["failures"][0]["not_asked"] == {"kinds": 1, "runs": 1}
     assert "1 more kind with 1 run was not judged" in text(n)
+
+
+def test_the_account_says_how_many_accepted_rebuilds_still_pass(tmp_path):
+    root = finished(tmp_path)
+    for name, accepted in (("a", "true"), ("b", "false"), ("c", "false")):
+        put(
+            root,
+            f"regen/runs/study/recheck/{name}/run.toml",
+            f'unit = "core.calc"\naccepted = {accepted}\n',
+        )
+    _, n = made(root)
+    assert n["recheck"] == [{"unit": "samplepkg.core.calc", "rebuilds": 3, "passed": 1}]
+    assert (
+        "Against the new evaluations, 1 of 3 accepted rebuilds of core.calc still pass. "
+        "The other 2 show that gaps were real."
+    ) in text(n)

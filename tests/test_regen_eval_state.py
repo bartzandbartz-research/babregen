@@ -109,7 +109,7 @@ def test_the_answers_lead_through_account_improve_and_suggestions(tmp_path):
     assert place(root) == "improve"
     append(
         f'[[suggestion]]\nid = "suggest-{gate["id"]}"\nfor = "{gate["id"]}"\n'
-        f'unit = "{UNIT}"\nproblem = ""\nnotices = ["M001"]\n'
+        f'unit = "{UNIT}"\nkind = "evaluation"\nproblem = ""\nnotices = ["M001"]\n'
     )
     assert place(root) == "suggestions"
     append(f'[[decision]]\nid = "suggest-{gate["id"]}"\nanswer = "leave"\n')

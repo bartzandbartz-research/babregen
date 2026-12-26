@@ -307,6 +307,20 @@ def _suggestions(stored: Answers) -> dict[str, object]:
     }
 
 
+def _rechecked(study: Path, ui: UiConfig) -> list[dict]:
+    """How many accepted rebuilds of each unit pass the evaluations that were added."""
+    assert ui.plan is not None
+    found: dict[str, list[bool]] = {}
+    for record in sorted(study.glob("recheck/*/run.toml")):
+        data = read_toml(record)
+        found.setdefault(str(data.get("unit")), []).append(data.get("accepted") is True)
+    return [
+        {"unit": unit, "rebuilds": len(listed), "passed": sum(listed)}
+        for unit in ui.plan.units
+        if (listed := found.get(unit.split(".", 1)[-1]))
+    ]
+
+
 def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, object]:
     """Every number of a finished study, as ``account.json`` holds it.
 
@@ -317,8 +331,9 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
 
     Returns:
         dict[str, object]: What `counts` gives, with the answers at each unit, the
-            ``comparisons`` of arms, the ``failures`` of each unit, the ``suggestions``
-            and the ``checks``.
+            ``comparisons`` of arms, the ``failures`` of each unit, the ``suggestions``,
+            the ``recheck`` of accepted rebuilds against new evaluations and the
+            ``checks``.
 
     Raises:
         ConfigurationError: If a run directory or a file of the study cannot be read.
@@ -363,6 +378,7 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         "mutation": _judged(made["mutation"], read(study)),  # type: ignore[arg-type]
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
         "suggestions": _suggestions(read(study)),
+        "recheck": _rechecked(study, ui),
         "failures": _failures(study, facts, ui, made["units"]),  # type: ignore[arg-type]
         "checks": {
             "scored_again": len(facts.kept),
@@ -519,8 +535,9 @@ def _failed(n: Mapping) -> list[str]:
 def _suggested(n: Mapping) -> list[str]:
     """What became of the suggestions, or nothing if the model made none."""
     s = n["suggestions"]
+    still = [_still(r) for r in n["recheck"]]
     if not s["made"]:
-        return []
+        return still
     lines = [
         (
             f"A model wrote {_many(s['made'], 'suggestion')} for your answers. You accepted "
@@ -538,7 +555,24 @@ def _suggested(n: Mapping) -> list[str]:
         + f": {o['problem'] or 'babregen check did not allow it'}."
         for o in s["open"]
     ]
-    return lines
+    return lines + still
+
+
+def _still(r: Mapping) -> str:
+    """The sentence about the accepted rebuilds of one unit and the new evaluations."""
+    total, failed = r["rebuilds"], r["rebuilds"] - r["passed"]
+    said = (
+        f"Against the new evaluations, {r['passed']} of {total} accepted "
+        f"rebuild{'' if total == 1 else 's'} of {short_name(r['unit'])} still "
+        f"pass{'es' if total == 1 else ''}."
+    )
+    if failed:
+        said += (
+            " The other one shows that a gap was real."
+            if failed == 1
+            else f" The other {failed} show that gaps were real."
+        )
+    return said
 
 
 def _next(n: Mapping, study: str) -> list[str]:

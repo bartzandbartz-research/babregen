@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import io
+import json
 import shutil
 import signal
 import threading
@@ -847,3 +848,28 @@ def test_a_machine_without_the_default_model_suggests_nothing(
     assert walk(root, person) == "done", person.lines[-3:]
     assert any("so I suggest no change" in line for line in person.lines)
     assert model.suggested == []
+
+
+def test_accepted_rebuilds_are_scored_against_the_new_evaluations(tmp_path, model):
+    root = limited(tmp_path, model)
+    unlimited = LIMITED.replace('        raise ValueError("too large")', "        pass")
+    model.modules = [LIMITED, unlimited, LIMITED.replace("a + b", "a - b")]
+    person = Person(
+        plan="1", gate="gap", coding="generator", after="1", suggest="accept"
+    )
+    assert walk(root, person) == "done", person.lines[-3:]
+    study = root / "regen/runs/study"
+    before = json.loads((study / "account.json").read_text())
+    assert before["recheck"] == [{"unit": UNIT, "rebuilds": 2, "passed": 1}]
+    # the counts of the study stay
+    assert before["units"][0]["outcomes"] == [True, True, False]
+    assert len(list((study / "recheck").iterdir())) == 2
+    said = (study / "account.md").read_text()
+    assert (
+        "Against the new evaluations, 1 of 2 accepted rebuilds of core.calc still pass. "
+        "The other one shows that a gap was real."
+    ) in said
+    assert git(root, "status", "--porcelain") == ""
+    head = git(root, "rev-parse", "HEAD")
+    assert walk(root, Person()) == "done"
+    assert git(root, "rev-parse", "HEAD") == head

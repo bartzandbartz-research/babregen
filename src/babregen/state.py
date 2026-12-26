@@ -29,7 +29,7 @@ from babregen._tools import ConfigurationError, read_toml, write_atomic
 from babregen.account import counts
 from babregen.decide.answers import Answers, read
 from babregen.decide.items import coding_items, gate_items
-from babregen.decide.suggest import GO, pending
+from babregen.decide.suggest import GO, pending, unscored
 from babregen.limits import next_run
 from babregen.spec import RegenSpec, SpecError, load_spec
 from babregen.start import next_step
@@ -68,6 +68,7 @@ PLACES = (
     "account",
     "improve",
     "suggestions",
+    "recheck",
     "done",
 )
 """The places of the walk in their order. `position` never gives ``model``: whether a model
@@ -274,6 +275,9 @@ def position(root: Path, *, advises: bool = True) -> Position:
     if found := _suggesting(stored, listed, advises):
         place, headline, items = found
         return at(place, headline, items=items)
+    if due := unscored(spec, study, answers, stored.suggestions):
+        names = tuple(run.path.name for _, _, run in due)
+        return at("recheck", "Next: score the accepted rebuilds again.", names=names)
     return at("done", "The study is complete.")
 
 

@@ -17,9 +17,9 @@ The accepted rebuilds that are not scored against the accepted evaluations.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                               | Description                                                                                                                                                                |
-|--------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`)\] | list[babregen.decide.runs.Run]: The rebuilds of each unit that got an accepted evaluation, without those that ``recheck/`` judged against the unit as it is committed now. |
+| Name   | Type                                                                                                                               | Description                                                                                                                                                                                                                  |
+|--------|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`), [runs](`babregen.decide.runs`).[Run](`babregen.decide.runs.Run`)\]\] | list[tuple[str, str, babregen.decide.runs.Run]]: The unit, the bundle and the run of each rebuild of a unit that got an accepted evaluation, without those that ``recheck/`` judged against the unit as it is committed now. |
 
 ## Raises {.doc-section .doc-section-raises}
 

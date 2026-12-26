@@ -31,6 +31,7 @@ depends_on = [
     "babregen.decide.advice",
     "babregen.decide.answers",
     "babregen.decide.items",
+    "babregen.decide.runs",
     "babregen.decide.suggest",
     "babregen.decide.words",
     "babregen.drivers.chat",
@@ -339,4 +340,16 @@ evaluations = [
   "test_a_suggestion_shows_the_sentence_that_stands_now",
   "test_a_machine_without_the_default_model_suggests_nothing",
 ]
+decisions = ["suggestions-close-the-loop"]
+
+[[intent]]
+id = "WALK-17"
+scope = "walk"
+invariant = """
+After the last suggestion every accepted rebuild of a unit that got a new evaluation is
+judged once more into recheck/ of the study directory, and the result is committed. A rebuild
+is judged again only if its bundle has changed."""
+reason = """
+A gap is shown to be real if a rebuild that passed before fails the new evaluation."""
+evaluations = ["test_accepted_rebuilds_are_scored_against_the_new_evaluations"]
 decisions = ["suggestions-close-the-loop"]
