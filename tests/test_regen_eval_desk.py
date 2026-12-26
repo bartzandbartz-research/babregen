@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
+import io
 import shutil
 import signal
 import subprocess
+import sys
+import threading
 
 import pytest
 
-from babregen.desk import compare_in_code, open_in_code, stop_like_ctrl_c
+from babregen.desk import call_later, compare_in_code, open_in_code, stop_like_ctrl_c
 
 pytestmark = pytest.mark.regen
 
@@ -58,3 +61,60 @@ def test_an_ignored_signal_stays_ignored():
         restore()
     finally:
         signal.signal(signal.SIGHUP, before)
+
+
+class Clock:
+    """A fake of `threading.Timer`: the time passes only when the test says so."""
+
+    def __init__(self) -> None:
+        self.due: list[Clock] = []
+
+    def __call__(self, wait, function, arguments):
+        self.wait, self.function, self.arguments = wait, function, arguments
+        self.cancelled = False
+        return self
+
+    def start(self) -> None:
+        self.due.append(self)
+
+    def cancel(self) -> None:
+        self.cancelled = True
+
+    def reach(self, seconds: float) -> None:
+        for one in self.due:
+            if seconds >= one.wait and not one.cancelled:
+                one.function(*one.arguments)
+
+
+def test_the_person_is_called_once_after_a_minute_without_an_answer(monkeypatch):
+    started, clock = [], Clock()
+    monkeypatch.setattr(threading, "Timer", clock)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(shutil, "which", lambda name: "/bin/osascript")
+    monkeypatch.setattr(subprocess, "run", lambda c, **kw: started.append(c))
+    out = io.StringIO()
+    call_later('a "quoted" question waits', out)
+    clock.reach(59)
+    assert not started and not out.getvalue()
+    clock.reach(60)
+    (command,) = started
+    assert command[0] == "/bin/osascript" and command[-1] == 'a "quoted" question waits'
+    assert not any(
+        "quoted" in part for part in command[:-1]
+    )  # never part of the script
+    assert out.getvalue() == "\a"
+    call_later("answered in time", out).cancel()
+    clock.due = clock.due[-1:]
+    clock.reach(3600)
+    assert len(started) == 1
+
+
+def test_without_osascript_the_bell_alone_calls(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(threading, "Timer", clock)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(subprocess, "run", pytest.fail)
+    out = io.StringIO()
+    call_later("a question waits", out)
+    clock.reach(60)
+    assert out.getvalue() == "\a"

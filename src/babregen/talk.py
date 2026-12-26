@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-from babregen.desk import open_in_code
+from babregen.desk import call_later, open_in_code
 from babregen.walk import (
     Answer,
     advice_said,
@@ -85,6 +85,7 @@ class Terminal:
         self.read = read
         self.out = out or sys.stdout  # kept: the walk redirects stdout while it scores
         self.interactive = sys.stdin.isatty() if interactive is None else interactive
+        self.project = ""
         self.headline = ""
         self.running: dict | None = None
         self.drawn = 0
@@ -117,6 +118,7 @@ class Terminal:
     def show(self, state: dict[str, object]) -> None:
         """Print the headline if it is new, and keep the running line current."""
         headline = str(state["headline"])
+        self.project = str(state.get("project") or self.project)
         running = state.get("running")
         if running is None:
             self.running = None
@@ -175,11 +177,14 @@ class Terminal:
                 "Type babregen in a terminal."
             )
             return None
+        due = call_later(f"{self.project}: a question waits for you.", self.out)
         try:
             return self._answer(decision, options)
         except (EOFError, KeyboardInterrupt):
             self._print("\nThe question stays open. Type babregen to be asked again.")
             return None
+        finally:
+            due.cancel()
 
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))

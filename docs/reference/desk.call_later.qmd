@@ -1,0 +1,34 @@
+# desk.call_later { #babregen.desk.call_later }
+
+```python
+desk.call_later(text, out)
+```
+
+Call the person if a question waits for 60 seconds.
+
+The call is the bell of the terminal and, on macOS, one notification. Cancel what is
+returned as soon as the question has its answer.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                      | Description                          | Default    |
+|--------|---------------------------|--------------------------------------|------------|
+| text   | [str](`str`)              | The sentence of the notification.    | _required_ |
+| out    | [TextIO](`typing.TextIO`) | Where the bell of the terminal goes. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                | Description                                                        |
+|--------|-----------------------------------------------------|--------------------------------------------------------------------|
+|        | [threading](`threading`).[Timer](`threading.Timer`) | threading.Timer: The call that is due; ``cancel()`` takes it back. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+
+from babregen.desk import call_later
+
+due = call_later("demo: a question waits for you.", sys.stdout)
+due.cancel()  # the answer came in time
+```

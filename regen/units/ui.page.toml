@@ -17,7 +17,8 @@ scope = "Page, run"
 invariant = """
 The answers given on the page leave the same decisions.toml as the same answers in the terminal.
 The first answer to a question counts; a second one, one to another question and one that
-walk.check refuses change nothing."""
+walk.check refuses change nothing. While a question waits a call is due (desk.call_later), and
+the answer takes it back."""
 reason = """
 Several tabs may be open, and a person must not get another study from the page."""
 evaluations = [

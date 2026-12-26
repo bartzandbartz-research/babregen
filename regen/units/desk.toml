@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-What belongs to the machine at which the person sits: a file is opened in VS Code, and a closed
-terminal stops babregen as Ctrl-C does."""
+What belongs to the machine at which the person sits: a file is opened in VS Code, the person
+is called when a question waits, and a closed terminal stops babregen as Ctrl-C does."""
 pace = "slow"
-public = ["HELD", "compare_in_code", "open_in_code", "stop_like_ctrl_c"]
+public = ["HELD", "call_later", "compare_in_code", "open_in_code", "stop_like_ctrl_c"]
 depends_on = []
 evaluations = ["tests/test_regen_eval_desk.py"]
 unit_tests = []
@@ -37,6 +37,22 @@ evaluations = [
     "test_an_ignored_signal_stays_ignored",
 ]
 decisions = ["walk-to-the-next-decision", "one-page-is-a-second-view"]
+
+[[intent]]
+id = "DESK-3"
+scope = "call_later"
+invariant = """
+A question that has no answer after 60 seconds calls the person once: the bell of the terminal
+and, on macOS, one notification, whose text is an argument of osascript and never part of its
+script. A question that is answered before that calls nobody."""
+reason = """
+A study asks its questions after hours of work. A call at once would sound for every question
+of a person who sits at the screen."""
+evaluations = [
+    "test_the_person_is_called_once_after_a_minute_without_an_answer",
+    "test_without_osascript_the_bell_alone_calls",
+]
+decisions = ["one-page-is-a-second-view"]
 
 [[consumers]]
 ref = "src/babregen/_git.py"

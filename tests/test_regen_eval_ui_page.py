@@ -79,6 +79,16 @@ def test_the_page_and_the_terminal_are_one_walk(tmp_path, model, monkeypatch):
 
 def test_a_question_takes_one_answer_and_checks_it(tmp_path, model, monkeypatch):
     root = study(tmp_path / "demo")
+    calls = []
+
+    class Due:
+        def __init__(self, text, out):
+            calls.append(text)
+
+        def cancel(self):
+            calls.append("cancelled")
+
+    monkeypatch.setattr(page, "call_later", Due)
 
     def answers(client):
         client.answer(client.asked("plan"), "1")
@@ -99,6 +109,8 @@ def test_a_question_takes_one_answer_and_checks_it(tmp_path, model, monkeypatch)
         "decision"
     ]
     assert (block["answer"], block["reason"]) == ("gap", "first")
+    waiting = "samplepkg: a question waits for you."
+    assert calls[:4] == [waiting, "cancelled", waiting, "cancelled"]
 
 
 def test_a_closed_tab_changes_nothing_and_the_end_is_a_question(

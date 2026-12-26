@@ -262,6 +262,14 @@ def test_the_version_and_the_module_entry_point(tmp_path):
         )
 
 
+def test_the_page_stays_small():
+    """The page replaced an interface that had grown large: with `desk`, it stays below
+    2,000 lines."""
+    files = [SRC / "desk.py", *(SRC / "ui").rglob("*")]
+    counted = [f for f in files if f.suffix in (".py", ".js", ".css", ".html")]
+    assert sum(len(f.read_text(encoding="utf-8").splitlines()) for f in counted) <= 2000
+
+
 def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     help_text = build_parser().format_help()
     names = re.search(r"\{([\w,-]+)\}", help_text)[1].split(",")

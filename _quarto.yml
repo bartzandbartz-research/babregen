@@ -220,6 +220,8 @@ website:
                 file: docs/reference/ui.server.start.qmd
               - text: "HELD"
                 file: docs/reference/desk.HELD.qmd
+              - text: "call_later"
+                file: docs/reference/desk.call_later.qmd
               - text: "compare_in_code"
                 file: docs/reference/desk.compare_in_code.qmd
               - text: "advice_said"
@@ -735,6 +737,7 @@ quartodoc:
         - ui.server.start
         - desk.HELD
         - desk.compare_in_code
+        - desk.call_later
         - walk.advice_said
         - walk.second_said
         - walk.progress_said

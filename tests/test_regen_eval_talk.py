@@ -135,3 +135,23 @@ def test_a_second_answer_is_shown_below_the_first():
     view, out = terminal("1")
     view.ask(QUESTION | {"advice": advice, "second": second, "differ": None})
     assert "The model gave no usable second answer." in out.getvalue()
+
+
+def test_a_question_that_waits_has_a_call_that_the_answer_takes_back(monkeypatch):
+    calls = []
+
+    class Due:
+        def __init__(self, text, out):
+            calls.append(text)
+
+        def cancel(self):
+            calls.append("cancelled")
+
+    monkeypatch.setattr("babregen.talk.call_later", Due)
+    view, _ = terminal("1")
+    view.show({"headline": "Model loaded.", "project": "samplepkg"})
+    view.ask(QUESTION)
+    assert calls == ["samplepkg: a question waits for you.", "cancelled"]
+    view, _ = terminal(interactive=False)
+    view.ask(QUESTION)
+    assert len(calls) == 2  # nobody can answer, so nobody is called

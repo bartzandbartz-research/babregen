@@ -73,6 +73,17 @@ Two answers of one model are no two opinions."""
 evaluations = ["test_a_second_answer_is_shown_below_the_first"]
 decisions = ["one-advice-counted"]
 
+[[intent]]
+id = "TALK-5"
+scope = "Terminal"
+invariant = """
+While a person can answer a question, a call is due (babregen.desk.call_later); the answer takes
+it back. Without a terminal nothing is due."""
+reason = """
+The terminal and the page call a person by the same rule."""
+evaluations = ["test_a_question_that_waits_has_a_call_that_the_answer_takes_back"]
+decisions = ["one-page-is-a-second-view"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

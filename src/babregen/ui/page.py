@@ -27,7 +27,7 @@ from typing import TextIO
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from babregen.desk import open_in_code, stop_like_ctrl_c
+from babregen.desk import call_later, open_in_code, stop_like_ctrl_c
 from babregen.ui.server import start
 from babregen.walk import Answer, busy, check, walk
 
@@ -117,8 +117,13 @@ class Page:
             }
         with contextlib.suppress(OSError):
             print("A question waits on the page.", file=self.out, flush=True)
-        while (answer := self._given) is None:
-            time.sleep(0.1)
+        project = self._state.get("project", "")
+        due = call_later(f"{project}: a question waits for you.", self.out)
+        try:
+            while (answer := self._given) is None:
+                time.sleep(0.1)
+        finally:
+            due.cancel()
         with self._lock:
             self._state = self._state | {"decision": None}
         labels = {o["key"]: o["label"] for o in decision["options"]}  # type: ignore[attr-defined]

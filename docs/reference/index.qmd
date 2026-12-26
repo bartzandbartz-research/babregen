@@ -75,6 +75,7 @@ Where a study stands and what comes next.
 | [ui.server.start](ui.server.start.qmd#babregen.ui.server.start) | A server of `page` that runs in a thread of its own. |
 | [desk.HELD](desk.HELD.qmd#babregen.desk.HELD) | The signals that stop babregen; `_git.commit` holds them back while it commits. |
 | [desk.compare_in_code](desk.compare_in_code.qmd#babregen.desk.compare_in_code) | Show the difference of two files in VS Code. |
+| [desk.call_later](desk.call_later.qmd#babregen.desk.call_later) | Call the person if a question waits for 60 seconds. |
 | [walk.advice_said](walk.advice_said.qmd#babregen.walk.advice_said) | The advice of the model as a person reads it, with the number of its choice. |
 | [walk.second_said](walk.second_said.qmd#babregen.walk.second_said) | What the second answer of the model says beside its first. |
 | [walk.progress_said](walk.progress_said.qmd#babregen.walk.progress_said) | How far what runs now has come. |
