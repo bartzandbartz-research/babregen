@@ -60,7 +60,8 @@ the records, and the fold *The whole case* holds everything else.
 Each button says below its words what the choice means and what babregen does with it. No
 button is chosen for you. Click the answer that you find right. A judgement then asks
 why, in one line. Type it and press *Answer*. An answer that was taken cannot be changed on
-the page. If several tabs are open, the first answer counts.
+the page: the sentence that follows it says which block of `decisions.toml` to delete, so that
+the question is asked again. If several tabs are open, the first answer counts.
 
 *ask the model a second time* lets you see whether the model says the same again. It takes a
 few minutes.

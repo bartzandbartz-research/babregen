@@ -48,7 +48,7 @@ from babregen.decide.answers import count as count_followed
 from babregen.decide.answers import read as read_answers
 from babregen.decide.answers import said as said_followed
 from babregen.decide.items import advised
-from babregen.decide.words import AGAIN_HINT, CASE_HINT, ONE_BY_ONE
+from babregen.decide.words import AGAIN_HINT, CASE_HINT, NOTED, ONE_BY_ONE
 from babregen.drivers import lms
 from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
@@ -1018,6 +1018,11 @@ class _Walk:
             answer.reason,
             decided_by=_git.run(self.root, "config", "user.name").stdout.strip(),
             decided_at=utc_now(),
+        )
+        self.tell(
+            f"{NOTED[answer.choice]}, in {ui.study_dir}/{ANSWERS}; to change your "
+            f'answer, delete the block with id "{item["id"]}" there, and babregen asks '
+            "you again."
         )
         if len(self.found.items) == 1 and answer.choice != ONE_BY_ONE:
             self.commit_answers()

@@ -18,6 +18,7 @@ __all__ = [
     "CATEGORIES",
     "CODING",
     "GATE",
+    "NOTED",
     "ONE_BY_ONE",
     "ONE_BY_ONE_HINT",
     "VERDICTS",
@@ -137,6 +138,18 @@ CASE_HINT = (
     "The question stays open."
 )
 
+
+NOTED = {
+    "gap": "Noted as a missing test that you can write",
+    "output": "Noted as a change of wording that needs no test",
+    "equivalent": "Noted as no change of behaviour, which needs no test",
+    "records": "Noted as a weak place of the records that you can improve",
+    "generator": "Noted as a mistake of the model, so the records can stay",
+    "evaluation": "Noted as a test that asks too much and that you can loosen",
+    "unknown": "Noted as undecided",
+    ONE_BY_ONE: "Noted, so each change of this place is asked by itself",
+}
+"""What an answer is used for, by the answer: the start of the sentence that follows it."""
 
 _MARKS = {"changed": "the changed lines", "named": "the lines that the advice names"}
 

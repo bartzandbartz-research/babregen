@@ -602,3 +602,29 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
         )
     assert "writes no test" in gate["options"][0]["hint"]
     assert "changes no record" in coding["options"][0]["hint"]
+
+
+def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    said = [line for line in person.lines if line.startswith("Noted")]
+    gate, coding = questions(person)
+    assert said[0] == (
+        "Noted as a missing test that you can write, in regen/runs/study/"
+        f'decisions.toml; to change your answer, delete the block with id "{gate["id"]}" '
+        "there, and babregen asks you again."
+    )
+    assert said[1].startswith("Noted as a mistake of the model") and len(said) == 2
+    # what the sentence says is true: without its block a question is asked again
+    path = root / "regen/runs/study/decisions.toml"
+    blocks = path.read_text().split("[[")
+    kept = [b for b in blocks if not (b.startswith("decision") and coding["id"] in b)]
+    path.write_text("[[".join(kept))
+    person = Person(coding="records")
+    assert walk(root, person) == "done"
+    assert [q["id"] for q in questions(person)] == [coding["id"]]
+    assert answers(root)["decision"][-1]["answer"] == "records"
+    assert git(root, "status", "--porcelain") == ""

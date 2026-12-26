@@ -226,6 +226,19 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "WALK-12"
+scope = "walk"
+invariant = """
+After each answer to a question of the gate or of the coding, one sentence says what the
+answer is noted as, the file that holds it and that deleting its block makes babregen ask
+again."""
+reason = """
+A person who does not know what an answer does, and whether it can be taken back, does not
+dare to give one."""
+evaluations = ["test_an_answer_says_what_it_is_for_and_how_to_change_it"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/page.py"
 kind = "code"
