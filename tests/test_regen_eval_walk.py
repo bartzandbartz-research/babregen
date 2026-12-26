@@ -44,6 +44,7 @@ from babregen.studyplan import (
     Model,
     StudyPlan,
     UiConfig,
+    load_ui,
     model_tag,
     write_ui,
 )
@@ -644,7 +645,7 @@ def test_the_sentences_of_the_views_are_made_in_one_place(tmp_path, model):
     assert plan["Stopping rule"] == "1 failed run or 3 runs of a unit"
     given = {"answer": "evaluation-gap", "reason": "No call.", "group": 3}
     assert advice_said(given) == (
-        "Advice for the 3 changes of this place together: Evaluation gap. " "No call."
+        "Advice for the 3 changes of this place together: Evaluation gap. No call."
     )
     assert "no usable advice" in advice_said(None)
     assert "weak support" in second_said(given, False)
@@ -679,7 +680,7 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     gate, coding = questions(person)
     assert said[0] == (
         'babregen stored your answer "Evaluation gap" in regen/runs/study/decisions.toml.'
-        f' To change it, you delete the block {gate["id"]} there; babregen then asks '
+        f" To change it, you delete the block {gate['id']} there; babregen then asks "
         "you again."
     )
     assert '"Model gap"' in said[1] and len(said) == 2
@@ -873,7 +874,8 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     head = git(root, "rev-parse", "HEAD")
     again = Person()
     assert walk(root, again) == "done"
-    assert again.asked == [] and len(model.suggested) == 2
+    # the follow-up is offered again at each start until it exists
+    assert [q["id"] for q in again.asked] == ["follow"] and len(model.suggested) == 2
     assert git(root, "rev-parse", "HEAD") == head
 
 
@@ -1098,3 +1100,88 @@ def test_each_machine_runs_its_share_and_machine_1_alone_asks(tmp_path, model):
     assert walk(first, again) == "account", again.lines[-3:]
     assert "Machine hours" not in again.lines[-1]  # both clones have one host
     assert git(first, "status", "--porcelain") == ""
+
+
+def test_a_run_from_the_old_records_is_judged_by_the_new_evaluations(tmp_path, model):
+    root = limited(tmp_path, model)
+    unlimited = LIMITED.replace('        raise ValueError("too large")', "        pass")
+    # the first study, then seed 4 from before and seed 4 from the records of now
+    bad = LIMITED.replace("a + b", "a - b")  # three attempts of the second run
+    model.modules = [LIMITED, bad, bad, bad, unlimited, LIMITED]
+    person = Person(
+        plan="1",
+        gate="evaluation-gap",
+        coding="model-gap",
+        after="1",
+        suggest="accept",
+        follow="1",
+    )
+    walk(root, person)
+    (offer,) = [q for q in person.asked if q["id"] == "follow"]
+    assert offer["question"] == "Shall I propose the follow-up study now?"
+    # the offer stands once, in the one closing statement
+    (told,) = [x for x in person.lines if x.startswith("The study is complete: ")][:1]
+    assert "- Follow-up study: You accepted 1 change." in told
+    assert "from the records before and after your changes" in told
+    upto = person.lines[: person.lines.index(told) + 1]
+    assert sum(x.count("A follow-up study can show") for x in upto) == 1
+    study = root / "regen/runs/study-2"
+    record = tomllib.loads((study / "core.calc-before-seed4-try1/run.toml").read_text())
+    # the old evaluations accept the module without the limit, the new test does not
+    assert record["accepted"] and not record["judged"]["accepted"]
+    assert record["base"]["commit"] != record["judged"]["commit"]
+    assert record["inputs"]["bundle"] == "before"
+    n = json.loads((study / "account.json").read_text())
+    before, after = n["units"]
+    assert (before["outcomes"], after["outcomes"][:1]) == ([False], [True])
+    assert n["checks"]["same_result"] == n["checks"]["scored_again"]
+    (compared,) = n["comparisons"]
+    assert (compared["first"], compared["second_only"]) == ("before", 1)
+    said = (study / "account.md").read_text()
+    assert "the records before your changes against the records after them" in said
+
+
+def test_a_follow_up_keeps_the_machines_and_splits_both_arms(tmp_path, model):
+    first = project(tmp_path / "first")
+    write_ui(
+        first,
+        UiConfig(
+            protocol="study-protocol",
+            study="study",
+            plan=StudyPlan(
+                units=(UNIT,), limits=Limits(failures=3, runs=4), machines=2
+            ),
+        ),
+    )
+    # three attempts, so that seed 1 fails
+    model.modules = [BAD_CALC, BAD_CALC, BAD_CALC, GOOD_CALC]
+    assert walk(first, Person(plan="1")) == "share"
+    second = clone(tmp_path, "second", first)
+    assert walk(second, Person(machine="2")) == "share"
+    pull = ("pull", "-q", "--no-rebase", "--no-edit")
+    git(first, *pull, str(second), "babregen/study")
+    person = Person(gate="harmless", coding="model-gap", after="3")
+    assert walk(first, person) == "done", person.lines[-3:]
+
+    record = first / "regen/units/core.calc.toml"
+    record.write_text(record.read_text().replace("Adds numbers.", "Adds integers."))
+    git(first, "commit", "-qam", "docs(records): integers")
+    person = Person(follow="1", plan="1")
+    assert walk(first, person) == "share", person.lines[-3:]
+    ui = load_ui(first)
+    assert (ui.study, ui.plan.machines) == ("study-2", 2)
+
+    def runs(root):
+        return sorted(p.name for p in (root / "regen/runs/study-2").glob("*-try*"))
+
+    def both_arms(*seeds):
+        return sorted(
+            f"core.calc-{arm}-seed{seed}-try1"
+            for arm in ("before", "full")
+            for seed in seeds
+        )
+
+    assert runs(first) == both_arms(5, 7)
+    git(second, *pull, str(first), "babregen/study")
+    assert walk(second, Person(machine="2")) == "share"
+    assert runs(second) == sorted(both_arms(5, 7) + both_arms(6, 8))

@@ -34,6 +34,7 @@ depends_on = [
     "babregen.chart",
     "babregen._tools",
     "babregen.commands.add_deviation",
+    "babregen.context",
     "babregen.decide.advice",
     "babregen.decide.answers",
     "babregen.decide.items",
@@ -354,6 +355,23 @@ evaluations = [
     "test_a_machine_without_the_default_model_asks_without_advice",
 ]
 decisions = ["one-advice-counted"]
+
+[[intent]]
+id = "WALK-24"
+scope = "walk"
+invariant = """
+At the end of a study the walk offers the follow-up study that freeze.follow_up gives, and again
+at each start until it exists. What the study is for stands in the one closing statement, and the
+question only asks whether to propose it. That choice leads to the question about the plan. A
+run of the bundle before is built from the commit of plan.follows."""
+reason = """
+The changes of a study show their worth only in a second study, and a person who does not know
+the method would not plan one."""
+evaluations = [
+    "test_a_run_from_the_old_records_is_judged_by_the_new_evaluations",
+    "test_a_follow_up_keeps_the_machines_and_splits_both_arms",
+]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
 
 [[consumers]]
 ref = "src/babregen/ui/page.py"

@@ -89,7 +89,7 @@ def in_order(name: str) -> tuple[str, int]:
     return found["stem"] + (found["suffix"] or ""), int(found["k"])
 
 
-_RUN_TABLES = ("generator", "base", "final", "judge")
+_RUN_TABLES = ("generator", "base", "final", "judge", "judged")
 """The keys of a run record that hold a table. A record that was edited by hand and holds
 a text or a list there is listed with the files that cannot be read."""
 
@@ -227,7 +227,8 @@ def outcomes(
         model: The `babregen.studyplan.StudyPlan.label` of the model of the arm.
 
     Returns:
-        dict[int, bool | None]: Whether the completed run of each seed was accepted, and
+        dict[int, bool | None]: Whether the completed run of each seed was accepted (by
+            the table ``judged`` if the record has one), and
             None for a seed that a deviation leaves out (`left_out_id`). A seed with
             neither is missing.
 
@@ -251,7 +252,10 @@ def outcomes(
         for run in runs:
             record = run[1] if isinstance(run, tuple) else run
             assert isinstance(record, Mapping)
-            accepted = record.get("accepted")
+            judged = record.get("judged")
+            accepted = (judged if isinstance(judged, Mapping) else record).get(
+                "accepted"
+            )
             if record.get("status") == "completed" and isinstance(accepted, bool):
                 found[seed] = accepted
                 break

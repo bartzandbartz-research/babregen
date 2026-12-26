@@ -460,6 +460,20 @@ PINNED_RUN_KEYS = [
         "final",
         "dependents that failed",
     ),
+    (
+        "judged",
+        "commit",
+        ("regeneration",),
+        "judged",
+        "the commit whose evaluations the final module of a `before` run also ran on",
+    ),
+    (
+        "judged",
+        "accepted",
+        ("regeneration",),
+        "judged",
+        "the verdict of that second scoring, which counts for the study",
+    ),
 ]
 
 

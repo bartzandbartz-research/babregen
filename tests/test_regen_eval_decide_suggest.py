@@ -325,3 +325,16 @@ def test_a_new_sentence_is_shown_with_what_changed_in_it():
     old, new = suggest.shown(block | {"text": "It adds two integers."})
     assert old["text"] == "It adds two [-numbers.-]"
     assert new["text"] == "It adds two {+integers.+}"
+
+
+def test_a_rebuild_from_the_records_before_is_not_scored_again(made):
+    spec, study, _ = made
+    put(
+        spec.root,
+        "regen/runs/study/core.calc-before-seed4-try1/run.toml",
+        'unit = "core.calc"\nprotocol = "regeneration"\nstatus = "completed"\n'
+        'accepted = true\n[inputs]\nbundle = "before"\n',
+    )
+    suggestions = {"gate-x": {"id": "s1", "unit": UNIT, "kind": "evaluation"}}
+    decisions = {"s1": {"answer": "accept"}}
+    assert suggest.unscored(spec, study, decisions, suggestions) == []

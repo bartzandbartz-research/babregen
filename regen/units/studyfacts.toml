@@ -64,6 +64,17 @@ evaluations = [
 decisions = ["one-page-is-a-second-view"]
 
 [[intent]]
+id = "FACTS-5"
+scope = "outcomes"
+invariant = """
+The outcome of a run with a table judged is the verdict of that table, not the verdict at its
+base."""
+reason = """
+The verdict that counts in a follow-up study is the one against the new evaluations."""
+evaluations = ["test_the_verdict_against_the_new_evaluations_counts"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
+[[intent]]
 id = "FACTS-6"
 scope = "past_stop, machine_hours, hours_by_host, read_deviations, DEVIATIONS_OF, MISSING"
 invariant = """
@@ -184,4 +195,8 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/changes.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
 kind = "code"

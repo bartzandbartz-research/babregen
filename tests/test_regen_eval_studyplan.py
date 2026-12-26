@@ -473,13 +473,13 @@ def test_a_change_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said
     assert said in str(caught.value)
 
 
-FOLLOWS = '\n[plan.follows]\nstudy = "study"\n'
+FOLLOWS = f'\n[plan.follows]\nstudy = "study"\ncommit = "{"0" * 40}"\n'
 
 
 def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
     _ui(tmp_path, HEAD.replace('"study"', '"study2"') + PLAN + GENERATOR + FOLLOWS)
     ui = config.load_ui(tmp_path)
-    assert ui.plan.follows == config.Follows("study")
+    assert ui.plan.follows == config.Follows("study", "0" * 40)
     text = config.dump_ui(ui)
     assert FOLLOWS in text
     assert text.index("[plan.follows]") < text.index("[[plan.controls]]")
@@ -487,8 +487,10 @@ def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
     assert config.load_ui(tmp_path) == ui and config.dump_ui(ui) == text
     assert read_plan(PLAN).follows is None
     for table, why in (
-        ("", "plan.follows lacks study"),
-        ('study = "../x"', "is not the name of a directory below regen/runs/"),
+        ("", "plan.follows lacks study, commit"),
+        ('study = "s"', "plan.follows lacks commit"),
+        (f'study = "../x"\ncommit = "{"0" * 40}"', "is not the name of a directory"),
+        ('study = "s"\ncommit = "abc"', "must be a full commit hash"),
         ('study = "s"\nrun = "x"', "unknown key plan.follows.'run'"),
     ):
         with pytest.raises(ConfigurationError, match=why):

@@ -1,18 +1,20 @@
 # account.numbers { #babregen.account.numbers }
 
 ```python
-account.numbers(spec, ui, facts)
+account.numbers(spec, ui, facts, offer='', ceiling='')
 ```
 
 Every number of a finished study, as ``account.json`` holds it.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                           | Description                                   | Default    |
-|--------|------------------------------------------------|-----------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |
-| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |
-| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |
+| Name    | Type                                           | Description                                                                             | Default    |
+|---------|------------------------------------------------|-----------------------------------------------------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                                                             | _required_ |
+| ui      | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study.                                           | _required_ |
+| facts   | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.                                                         | _required_ |
+| offer   | [str](`str`)                                   | What is said of the follow-up study that can be proposed (`babregen.freeze.follow_up`). | `''`       |
+| ceiling | [str](`str`)                                   | What is said if a change touched units and none had a failed run.                       | `''`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

@@ -22,6 +22,7 @@ import pytest
 
 from babregen import load_spec, make_sample_repo
 from babregen.context import (
+    BEFORE,
     BUNDLES,
     build_context,
     bundle_parts,
@@ -1318,3 +1319,9 @@ def test_an_unknown_bundle_is_refused(root: Path):
     assert BUNDLES == ("full", "contract")
     with pytest.raises(ValueError, match="bundle 'lean' is not one of full, contract"):
         build_context(load_spec(root), UNIT, "lean")
+
+
+def test_the_bundle_before_is_named_and_not_built(root: Path):
+    assert BEFORE not in BUNDLES
+    with pytest.raises(ValueError, match="not one of"):
+        build_context(load_spec(root), "core.calc", BEFORE)

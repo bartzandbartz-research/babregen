@@ -1,7 +1,7 @@
 # freeze.propose { #babregen.freeze.propose }
 
 ```python
-freeze.propose(spec, generators, *, units=())
+freeze.propose(spec, generators, *, units=(), ui=None)
 ```
 
 The study that the tool proposes, as the content of ``regen/ui.toml``.
@@ -13,11 +13,12 @@ alone, which must be rejected. Nothing is written.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name       | Type                                                                                  | Description                                                                                                               | Default    |
-|------------|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|------------|
-| spec       | [RegenSpec](`babregen.spec.RegenSpec`)                                                | The loaded spec.                                                                                                          | _required_ |
-| generators | [Sequence](`collections.abc.Sequence`)\[[Generator](`babregen.studyplan.Generator`)\] | One generator for each model that rebuilds: the model and its settings. The settings of the first are those of the study. | _required_ |
-| units      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                | The units that the person chose; those of the plan or all if empty.                                                       | `()`       |
+| Name       | Type                                                                                  | Description                                                                                                                               | Default    |
+|------------|---------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec       | [RegenSpec](`babregen.spec.RegenSpec`)                                                | The loaded spec.                                                                                                                          | _required_ |
+| generators | [Sequence](`collections.abc.Sequence`)\[[Generator](`babregen.studyplan.Generator`)\] | One generator for each model that rebuilds: the model and its settings. The settings of the first are those of the study.                 | _required_ |
+| units      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                | The units that the person chose; those of the plan or all if empty.                                                                       | `()`       |
+| ui         | [UiConfig](`babregen.studyplan.UiConfig`) \| None                                     | The study to complete, as `follow_up` gives it; else what ``regen/ui.toml`` holds. A follow-up study keeps its settings of the generator. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

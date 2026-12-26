@@ -10,6 +10,7 @@ unit or of a dependency reaches it) and byte-stable (archived runs record its SH
 and the check compares it), so both are contracts."""
 pace = "slow"
 public = [
+    "BEFORE",
     "BUNDLES",
     "Part",
     "build_context",
@@ -292,6 +293,18 @@ headings outside the module that writes them (records-and-runs-as-json)."""
 evaluations = ["test_a_section_of_the_bundle_runs_from_its_heading_to_the_next_heading"]
 decisions = ["records-and-runs-as-json"]
 
+[[intent]]
+id = "CTX-12"
+scope = "BEFORE"
+invariant = """
+BEFORE names the bundle of a follow-up study that is the full bundle of an earlier commit. It is
+no bundle that build_context builds: whoever reads that commit builds the full one."""
+reason = """
+Records before and after a change differ by the commit alone, so a third way to build a bundle
+would only be a second name for the full one."""
+evaluations = ["test_the_bundle_before_is_named_and_not_built"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
 [[consumers]]
 ref = "src/babregen/__init__.py"
 kind = "code"
@@ -403,4 +416,12 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/decide/suggest.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
 kind = "code"

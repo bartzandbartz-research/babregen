@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-26, with the build of stage 4 of babregen 4.0, from the design of
+# that stage. The owner approved this record by its name on that day.
+
+title = "A follow-up study compares the records before the changes with the records after them"
+date = 2026-12-26
+status = "active"
+driver = """
+A study ends with changes of the records and new evaluations, and nothing shows whether they
+help. The runs of the first study cannot answer it: the changes were chosen after looking at
+them."""
+decision = """
+(1) The next study rebuilds each unit that a change touched and that had a failed run from two
+bundles: before, the full bundle at the commit where the first study was frozen, and the full
+bundle of now. (2) The seeds start after the last seed that the first plan allowed and are the
+same in both arms. (3) A run from before is built and repaired with the old records and
+evaluations; if accepted it is scored against the new evaluations, and that verdict counts.
+(4) Each question is tested once with the exact two-sided sign test over the seeds that differ,
+pooled over all units; a test of a single unit only describes it. (5) Only the full bundle is
+compared."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
+evidence = ["file:src/babregen/freeze.py"]
+
+[[alternatives]]
+option = "compare with the runs of the first study"
+rejected_because = "other seeds, and the coding has already looked at them"
+
+[[alternatives]]
+option = "judge each arm by its own evaluations"
+rejected_because = "the arm after the changes would face the harder test"

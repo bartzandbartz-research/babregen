@@ -1,0 +1,12 @@
+{
+  "hash": "757caf622fa41c205493082d4d3310a7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: freeze.FollowUp\n---\n\n\n\n```python\nfreeze.FollowUp(said='', ui=None)\n```\n\nWhat can follow a finished study.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                              | Description                                                  |\n|--------|---------------------------------------------------|--------------------------------------------------------------|\n| said   | [str](`str`)                                      | What the person is told; ``\"\"`` if no change touched a unit. |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`) \\| None | The study to propose; None if there is none.                 |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ffe5d2a7 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.freeze import FollowUp\n\nprint(FollowUp().ui)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nNone\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "freeze.FollowUp_files/figure-html"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

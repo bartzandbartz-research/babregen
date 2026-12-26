@@ -24,7 +24,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, read_toml
 from babregen.checks import run_checks
-from babregen.context import public_contract
+from babregen.context import BEFORE, public_contract
 from babregen.decide import advice, runs
 from babregen.judge import base_inputs
 from babregen.mutation import kills
@@ -485,9 +485,12 @@ def _accepted_runs(study: Path, unit: str) -> list[runs.Run]:
     made = []
     for record in sorted(study.glob("*/run.toml")):
         data = read_toml(record)
-        if (data.get("unit"), data.get("accepted")) == (stem, True) and data.get(
-            "protocol"
-        ) != "score":
+        if (
+            (data.get("unit"), data.get("accepted")) == (stem, True)
+            and data.get("protocol") != "score"
+            # written from the records as they were: not a rebuild of these records
+            and data.get("inputs", {}).get("bundle") != BEFORE
+        ):
             made.append(runs.read_run(record.parent))
     return made
 
@@ -752,7 +755,7 @@ def _listed(block: str, name: str) -> str:
     found = re.search(r"^evaluations[ \t]*=[ \t]*\[", block, re.MULTILINE)
     if not found:
         body = block.rstrip()
-        return f"{body}\nevaluations = [{toml_string(name)}]{block[len(body):]}"
+        return f"{body}\nevaluations = [{toml_string(name)}]{block[len(body) :]}"
     close = block.index("]", found.end())
     inner = block[found.end() : close]
     kept = inner.rstrip().rstrip(",")

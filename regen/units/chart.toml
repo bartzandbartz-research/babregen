@@ -28,6 +28,16 @@ evaluations = [
 ]
 decisions = ["account-in-place-of-the-report"]
 
+[[intent]]
+id = "CHART-2"
+scope = "short_name"
+invariant = """
+The arm of the bundle before is named records before."""
+reason = """
+The rows of a pair must say which of them has the records before the changes."""
+evaluations = ["test_the_arm_of_the_records_before_is_named_so"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
 [[consumers]]
 ref = "src/babregen/account.py"
 kind = "code"
@@ -38,5 +48,10 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/walk.py"
+kind = "code"
+note = "short_name"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
 kind = "code"
 note = "short_name"

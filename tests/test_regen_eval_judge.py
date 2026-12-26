@@ -1842,3 +1842,13 @@ def test_the_evaluations_of_a_file_are_counted_without_running_them(tmp_path: Pa
         other: 0,
         file: before[file] + 3,
     }
+
+
+def test_the_bundle_before_is_the_full_bundle_of_the_commit(repo):
+    from babregen import judge as judge_module
+
+    before = judge_module.base_inputs(repo, "HEAD", "core.calc", "before")
+    full = judge_module.base_inputs(repo, "HEAD", "core.calc")
+    assert (before.bundle, before.nodes) == (full.bundle, full.nodes)
+    judged = judge_module.run_keys("regeneration", "judged")["judged"]
+    assert judged == ("commit", "accepted")

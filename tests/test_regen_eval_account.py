@@ -277,3 +277,13 @@ def test_going_on_without_the_other_machines_is_a_deviation(tmp_path):
     assert "the runs of another machine are not here" in unit["sentence"]
     found["hosts"].append({"host": "b", "hours": 1.0})
     assert "Machine hours by host: a 0.2, b 1.0." in text(found)
+
+
+def test_a_follow_up_stands_in_the_list_of_things_to_do(tmp_path):
+    found = state.position(finished(tmp_path), advises=False)
+    n = numbers(found.spec, found.ui, found.facts, "It rebuilds core.calc.")
+    said = closing(n)
+    assert "- Follow-up study: It rebuilds core.calc. babregen asks" in said
+    assert "When the list is done" not in said
+    ceiling = numbers(found.spec, found.ui, found.facts, ceiling="At the ceiling.")
+    assert "At the ceiling." in closing(ceiling)

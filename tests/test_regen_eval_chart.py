@@ -63,3 +63,7 @@ def test_text_has_the_colour_of_text_and_is_escaped():
     assert (
         short_name("p.core.calc", "contract", "m") == "core.calc (contract bundle, m)"
     )
+
+
+def test_the_arm_of_the_records_before_is_named_so():
+    assert short_name("pkg.core.calc", "before") == "core.calc (records before)"

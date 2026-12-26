@@ -204,6 +204,10 @@ website:
                 file: docs/reference/state.document.qmd
               - text: "write"
                 file: docs/reference/state.write.qmd
+              - text: "FollowUp"
+                file: docs/reference/freeze.FollowUp.qmd
+              - text: "follow_up"
+                file: docs/reference/freeze.follow_up.qmd
               - text: "propose"
                 file: docs/reference/freeze.propose.qmd
               - text: "freeze"
@@ -771,6 +775,8 @@ quartodoc:
             - state.position
         - state.document
         - state.write
+        - freeze.FollowUp
+        - freeze.follow_up
         - freeze.propose
         - freeze.freeze
         - changes.apply_change

@@ -129,3 +129,7 @@ evaluations = [
   "test_the_answers_lead_through_account_improve_and_suggestions",
 ]
 decisions = ["suggestions-close-the-loop"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_freeze.py"
+kind = "test"

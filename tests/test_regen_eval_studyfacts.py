@@ -202,3 +202,8 @@ def test_runs_behind_a_gap_and_the_files_of_other_machines_are_counted_as_such(
     assert machine_hours(facts, plan) == {1: 1.0, 2: 2.0}
     records = [r for tries in facts.arms.popitem()[1].values() for _, r in tries]
     assert hours_by_host(records) == {"a": 1.0, "b": 2.0}
+
+
+def test_the_verdict_against_the_new_evaluations_counts():
+    run = {"status": "completed", "accepted": True, "judged": {"accepted": False}}
+    assert studyfacts.outcomes({4: [run]}, [], "p.calc", "before") == {4: False}

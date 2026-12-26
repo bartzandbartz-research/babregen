@@ -9,12 +9,23 @@ from dataclasses import replace
 
 import pytest
 from conftest import git_available
-from walk_project import UNIT, git, project, put
+from walk_project import (
+    UNIT,
+    controls,
+    git,
+    mutation,
+    planned,
+    project,
+    put,
+    rescored,
+    run,
+)
 
-from babregen import load_spec, run_checks
-from babregen.freeze import freeze, propose
+from babregen import load_spec, run_checks, state
+from babregen.freeze import follow_up, freeze, propose
+from babregen.judge import base_inputs
 from babregen.limits import Limits
-from babregen.studyplan import Generator, load_ui
+from babregen.studyplan import Generator, load_ui, write_ui
 
 pytestmark = [
     pytest.mark.regen,
@@ -76,3 +87,64 @@ def test_a_stop_between_commit_and_tag_is_repaired_by_the_next_call(tmp_path):
     git(root, "tag", "-d", TAG)
     freeze(root, load_ui(root), "")
     assert git(root, "rev-parse", TAG) == head == git(root, "rev-parse", "HEAD")
+
+
+def studied(tmp_path, *verdicts):
+    """A finished study of the sample unit with these verdicts, frozen and tagged."""
+    root = project(tmp_path / "demo")
+    planned(root, failures=2, runs=3)
+    git(root, "tag", TAG)
+    controls(root)
+    mutation(root)
+    for seed, accepted in enumerate(verdicts, 1):
+        rescored(root, run(root, seed, accepted))
+    return root
+
+
+def followed(root):
+    found = state.position(root, advises=False)
+    return follow_up(load_spec(root), found.ui, found.facts)
+
+
+def change_the_records(root):
+    record = root / "regen/units/core.calc.toml"
+    text = record.read_text()
+    assert "Adds numbers." in text
+    record.write_text(text.replace("Adds numbers.", "Adds integers."))
+    git(root, "add", "regen")
+    git(root, "commit", "-qm", "docs(records): say integers")
+
+
+def test_the_next_study_uses_new_seeds_and_two_versions_of_the_records(tmp_path):
+    root = studied(tmp_path, True, False)
+    assert followed(root).ui is None and not followed(root).said  # nothing changed
+    frozen = git(root, "rev-parse", TAG).strip()
+    change_the_records(root)
+    follow = followed(root)
+    plan = follow.ui.plan
+    assert (follow.ui.study, plan.units, plan.bundles) == (
+        "study-2",
+        (UNIT,),
+        ("before", "full"),
+    )
+    assert plan.limits.first_seed == 4 and plan.follows.commit == frozen
+    assert [a.bundle for a in plan.arms] == ["before", "full"]
+    assert "with seeds 4, 5, ... in both arms" in follow.said
+    then = base_inputs(root, frozen, UNIT, "before")
+    now = base_inputs(root, "HEAD", UNIT, "full")
+    assert then.bundle == base_inputs(root, frozen, UNIT).bundle != now.bundle
+    write_ui(root, follow.ui)
+    assert load_ui(root) == follow.ui
+    ui = propose(load_spec(root), [Generator(model="m", model_sha256="0" * 64)])
+    freeze(root, ui, "Ada")
+    text = " ".join(load_spec(root).decisions["study-2-protocol"].decision.split())
+    assert f"at commit {frozen} (before)" in text
+    assert "pooled over all units" in text and "from seed 4" in text
+
+
+def test_no_study_follows_when_every_rebuild_of_the_changed_units_passed(tmp_path):
+    root = studied(tmp_path, True, True, True)
+    change_the_records(root)
+    follow = followed(root)
+    assert follow.ui is None
+    assert "could not show an improvement" in follow.said

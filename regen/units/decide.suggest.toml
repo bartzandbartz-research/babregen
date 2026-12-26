@@ -115,6 +115,18 @@ A person sees what changes without reading two long sentences word by word."""
 evaluations = ["test_a_new_sentence_is_shown_with_what_changed_in_it"]
 decisions = ["suggestions-close-the-loop"]
 
+[[intent]]
+id = "SUGGEST-10"
+scope = "make, unscored"
+invariant = """
+A rebuild of the bundle before is no accepted rebuild of its unit: a suggested test is not tried
+on it and it is not scored again."""
+reason = """
+It was written from the records as they were, so a new evaluation that it fails shows nothing
+about the records now."""
+evaluations = ["test_a_rebuild_from_the_records_before_is_not_scored_again"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
 [[consumers]]
 ref = "tests/test_regen_eval_decide_suggest.py"
 kind = "test"

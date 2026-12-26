@@ -46,7 +46,7 @@ from babregen._tools import (
     require_timeout,
     write_atomic,
 )
-from babregen.context import build_context
+from babregen.context import BEFORE, build_context
 from babregen.events import EVENTS_FILE, event, recording, span, step
 from babregen.graph import unit_nodes
 from babregen.spec import RegenSpec, Unit, load_spec, resolve_unit, toml_string
@@ -362,12 +362,26 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ),
     ("final", "dependents_passed", _JUDGED, "final", "dependents that passed"),
     ("final", "dependents_failed", _JUDGED, "final", "dependents that failed"),
+    (
+        "judged",
+        "commit",
+        ("regeneration",),
+        "judged",
+        "the commit whose evaluations the final module of a `before` run also ran on",
+    ),
+    (
+        "judged",
+        "accepted",
+        ("regeneration",),
+        "judged",
+        "the verdict of that second scoring, which counts for the study",
+    ),
 )
 """The keys of a ``run.toml``: rows ``(table, key, protocols, when, meaning)``. The
 table ``run`` is the top level; ``session`` and ``attempt`` are arrays of tables.
 ``when`` is ``always``, ``aborted`` or ``completed`` (the status of the run), ``final``
-(the run is completed and has a final module),
-``wrote`` or ``unwritten`` (an attempt that wrote a module, or none) and ``mismatch`` (an
+(the run is completed and has a final module), ``judged`` (a ``before`` run that was
+accepted and scored again), ``wrote`` or ``unwritten`` (an attempt that wrote a module, or none) and ``mismatch`` (an
 attempt whose reply closed its code block with a fence of another length). The test of every writer, the
 page ``docs/schema.qmd`` read this one table; it is pinned by the test literal and is part of the
 stability contract of babregen."""
@@ -379,7 +393,7 @@ def run_keys(protocol: str, *conditions: str) -> dict[str, tuple[str, ...]]:
     Args:
         protocol: ``"regeneration"`` or ``"score"``.
         *conditions: Which of ``"aborted"``, ``"completed"``, ``"final"``,
-            ``"wrote"``, ``"unwritten"`` and ``"mismatch"`` hold.
+            ``"wrote"``, ``"unwritten"``, ``"mismatch"`` and ``"judged"`` hold.
             The keys that are always written need none.
 
     Returns:
@@ -1915,8 +1929,9 @@ def base_inputs(
         root: Repository root.
         commit: A commit of the repository (a full SHA, from `base_commit`).
         name: The unit, as a dotted module name or its unique suffix.
-        variant: The bundle, one of `babregen.context.BUNDLES`. The nodes are those of
-            the full records with either bundle.
+        variant: The bundle, one of `babregen.context.BUNDLES`, or
+            `babregen.context.BEFORE`: the full bundle of `commit`. The nodes are those
+            of the full records with either bundle.
 
     Returns:
         BaseInputs: The unit, bundle, module text and hash, and the source directory.
@@ -1955,7 +1970,9 @@ def base_inputs(
         raw = (intact / unit.path).read_bytes()
         return BaseInputs(
             unit=unit,
-            bundle=build_context(spec, unit.name, variant),
+            bundle=build_context(
+                spec, unit.name, "full" if variant == BEFORE else variant
+            ),
             original=raw.decode("utf-8"),
             module_sha256=hashlib.sha256(raw).hexdigest(),
             source_dir=spec.architecture.source_dir,

@@ -1,7 +1,7 @@
 # account.write_account { #babregen.account.write_account }
 
 ```python
-account.write_account(spec, ui, facts)
+account.write_account(spec, ui, facts, offer='', ceiling='')
 ```
 
 Write the three files of the account into the study directory.
@@ -10,11 +10,13 @@ A file is rewritten only if its content differs.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                           | Description                                   | Default    |
-|--------|------------------------------------------------|-----------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |
-| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |
-| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |
+| Name    | Type                                           | Description                                   | Default    |
+|---------|------------------------------------------------|-----------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.                   | _required_ |
+| ui      | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the plan of the study. | _required_ |
+| facts   | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.               | _required_ |
+| offer   | [str](`str`)                                   | As for `numbers`.                             | `''`       |
+| ceiling | [str](`str`)                                   | As for `numbers`.                             | `''`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

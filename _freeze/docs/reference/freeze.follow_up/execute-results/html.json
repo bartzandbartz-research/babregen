@@ -1,0 +1,12 @@
+{
+  "hash": "82f5abc8498362718bafd67faef1fef6",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: freeze.follow_up\n---\n\n\n\n```python\nfreeze.follow_up(spec, ui, facts)\n```\n\nThe study that can follow the finished study of `ui`.\n\nA unit is touched if its full bundle differs from the one at the commit where the\nstudy was frozen. Of the touched units, those with a failed run of the full bundle\nare studied again, with the bundle ``before`` (the records of that commit) and the\nfull bundle, the same seeds in both, after the last seed that the plan allowed. A\nunit without a failed run is at the ceiling: it could show no improvement.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                             | Default    |\n|--------|------------------------------------------------|-----------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)         | The records of the project.             | _required_ |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`)      | ``regen/ui.toml`` with the frozen plan. | _required_ |\n| facts  | [StudyFacts](`babregen.studyfacts.StudyFacts`) | What the study directory holds.         | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name     | Type                                   | Description                                       |\n|----------|----------------------------------------|---------------------------------------------------|\n| FollowUp | [FollowUp](`babregen.freeze.FollowUp`) | The text for the person and the study to propose. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                          |\n|--------|------------------------------------------------------------|--------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If git or a file of the study fails. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#c49a0a9e .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.freeze import follow_up\n\nprint(follow_up.__name__)  # it compares a finished study with the records now\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nfollow_up\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "freeze.follow_up_files/figure-html"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

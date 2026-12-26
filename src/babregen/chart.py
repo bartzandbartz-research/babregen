@@ -49,7 +49,8 @@ def short_name(unit: str, bundle: str = "full", model: str = "") -> str:
         ```
     """
     name = unit.split(".", 1)[-1]
-    told = [] if bundle == "full" else [f"{bundle} bundle"]
+    said = {"full": "", "before": "records before"}.get(bundle, f"{bundle} bundle")
+    told = [said] if said else []
     told += [model] if model else []
     return f"{name} ({', '.join(told)})" if told else name
 

@@ -143,3 +143,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_account.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"

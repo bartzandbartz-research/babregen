@@ -70,6 +70,9 @@ RUN_SAID = (
 )
 """What a run is, in the words of the walk, the page and the account."""
 
+_PAIR = ("the records before your changes", "the records after them")
+"""The two bundles of a follow-up study, in the order of its arms."""
+
 _BUNDLES = {
     "full": "the full bundle (all records of the unit)",
     "contract": "the contract bundle (only the signatures and docstrings of the unit)",
@@ -276,11 +279,14 @@ def _failures(study: Path, facts: StudyFacts, ui: UiConfig, units: list) -> list
                     "kinds": len(others),
                     "runs": sum(len(members) for _, members in others),
                 },
-                "contract_failed": sum(
-                    u["failed"]
-                    for u in units
-                    if u["unit"] == unit and u["bundle"] != "full"
-                ),
+                **{
+                    f"{bundle}_failed": sum(
+                        u["failed"]
+                        for u in units
+                        if u["unit"] == unit and u["bundle"] == bundle
+                    )
+                    for bundle in ("contract", "before")
+                },
             }
         )
     return made
@@ -356,13 +362,22 @@ def _questions(q: Mapping[str, int]) -> list[str]:
     return [line]
 
 
-def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, object]:
+def numbers(
+    spec: RegenSpec,
+    ui: UiConfig,
+    facts: StudyFacts,
+    offer: str = "",
+    ceiling: str = "",
+) -> dict[str, object]:
     """Every number of a finished study, as ``account.json`` holds it.
 
     Args:
         spec: The records of the project.
         ui: ``regen/ui.toml`` with the plan of the study.
         facts: What the study directory holds.
+        offer: What is said of the follow-up study that can be proposed
+            (`babregen.freeze.follow_up`).
+        ceiling: What is said if a change touched units and none had a failed run.
 
     Returns:
         dict[str, object]: What `counts` gives, with the answers at each unit, the
@@ -418,6 +433,7 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
         "suggestions": _suggestions(read(study)),
         "todo": _todo(spec, study, facts),
+        "follow": {"offer": offer, "ceiling": ceiling},
         "judged": dict(Counter(str(b.get("answer")) for b in _judgements(study))),
         "questions": _asked(study),
         "changes": planned_changes(study, plan),
@@ -488,15 +504,16 @@ def _rebuilds(n: Mapping) -> list[str]:
 
 
 def _compared(c: Mapping) -> str:
-    named = [
-        _BUNDLES[x] if c["differ_in"] == "bundle" else x
-        for x in (c["first"], c["second"])
-    ]
+    if c["first"] == "before":
+        named = list(_PAIR)
+    else:
+        named = [
+            _BUNDLES[x] if c["differ_in"] == "bundle" else x
+            for x in (c["first"], c["second"])
+        ]
     fixed = c["same"]
-    if c["differ_in"] == "model" and fixed != "full":
-        fixed = f"{fixed} bundle"
-    elif c["differ_in"] == "model":
-        fixed = ""
+    if c["differ_in"] == "model":
+        fixed = {"full": "", "before": "records before"}.get(fixed, f"{fixed} bundle")
     who = short_name(c["unit"]) if c["unit"] else "All units together"
     who += f", {fixed}" if fixed else ""
     seeds = c["both"] + c["first_only"] + c["second_only"] + c["neither"]
@@ -550,7 +567,9 @@ def _not_asked(left: Mapping[str, int]) -> str:
 
 
 def _failed(n: Mapping) -> list[str]:
-    total = sum(f["failed"] + f["contract_failed"] for f in n["failures"])
+    total = sum(
+        f["failed"] + f["contract_failed"] + f["before_failed"] for f in n["failures"]
+    )
     if not total:
         return ["No rebuild failed."]
     lines = [
@@ -574,6 +593,11 @@ def _failed(n: Mapping) -> list[str]:
                 f"{_many(f['contract_failed'], 'failed run')} "
                 "under the contract bundle, counted and not judged: the model saw only "
                 "signatures and docstrings there, so the records cannot be blamed."
+            )
+        if f["before_failed"]:
+            lines.append(
+                f"- {short_name(f['unit'])}: {_many(f['before_failed'], 'failed run')} "
+                "from the records before your changes, counted and not judged."
             )
     return lines
 
@@ -754,6 +778,12 @@ def closing(n: Mapping) -> str:
         + (f" Suggestion: {e['suggestion']}." if e["suggestion"] else "")
         for e in n["todo"]
     ]
+    follow = n.get("follow", {})
+    if offer := follow.get("offer"):
+        entries.append(
+            f"- Follow-up study: {offer} babregen asks at the end of this study whether "
+            "to propose it, and again at each start until it exists."
+        )
     if entries:
         lines += ["", "To do:", "", *entries]
     if none := {k: v for k, v in n["judged"].items() if k in ("model-gap", "harmless")}:
@@ -766,16 +796,18 @@ def closing(n: Mapping) -> str:
                 "to change for them."
             ),
         ]
-    lines += [
-        "",
-        (
-            "When the list is done, run babregen again: a follow-up study shows whether "
-            "fewer rebuilds fail."
-            if entries
-            else "There is nothing left to do: your answers ask for no change of your "
-            "records or tests."
-        ),
-    ]
+    if not offer:
+        lines += [
+            "",
+            follow.get("ceiling")
+            or (
+                "When the list is done, run babregen again: a follow-up study shows "
+                "whether fewer rebuilds fail."
+                if entries
+                else "There is nothing left to do: your answers ask for no change of "
+                "your records or tests."
+            ),
+        ]
     return "\n".join(lines)
 
 
@@ -873,9 +905,13 @@ def text(n: Mapping, todo: bool = True) -> str:
     """
     parts = [("The rebuilds", _rebuilds(n))]
     if n["comparisons"]:
-        parts.append(
-            ("The comparison seed by seed", [_compared(c) for c in n["comparisons"]])
-        )
+        compared = [_compared(c) for c in n["comparisons"]]
+        if any(not c["unit"] for c in n["comparisons"]):
+            compared.append(
+                "The test of all units together is the one that the protocol fixes; a "
+                "test of a single unit only describes it."
+            )
+        parts.append(("The comparison seed by seed", compared))
     parts += [("The evaluations", _evaluations(n)), ("The failed rebuilds", _failed(n))]
     if advice := said(n["advice"]):
         parts.append(
@@ -912,7 +948,13 @@ def text(n: Mapping, todo: bool = True) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_account(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> tuple[str, ...]:
+def write_account(
+    spec: RegenSpec,
+    ui: UiConfig,
+    facts: StudyFacts,
+    offer: str = "",
+    ceiling: str = "",
+) -> tuple[str, ...]:
     """Write the three files of the account into the study directory.
 
     A file is rewritten only if its content differs.
@@ -921,6 +963,8 @@ def write_account(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> tuple[str
         spec: The records of the project.
         ui: ``regen/ui.toml`` with the plan of the study.
         facts: What the study directory holds.
+        offer: As for `numbers`.
+        ceiling: As for `numbers`.
 
     Returns:
         tuple[str, ...]: The files, as paths below the project root.
@@ -935,7 +979,7 @@ def write_account(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> tuple[str
         print(write_account.__name__)  # it writes into a finished study
         ```
     """
-    made = numbers(spec, ui, facts)
+    made = numbers(spec, ui, facts, offer, ceiling)
     contents = (
         json.dumps(made, indent=1) + "\n",
         text(made),

@@ -84,6 +84,8 @@ Where a study stands and what comes next.
 | [state.Position, state.position](state.place_of.qmd) | The place of the walk and what is left to do there. |
 | [state.document](state.document.qmd#babregen.state.document) | The state of a study as one object, which JSON can hold. |
 | [state.write](state.write.qmd#babregen.state.write) | Store the document `made` as ``regen/runs/state.json`` of the project at `root`. |
+| [freeze.FollowUp](freeze.FollowUp.qmd#babregen.freeze.FollowUp) | What can follow a finished study. |
+| [freeze.follow_up](freeze.follow_up.qmd#babregen.freeze.follow_up) | The study that can follow the finished study of `ui`. |
 | [freeze.propose](freeze.propose.qmd#babregen.freeze.propose) | The study that the tool proposes, as the content of ``regen/ui.toml``. |
 | [freeze.freeze](freeze.freeze.qmd#babregen.freeze.freeze) | Write plan and protocol record, commit them and tag the commit. |
 | [changes.apply_change](changes.apply_change.qmd#babregen.changes.apply_change) | The commit that holds the change `name`, made once and noted with what it made stale. |
@@ -154,7 +156,7 @@ unit drafts and the writers of records.
 | --- | --- |
 | [reports.deletion_test](reports.deletion_test.qmd#babregen.reports.deletion_test) | Fowler's deletion test for one unit: the report and the verdict. |
 | [reports.DeletionResult](reports.DeletionResult.qmd#babregen.reports.DeletionResult) | The outcome of the deletion test of one unit. |
-| [context.BUNDLES](context.BUNDLES.qmd#babregen.context.BUNDLES) | The bundles of a unit: all its records, or the signatures and docstrings of the unit |
+| [context.BUNDLES](context.BUNDLES.qmd#babregen.context.BUNDLES) |  |
 | [context.public_contract](context.public_contract.qmd#babregen.context.public_contract) | The public contract of a unit: module docstring, signatures and docstrings, no bodies. |
 | [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
 | [context.bundle_parts](context.bundle_parts.qmd#babregen.context.bundle_parts) | The bundle of one unit as parts, each from one node of the record graph. |

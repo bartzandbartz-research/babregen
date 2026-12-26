@@ -11,12 +11,12 @@ can be reproduced from the commit alone. The worktree is removed again.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name    | Type                   | Description                                                                                                | Default    |
-|---------|------------------------|------------------------------------------------------------------------------------------------------------|------------|
-| root    | [Path](`pathlib.Path`) | Repository root.                                                                                           | _required_ |
-| commit  | [str](`str`)           | A commit of the repository (a full SHA, from `base_commit`).                                               | _required_ |
-| name    | [str](`str`)           | The unit, as a dotted module name or its unique suffix.                                                    | _required_ |
-| variant | [str](`str`)           | The bundle, one of `babregen.context.BUNDLES`. The nodes are those of the full records with either bundle. | `'full'`   |
+| Name    | Type                   | Description                                                                                                                                                           | Default    |
+|---------|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`) | Repository root.                                                                                                                                                      | _required_ |
+| commit  | [str](`str`)           | A commit of the repository (a full SHA, from `base_commit`).                                                                                                          | _required_ |
+| name    | [str](`str`)           | The unit, as a dotted module name or its unique suffix.                                                                                                               | _required_ |
+| variant | [str](`str`)           | The bundle, one of `babregen.context.BUNDLES`, or `babregen.context.BEFORE`: the full bundle of `commit`. The nodes are those of the full records with either bundle. | `'full'`   |
 
 ## Returns {.doc-section .doc-section-returns}
 

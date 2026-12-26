@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import io
 import ipaddress
 import os
 import re
@@ -87,7 +88,7 @@ import subprocess
 import tempfile
 import threading
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
@@ -98,7 +99,7 @@ from babregen._tools import (
     ConfigurationError,
     require_executable,
 )
-from babregen.context import BUNDLES
+from babregen.context import BEFORE, BUNDLES
 from babregen.drivers.chat import (
     Session,
     SessionAborted,
@@ -119,6 +120,7 @@ from babregen.judge import (
     final_table,
     resolve_python,
     run_dependents,
+    score,
     scratch_worktree,
     sha256,
     tool_table,
@@ -781,6 +783,34 @@ def _regenerate(
     return 0 if accepted else 1
 
 
+def _judge_now(
+    spec: RegenSpec,
+    unit: Unit,
+    out: Path,
+    head: str,
+    python: Path,
+    made: Generator,
+    record: dict[str, object],
+    attempts: Sequence[Mapping[str, object]],
+) -> int:
+    """Score the accepted final module of a run from an earlier commit against `head`:
+    both arms of a follow-up study are measured by the same evaluations. The verdict
+    goes into ``record["judged"]``; 0 if accepted, else 1."""
+    number = next(a["n"] for a in reversed(attempts) if a["wrote_module"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        code = score(
+            spec,
+            unit,
+            out / f"{Path(unit.path).stem}-{number}.py",
+            base=head,
+            python=python,
+            timeout=made.score_timeout,
+            out=out / "judged",
+        )
+    record["judged"] = {"commit": head, "accepted": code == 0}
+    return code
+
+
 def _require_options(
     generator: Generator, endpoint: str, attempts: int, bundle: str
 ) -> None:
@@ -795,8 +825,10 @@ def _require_options(
         raise ConfigurationError("the context length of the model is not named")
     if attempts < 1:
         raise ConfigurationError("--attempts must be at least 1")
-    if bundle not in BUNDLES:
-        raise ConfigurationError(f"the bundle is one of: {', '.join(BUNDLES)}")
+    if bundle not in (*BUNDLES, BEFORE):
+        raise ConfigurationError(
+            f"the bundle is one of: {', '.join((*BUNDLES, BEFORE))}"
+        )
 
 
 def _allowed_block(allowed_texts: Sequence[tuple[str, str, str]]) -> str:
@@ -834,7 +866,8 @@ def rebuild(
             setting that is left out has its default (`Generator.filled`).
         seed: The seed of the first session; the session of attempt n uses seed + n - 1.
         protocol: The id of the active decision record that fixes the protocol.
-        bundle: The bundle that is sent, one of `babregen.context.BUNDLES`.
+        bundle: The bundle that is sent, one of `babregen.context.BUNDLES`, or
+            `babregen.context.BEFORE` with `base`.
         attempts: The most attempts: the first one and its repairs.
         endpoint: Base URL of the model server, a local address.
         allow: Repository files the generator may see.
@@ -844,7 +877,10 @@ def rebuild(
         python: The interpreter that scores candidates.
         say: What takes the lines about the run.
         base: The commit whose records and module are used; ``HEAD`` of a clean working
-            tree if empty.
+            tree if empty. A `bundle` ``before`` needs it: its evaluations
+            score the attempts and the repairs, and a final module that they accept is
+            scored once more against ``HEAD``; that verdict is in the table ``judged`` of
+            the record and is what the call returns.
 
     Returns:
         int: 0 if `babregen.judge.accept` accepts the final module, 1 if not, 2 if the
@@ -898,6 +934,9 @@ def rebuild(
         )
     root = spec.root
     interpreter = resolve_python(root, python)
+    if bundle == BEFORE and not base:
+        raise ConfigurationError(f"the bundle {BEFORE} needs a base commit")
+    head = base_commit(root) if bundle == BEFORE else ""
     base = _git.commit_of(root, base) if base else base_commit(root)
     allowed_texts = read_allowed(root, base, allow)
     started = utc_now()
@@ -984,6 +1023,8 @@ def rebuild(
             done,
             say,
         )
+        if status == 0 and bundle == BEFORE:
+            status = _judge_now(spec, unit, out, head, interpreter, made, record, done)
     except SessionAborted as exc:
         status = _abort(record, exc.kind, str(exc), say)
     except Exception as exc:  # noqa: BLE001

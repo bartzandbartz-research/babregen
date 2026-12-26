@@ -31,6 +31,7 @@ from babregen.spec import (
 )
 
 __all__ = [
+    "BEFORE",
     "BUNDLES",
     "Part",
     "build_context",
@@ -44,6 +45,10 @@ __all__ = [
 _ELLIPSIS = ast.Constant(Ellipsis)
 
 BUNDLES = ("full", "contract")
+
+BEFORE = "before"
+"""The name of the full bundle of an earlier commit, the second bundle of a follow-up
+study: `babregen.judge.base_inputs` builds it as the full bundle of the commit it reads."""
 """The bundles of a unit: all its records, or the signatures and docstrings of the unit
 and of what it may import."""
 

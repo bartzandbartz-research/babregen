@@ -29,7 +29,7 @@ from babregen._tools import (
     sampling_problem,
     write_atomic,
 )
-from babregen.context import BUNDLES
+from babregen.context import BEFORE, BUNDLES
 from babregen.limits import Limits
 from babregen.spec import toml_string
 
@@ -342,24 +342,32 @@ def _count(label: str, value: object, low: int = 1) -> None:
         raise ValueError(f"plan: {label} must be a whole number of at least {low}")
 
 
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
 @dataclass(frozen=True)
 class Follows:
     """The study before this one: the table ``[plan.follows]``.
 
     Attributes:
         study (str): The name of the earlier study directory below ``regen/runs/``.
+        commit (str): The commit at which that study was frozen, 40 hexadecimal digits:
+            the records of the bundle ``before``.
 
     Examples:
         ```{python}
         from babregen.studyplan import Follows
 
-        print(Follows("study"))
+        print(Follows("study", "0" * 40))
         ```
     """
 
     study: str
+    commit: str
 
     def __post_init__(self) -> None:
+        if not _COMMIT.fullmatch(str(self.commit)):
+            raise ValueError("plan: follows: commit must be a full commit hash")
         if not _PROTOCOL.fullmatch(str(self.study)):
             raise ValueError(
                 f"plan: follows: study {self.study!r} is not the name of a directory "
@@ -430,10 +438,13 @@ class StudyPlan:
                 raise ValueError(f"plan: unit {unit!r} is not a dotted name")
         if len(set(self.units)) != len(self.units):
             raise ValueError("plan: units lists a unit twice")
-        if not self.bundles or set(self.bundles) - set(BUNDLES):
+        if not self.bundles or set(self.bundles) - {*BUNDLES, BEFORE}:
             raise ValueError(
                 f"plan: bundles must name one or more of: {', '.join(BUNDLES)}"
+                f" (and {BEFORE} in a plan that follows a study)"
             )
+        if BEFORE in self.bundles and self.follows is None:
+            raise ValueError(f"plan: the bundle {BEFORE} needs the table plan.follows")
         if len(set(self.bundles)) != len(self.bundles):
             raise ValueError("plan: bundles lists a bundle twice")
         tags = [model_tag(m.model) for m in self.models]
@@ -691,7 +702,7 @@ _PLAN_KEYS: dict[str, type] = {
     "follows": dict,
     "machines": int,
 }
-_FOLLOWS_KEYS: dict[str, type] = {"study": str}
+_FOLLOWS_KEYS: dict[str, type] = {"study": str, "commit": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
 _MODEL_KEYS: dict[str, type] = {
     "model": str,
@@ -769,8 +780,9 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
     follows = None
     if "follows" in table:
         strict_keys(path, table["follows"], _FOLLOWS_KEYS, "plan.follows.")
-        if "study" not in table["follows"]:
-            raise ConfigurationError(f"{path}: plan.follows lacks study")
+        missing = [key for key in _FOLLOWS_KEYS if key not in table["follows"]]
+        if missing:
+            raise ConfigurationError(f"{path}: plan.follows lacks {', '.join(missing)}")
         follows = Follows(**table["follows"])
     return StudyPlan(
         controls=tuple(controls),
@@ -863,7 +875,10 @@ def _dump_plan(plan: StudyPlan) -> str:
             (n - 1 for n, line in enumerate(lines) if line.startswith("[[")),
             len(lines),
         )
-        table = ["", "[plan.follows]", f"study = {toml_string(plan.follows.study)}"]
+        table = ["", "[plan.follows]"] + [
+            f"{key} = {toml_string(getattr(plan.follows, key))}"
+            for key in _FOLLOWS_KEYS
+        ]
         lines[at:at] = table
     for change in plan.changes:
         lines += [

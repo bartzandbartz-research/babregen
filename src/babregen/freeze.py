@@ -7,23 +7,31 @@
 make by itself, the limits of the stopping rule and the model. The clauses of the protocol are
 written from that plan, so the two cannot differ. `freeze` writes plan and
 record, commits them with their paths named and tags the commit. Nothing is pushed.
+`follow_up` proposes the study after a study whose records were changed: each unit that a
+change touched and that had a failed run, from its records before and after.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
+from babregen.chart import short_name
 from babregen.checks import run_checks
+from babregen.context import BEFORE, build_context
+from babregen.decide.answers import read
 from babregen.graph import unit_nodes
+from babregen.judge import base_inputs
 from babregen.limits import KINDS_ASKED
 from babregen.spec import RegenSpec, load_spec
+from babregen.studyfacts import StudyFacts, failed_runs
 from babregen.studyplan import (
     MACHINE,
     Control,
+    Follows,
     Generator,
     Model,
     StudyPlan,
@@ -34,7 +42,7 @@ from babregen.studyplan import (
 )
 from babregen.write import new_decision
 
-__all__ = ["freeze", "propose"]
+__all__ = ["FollowUp", "follow_up", "freeze", "propose"]
 
 _IGNORE = "regen/runs/.gitignore"
 _ATTEMPTS = 3
@@ -54,8 +62,124 @@ def _free_name(spec: RegenSpec) -> str:
         k += 1
 
 
+@dataclass(frozen=True)
+class FollowUp:
+    """What can follow a finished study.
+
+    Attributes:
+        said (str): What the person is told; ``""`` if no change touched a unit.
+        ui (UiConfig | None): The study to propose; None if there is none.
+
+    Examples:
+        ```{python}
+        from babregen.freeze import FollowUp
+
+        print(FollowUp().ui)
+        ```
+    """
+
+    said: str = ""
+    ui: UiConfig | None = None
+
+
+def _listed(names: Sequence[str]) -> str:
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def follow_up(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> FollowUp:
+    """The study that can follow the finished study of `ui`.
+
+    A unit is touched if its full bundle differs from the one at the commit where the
+    study was frozen. Of the touched units, those with a failed run of the full bundle
+    are studied again, with the bundle ``before`` (the records of that commit) and the
+    full bundle, the same seeds in both, after the last seed that the plan allowed. A
+    unit without a failed run is at the ceiling: it could show no improvement.
+
+    Args:
+        spec: The records of the project.
+        ui: ``regen/ui.toml`` with the frozen plan.
+        facts: What the study directory holds.
+
+    Returns:
+        FollowUp: The text for the person and the study to propose.
+
+    Raises:
+        ConfigurationError: If git or a file of the study fails.
+
+    Examples:
+        ```{python}
+        from babregen.freeze import follow_up
+
+        print(follow_up.__name__)  # it compares a finished study with the records now
+        ```
+    """
+    root, plan = spec.root, ui.plan
+    assert plan is not None
+    commit = _git.commit_of(root, f"refs/tags/babregen-{ui.study}-protocol")
+    touched = [
+        unit
+        for unit in plan.units
+        if base_inputs(root, commit, unit).bundle != build_context(spec, unit)
+    ]
+    if not touched:
+        return FollowUp()
+    failed = failed_runs(root / ui.study_dir, facts, plan)
+    chosen = tuple(u for u in touched if failed.get(u))
+    if not chosen:
+        return FollowUp(
+            said=(
+                "Every rebuild of the units that you changed was accepted, so a "
+                "follow-up study could not show an improvement. The new evaluations "
+                "still guard your code."
+            )
+        )
+    name = _free_name(spec)
+    limits = replace(plan.limits, first_seed=plan.limits.first_seed + plan.limits.runs)
+    made = UiConfig(
+        protocol=f"{name}-protocol",
+        study=name,
+        plan=replace(
+            plan,
+            units=chosen,
+            bundles=(BEFORE, "full"),
+            controls=tuple(c for c in plan.controls if c.unit in chosen and c.source),
+            changes=(),
+            limits=limits,
+            follows=Follows(ui.study, commit),
+        ),
+    )
+    stored = read(root / ui.study_dir)
+    accepted = sum(
+        stored.decisions.get(str(b["id"]), {}).get("answer") == "accept"
+        for b in stored.suggested
+    )
+    changed = (
+        f"You accepted {accepted} change{'' if accepted == 1 else 's'}."
+        if accepted
+        else "Records or tests changed since this study started."
+    )
+    names = tuple(short_name(u) for u in chosen)
+    left = [short_name(u) for u in touched if u not in chosen]
+    said = (
+        f"{changed} A follow-up study can show whether the changes help. It rebuilds "
+        f"{_listed(names)} from the records before and after your changes, with seeds "
+        f"{limits.first_seed}, {limits.first_seed + 1}, ... in both arms, and compares "
+        "them seed by seed."
+    )
+    if left:
+        said += (
+            f" {_listed(left)} {'is' if len(left) == 1 else 'are'} left out: no run "
+            f"of {'it' if len(left) == 1 else 'them'} failed."
+        )
+    return FollowUp(said, made)
+
+
 def propose(
-    spec: RegenSpec, generators: Sequence[Generator], *, units: Sequence[str] = ()
+    spec: RegenSpec,
+    generators: Sequence[Generator],
+    *,
+    units: Sequence[str] = (),
+    ui: UiConfig | None = None,
 ) -> UiConfig:
     """The study that the tool proposes, as the content of ``regen/ui.toml``.
 
@@ -69,6 +193,8 @@ def propose(
         generators: One generator for each model that rebuilds: the model and its
             settings. The settings of the first are those of the study.
         units: The units that the person chose; those of the plan or all if empty.
+        ui: The study to complete, as `follow_up` gives it; else what ``regen/ui.toml``
+            holds. A follow-up study keeps its settings of the generator.
 
     Returns:
         UiConfig: The protocol record, the study directory and the plan.
@@ -92,7 +218,7 @@ def propose(
             print([c.name for c in ui.plan.controls])
         ```
     """
-    ui = load_ui(spec.root)
+    ui = ui or load_ui(spec.root)
     old = ui.plan if ui.plan and ui.plan.units else None
     if old is None:
         name = _free_name(spec)
@@ -123,7 +249,8 @@ def propose(
             models=tuple(
                 Model(g.model, g.model_variant, g.model_sha256) for g in generators
             ),
-            generator=replace(
+            generator=(plan.follows and plan.generator)
+            or replace(
                 generators[0].filled(), model="", model_variant="", model_sha256=""
             ),
             attempts=plan.attempts or _ATTEMPTS,
@@ -148,7 +275,7 @@ def _changes_clause(plan: StudyPlan) -> str:
 
 
 def _protocol(plan: StudyPlan) -> str:
-    """Ten numbered clauses in one paragraph, from the plan; a deviation names one."""
+    """The numbered clauses in one paragraph, from the plan; a deviation names one."""
     made, limits = plan.generator or Generator().filled(), plan.limits
     models = [
         f"{m.model} (build {m.model_variant or 'none'}, "
@@ -156,11 +283,21 @@ def _protocol(plan: StudyPlan) -> str:
         for m in plan.models
     ]
     several = len(models) > 1
+    rebuilt = (
+        f"The units {', '.join(plan.units)} are rebuilt from the "
+        f"{' and the '.join(plan.bundles)} bundle of their records."
+    )
+    if plan.follows:
+        rebuilt = (
+            f"This study follows {plan.follows.study}. The units "
+            f"{', '.join(plan.units)} are rebuilt from the full bundle of their records "
+            f"twice: as it was at commit {plan.follows.commit} ({BEFORE}) and as it is "
+            f"when a run starts (full). A run {BEFORE} is built and repaired with the "
+            "records and evaluations of that commit; if they accept it, it is scored "
+            "against the evaluations of the start of the run, and that verdict counts."
+        )
     clauses = [
-        (
-            f"The units {', '.join(plan.units)} are rebuilt from the "
-            f"{' and the '.join(plan.bundles)} bundle of their records."
-        ),
+        rebuilt,
         (
             "Controls before any rebuild: "
             + "; ".join(f"{c.name} must be {c.expected}" for c in plan.controls)
@@ -191,9 +328,9 @@ def _protocol(plan: StudyPlan) -> str:
             f"{'each machine' if plan.machines > 1 else 'the whole study'}. All arms "
             "advance together, and a run past the stop is not counted."
             + (
-                f" The seeds are dealt out in turn over {plan.machines} machines, so "
-                f"that machine k runs the seeds k, k + {plan.machines}, ... of the "
-                "range; counting ends at the first missing seed, and a machine other "
+                f" The seeds from seed {limits.first_seed} on are dealt out in turn over "
+                f"{plan.machines} machines: the first to machine 1, the next to machine 2, "
+                "and so on; counting ends at the first missing seed, and a machine other "
                 "than number 1 writes its deviations into a file of its own."
                 if plan.machines > 1
                 else ""
@@ -210,7 +347,8 @@ def _protocol(plan: StudyPlan) -> str:
             "Surviving mutants are rated by place and failed runs of the full bundle by kind "
             f"of failure, one case for each of the {KINDS_ASKED} kinds of a unit with the "
             "most failed runs, over all models; the other kinds are counted only. "
-            "Failures under the contract bundle are counted only. Before each question the model mistral-5-nano gives one advice; a "
+            f"Failures under the contract bundle{' and of the records before' if plan.follows else ''} "
+            "are counted only. Before each question the model mistral-5-nano gives one advice; a "
             "machine with too little memory for it asks without advice. A second answer "
             "comes only when the person asks for it, and so do answers to questions that the "
             "person types, which are counted. The study counts how often an answer "
@@ -227,6 +365,14 @@ def _protocol(plan: StudyPlan) -> str:
             "when it occurs."
         ),
     ]
+    if several or len(plan.bundles) > 1:
+        clauses.insert(
+            -2,
+            "Arms that differ in the bundle or in the model alone are compared seed by "
+            "seed. Each question is tested once: the seeds at which the two arms differ "
+            "are pooled over all units, with the exact two-sided sign test (McNemar). A "
+            "test of a single unit only describes it.",
+        )
     return " ".join(f"({n}) {text}" for n, text in enumerate(clauses, 1))
 
 

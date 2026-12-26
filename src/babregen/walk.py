@@ -48,6 +48,7 @@ from babregen.account import RUN_SAID, closing, counts, text, write_account
 from babregen.changes import apply_change, next_rebuild
 from babregen.chart import short_name
 from babregen.commands.add_deviation import append
+from babregen.context import BEFORE
 from babregen.decide import advice as advising
 from babregen.decide import suggest
 from babregen.decide.answers import FILE as ANSWERS
@@ -72,7 +73,7 @@ from babregen.decide.words import (
 from babregen.drivers import lms
 from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
-from babregen.freeze import freeze, propose
+from babregen.freeze import FollowUp, follow_up, freeze, propose
 from babregen.judge import base_commit, rescore, score, utc_now
 from babregen.limits import (
     KINDS_ASKED,
@@ -105,6 +106,7 @@ from babregen.studyplan import (
     Control,
     Generator,
     StudyPlan,
+    UiConfig,
     load_ui,
     set_machine,
     this_machine,
@@ -705,6 +707,7 @@ class _Walk:
         self.agreed: set[str] = set()
         self.stopped = ""
         self.chosen: tuple[str, ...] = ()
+        self.follow: UiConfig | None = None  # the follow-up that the person wants
         self.awake: subprocess.Popen[bytes] | None = None
         self.said: set[str] = set()
         self.status = ""  # what is done at this place, said above every view
@@ -1012,7 +1015,7 @@ class _Walk:
             if loaded[0] is None:
                 return False
         generators = [one.generator() for one in loaded if one]
-        proposed = propose(spec, generators, units=self.chosen)
+        proposed = propose(spec, generators, units=self.chosen, ui=self.follow)
         plan = proposed.plan
         assert plan is not None
         limits = plan.limits
@@ -1032,13 +1035,20 @@ class _Walk:
         )
         each = " on each machine" if plan.machines > 1 else ""
         split = (
-            f"The seeds are split over {plan.machines} machines: machine k runs the seeds "
-            f"k, k + {plan.machines}, k + {2 * plan.machines}, ... of each unit. This "
+            f"The seeds are split over {plan.machines} machines: the seeds of each unit from "
+            f"{limits.first_seed} on are dealt out in turn, the first to machine 1, the next "
+            "to machine 2, and so on. This "
             "machine is number 1 and asks the questions; each other one gets the study "
             "with git clone and runs babregen there.\n"
             if plan.machines > 1
             else ""
         )
+        if plan.follows:
+            by += (
+                f"This study follows the study {plan.follows.study}: each unit is rebuilt twice "
+                "with each seed, from its records before your changes and from its "
+                "records now.\n"
+            )
         text = (
             f"I propose a study of {len(plan.units)} "
             f"unit{'s' if len(plan.units) > 1 else ''}: {units}.\n"
@@ -1117,7 +1127,11 @@ class _Walk:
             )
             return False
         if answer.choice == "2":
-            every = [n for n, u in spec.units.items() if u.evaluations]
+            every = (
+                list(plan.units)
+                if plan.follows
+                else [n for n, u in spec.units.items() if u.evaluations]
+            )
             many = _question(
                 "units",
                 "plan",
@@ -1138,6 +1152,7 @@ class _Walk:
             )
             return False
         tag = freeze(root, proposed, f"{name}, {datetime.now(UTC):%Y-%m-%d}")
+        self.follow = None
         self.tell(f"The study is frozen and committed (git tag {tag}).")
         return True
 
@@ -1304,6 +1319,7 @@ class _Walk:
             seed=seed,
             protocol=ui.protocol,
             bundle=bundle,
+            base=plan.follows.commit if plan.follows and bundle == BEFORE else "",
             attempts=plan.attempts or 3,
             endpoint=loaded.endpoint,
             out=out,
@@ -1685,12 +1701,16 @@ class _Walk:
             if said:
                 self.tell(said)
 
-    def _account(self, headline: str, complete: bool = False) -> None:
+    def _account(
+        self, headline: str, complete: bool = False, follow: FollowUp | None = None
+    ) -> None:
         """Write the account, commit it and show it."""
         ui, spec, facts = self.found.ui, self.found.spec, self.found.facts
         assert ui is not None and spec is not None and facts is not None
         self.commit_answers()
-        account = write_account(spec, ui, facts)
+        follow = follow or FollowUp()
+        offer, ceiling = (follow.said, "") if follow.ui else ("", follow.said)
+        account = write_account(spec, ui, facts, offer, ceiling)
         if changed := [f for f in account if not _git.is_committed_clean(self.root, f)]:
             _git.commit(self.root, changed, f"chore(study): the account, {ui.study}")
         said = (self.root / ui.study_dir / "account.md").read_text(encoding="utf-8")
@@ -1746,16 +1766,39 @@ class _Walk:
         return True
 
     def done(self) -> bool:
+        if self.follow:  # the person chose other units in the plan question
+            return self.plan()
+        ui, spec, facts = self.found.ui, self.found.spec, self.found.facts
+        assert ui is not None and spec is not None and facts is not None
+        follow = follow_up(spec, ui, facts)
         self.status = "The study is complete"
-        self._account("The study is complete, and this is its account.", complete=True)
-        ui = self.found.ui
-        assert ui is not None
+        self._account(
+            "The study is complete, and this is its account.",
+            complete=True,
+            follow=follow,
+        )
         written = self.root / ui.study_dir / "account.json"
         self.tell(closing(json.loads(written.read_text(encoding="utf-8"))))
         stored = read_answers(self.root / ui.study_dir)
         if not self.advises and suggest.pending(stored.decisions, stored.suggestions):
             self.tell(NO_SUGGESTIONS)
-        return False
+        if follow.ui is None:
+            return False
+        options = _numbered("propose this study", "not now")
+        options[1]["hint"] = f"You can {self.view.go_on} later to be asked again."
+        # the page offers Finish only where nothing is asked
+        self.status = "A follow-up study is offered"
+        # what the study is for stands in the closing statement above
+        asked = _question(
+            "follow", "done", "Shall I propose the follow-up study now?", options
+        )
+        answer = self.ask(asked)
+        if answer is None or answer.choice != "1":
+            self.status = "The study is complete"
+            self.tell("No follow-up study for now.")
+            return False
+        self.follow = follow.ui
+        return self.plan()
 
     def account(self) -> bool:
         """Show the account, and ask whether the model shall suggest changes."""

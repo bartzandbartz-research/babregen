@@ -1,0 +1,22 @@
+# freeze.FollowUp { #babregen.freeze.FollowUp }
+
+```python
+freeze.FollowUp(said='', ui=None)
+```
+
+What can follow a finished study.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                              | Description                                                  |
+|--------|---------------------------------------------------|--------------------------------------------------------------|
+| said   | [str](`str`)                                      | What the person is told; ``""`` if no change touched a unit. |
+| ui     | [UiConfig](`babregen.studyplan.UiConfig`) \| None | The study to propose; None if there is none.                 |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.freeze import FollowUp
+
+print(FollowUp().ui)
+```

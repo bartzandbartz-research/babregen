@@ -5,14 +5,19 @@ summary = """
 A study proposed from the records and frozen before its first result: the plan with its
 controls, the clauses of the protocol written from that plan, one commit and a tag."""
 pace = "slow"
-public = ["freeze", "propose"]
+public = ["FollowUp", "follow_up", "freeze", "propose"]
 depends_on = [
     "babregen._git",
     "babregen._tools",
+    "babregen.chart.short_name",
     "babregen.checks.run_checks",
+    "babregen.context",
+    "babregen.decide.answers.read",
     "babregen.graph",
+    "babregen.judge.base_inputs",
     "babregen.limits",
     "babregen.spec",
+    "babregen.studyfacts",
     "babregen.studyplan",
     "babregen.write",
 ]
@@ -42,8 +47,9 @@ invariant = """
 The clauses of the protocol state the units, the controls, each model with its hash, the
 numbers of the stopping rule, the split of the seeds over two or more machines, the tries, the
 judgements, the estimator, the deviations and the planned changes with the units that each must
-make stale, all from the plan. freeze keeps in MACHINE that the freezing machine is number 1,
-and git ignores that file."""
+make stale, all from the plan; with arms to compare also the pooled test, and in a follow-up the
+commit of the records before and the verdict that counts. freeze keeps in MACHINE that the freezing
+machine is number 1, and git ignores that file."""
 reason = """
 A record that was written by hand beside the plan could say another number than the plan that
 the tool runs."""
@@ -66,6 +72,22 @@ evaluations = [
     "test_a_stop_between_commit_and_tag_is_repaired_by_the_next_call",
 ]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "FRZ-4"
+scope = "follow_up, FollowUp"
+invariant = """
+A follow-up is proposed if a unit of a study has another full bundle than at the commit where
+the study was frozen and had a failed run of the full bundle. Its arms are these units with the
+bundle before and the full bundle, its seeds start after the last seed that the earlier plan
+allowed, the same in both arms, and it keeps the models and the settings. If every touched unit
+is at the ceiling, no study is proposed and the text says why. If nothing was changed, there is
+no text."""
+reason = """
+New seeds keep the choice of the changes apart from their test, and a unit without a failed run
+could not show an improvement."""
+evaluations = ["test_the_next_study_uses_new_seeds_and_two_versions_of_the_records", "test_no_study_follows_when_every_rebuild_of_the_changed_units_passed"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
 
 [[consumers]]
 ref = "src/babregen/walk.py"

@@ -41,6 +41,7 @@ depends_on = [
     "babregen._git",
     "babregen._pytest_runner",
     "babregen._tools",
+    "babregen.context.BEFORE",
     "babregen.context.build_context",
     "babregen.events",
     "babregen.graph.unit_nodes",
@@ -379,6 +380,20 @@ tool in its options and its path (records-and-runs-as-json)."""
 evaluations = ["test_the_evaluations_of_a_file_are_counted_without_running_them"]
 decisions = ["records-and-runs-as-json"]
 
+[[intent]]
+id = "JDG-17"
+scope = "base_inputs, RUN_KEYS"
+invariant = """
+base_inputs builds the bundle before as the full bundle of the commit that it reads. A run of a
+bundle before that the evaluations of its base accept has a table judged with the commit whose
+evaluations its final module also ran on and the verdict there; its other keys stay those of the
+base, so scoring it again gives the same result."""
+reason = """
+Both arms of a follow-up study must be measured by the same evaluations, and no new evaluation
+may reach a repair of the arm before through an error message."""
+evaluations = ["test_the_bundle_before_is_the_full_bundle_of_the_commit"]
+decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
 [[consumers]]
 ref = "src/babregen/commands/rescore.py"
 kind = "code"
@@ -555,3 +570,11 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/changes.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_freeze.py"
+kind = "test"
