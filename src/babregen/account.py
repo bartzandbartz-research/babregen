@@ -326,6 +326,36 @@ def _rechecked(study: Path, ui: UiConfig) -> list[dict]:
     ]
 
 
+def _judgements(study: Path) -> list[Mapping[str, object]]:
+    """The answers of a person at the two places of judgement."""
+    blocks = read(study).decisions.values()
+    return [b for b in blocks if b.get("place") in ("gate", "coding")]
+
+
+def _asked(study: Path) -> dict[str, int]:
+    """How often a person asked a model, and about how many of the judgements."""
+    judged = {str(b.get("id")) for b in _judgements(study)}
+    blocks = read(study).questions
+    return {
+        "asked": len(blocks),
+        "judgements": len(judged & {str(b.get("id")) for b in blocks}),
+        "of": len(judged),
+        "unanswered": sum(bool(b.get("problem")) for b in blocks),
+    }
+
+
+def _questions(q: Mapping[str, int]) -> list[str]:
+    if not q.get("asked"):
+        return []
+    line = (
+        f"You asked the model {_many(q['asked'], 'question')} in {q['judgements']} of "
+        f"{_many(q['of'], 'judgement')}."
+    )
+    if q["unanswered"]:
+        line += f" Questions without an answer: {q['unanswered']}."
+    return [line]
+
+
 def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, object]:
     """Every number of a finished study, as ``account.json`` holds it.
 
@@ -388,13 +418,8 @@ def numbers(spec: RegenSpec, ui: UiConfig, facts: StudyFacts) -> dict[str, objec
         "comparisons": comparisons(made["units"]),  # type: ignore[arg-type]
         "suggestions": _suggestions(read(study)),
         "todo": _todo(spec, study, facts),
-        "judged": dict(
-            Counter(
-                str(b.get("answer"))
-                for b in read(study).decisions.values()
-                if b.get("place") in ("gate", "coding")
-            )
-        ),
+        "judged": dict(Counter(str(b.get("answer")) for b in _judgements(study))),
+        "questions": _asked(study),
         "changes": planned_changes(study, plan),
         "recheck": _rechecked(study, ui),
         "failures": _failures(study, facts, ui, made["units"]),  # type: ignore[arg-type]
@@ -859,6 +884,8 @@ def text(n: Mapping, todo: bool = True) -> str:
                 [f"Before the questions, a model gave its advice. {advice}"],
             )
         )
+    if questions := _questions(n.get("questions", {})):
+        parts.append(("The questions to the model", questions))
     if changed := _changed(n):
         parts.append(("The planned changes", changed))
     if suggested := _suggested(n):

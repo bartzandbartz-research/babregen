@@ -4,11 +4,12 @@
 """The only reader and writer of ``decisions.toml``, the answers of a study.
 
 The file lies directly below the study directory. It holds a ``[[decision]]`` block for
-each answer of a person, an ``[[advice]]`` block for each advice of a model and a
-``[[suggestion]]`` block for each suggestion of a model.
+each answer of a person, an ``[[advice]]`` block for each advice of a model, a ``[[question]]``
+block for each question that a person asked a model and a ``[[suggestion]]`` block for each
+suggestion of a model.
 Blocks are only appended, so that what stands in the file stays as it was written, except
-for an answer that the person changes: `remove` takes its blocks out. The
-requests to the model and its replies lie beside it in ``advice.jsonl``.
+for an answer that the person changes: `remove` takes its blocks out, and keeps advice and
+questions. The requests to the model and its replies lie beside it in ``advice.jsonl``.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ __all__ = [
     "Answers",
     "add_advice",
     "add_decision",
+    "add_question",
     "add_suggestion",
     "count",
     "read",
@@ -57,6 +59,8 @@ class Answers:
             (``n = 2``) by the id of the question.
         suggested (tuple[Mapping[str, object], ...]): Every suggestion, in the order of
             the file.
+        questions (tuple[Mapping[str, object], ...]): Every question that a person asked
+            a model, in the order of the file.
 
     Examples:
         ```{python}
@@ -70,6 +74,11 @@ class Answers:
     advice: Mapping[str, Mapping[str, object]]
     second: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
     suggested: tuple[Mapping[str, object], ...] = ()
+    questions: tuple[Mapping[str, object], ...] = ()
+
+    def asked(self, ident: str) -> list[Mapping[str, object]]:
+        """The questions that a person asked a model about the question `ident`."""
+        return [b for b in self.questions if b["id"] == ident]
 
     @property
     def suggestions(self) -> dict[str, Mapping[str, object]]:
@@ -119,6 +128,7 @@ def read(study: Path) -> Answers:
         first,
         second,
         tuple(data.get("suggestion", [])),
+        tuple(data.get("question", [])),
     )
 
 
@@ -241,6 +251,37 @@ def add_advice(
     _append(study, "advice", block)
 
 
+def add_question(study: Path, block: Mapping[str, object]) -> None:
+    """Append one question that a person asked a model, with the answer.
+
+    A question without an answer, because the person stopped it or the server failed, is
+    kept too: its ``problem`` says why.
+
+    Args:
+        study: The study directory.
+        block: ``id`` of the question of the study, ``n``, ``question``, ``answer``,
+            ``problem`` and what the request was.
+
+    Raises:
+        ConfigurationError: If the file is there and cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.decide.answers import add_question, read
+
+        with TemporaryDirectory() as tmp:
+            block = {"id": "a", "n": 1, "question": "Why?", "answer": "", "problem": "stopped"}
+            add_question(Path(tmp), block)
+            print(read(Path(tmp)).asked("a")[0]["problem"])
+        ```
+    """
+    read(study)  # a file that cannot be read is not appended to
+    _append(study, "question", block)
+
+
 def add_suggestion(study: Path, block: Mapping[str, object]) -> None:
     """Append one suggestion of a model, with what its check found.
 
@@ -311,7 +352,7 @@ def remove(study: Path, ident: str) -> None:
     def kept(block: str) -> bool:
         table, _, body = block.partition("\n")
         fields = tomllib.loads(body)
-        if table == "[[advice]]":
+        if table in ("[[advice]]", "[[question]]"):
             return True
         return fields.get("id") not in gone
 

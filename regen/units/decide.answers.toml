@@ -14,6 +14,7 @@ public = [
     "Answers",
     "add_advice",
     "add_decision",
+    "add_question",
     "add_suggestion",
     "count",
     "read",
@@ -106,6 +107,22 @@ reason = """
 A person who changes an answer must not be left with what followed from the old one."""
 evaluations = ["test_an_answer_that_is_removed_takes_what_followed_from_it"]
 decisions = ["one-mechanism-for-judgements"]
+
+[[intent]]
+id = "ANS-6"
+scope = "add_question, Answers"
+invariant = """
+Each question that a person asks a model is appended to decisions.toml as a [[question]]
+block with the question, the answer, the reasoning level, the seed, the model, the tokens and
+the seconds. A question that was stopped or that the server did not answer is kept too, with
+its problem and without an answer. A question stays when the person takes back the verdict."""
+reason = """
+A seed does not give the same answer twice, so the words that a person read must be kept, and
+a count that leaves out stopped questions would hide how the window was used."""
+evaluations = [
+    "test_a_question_keeps_its_answer_and_survives_a_changed_verdict",
+]
+decisions = ["one-advice-counted"]
 
 [[consumers]]
 ref = "src/babregen/state.py"

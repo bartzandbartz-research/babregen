@@ -4,26 +4,34 @@
 # Drafted by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner was
 # asked for this record by its name on that day and approved it with his name.
 
-title = "The model gives one advice before each question, and the tool counts how often it was followed"
+title = "The model advises once before each question and answers questions on request, and both are counted"
 date = 2026-12-26
 status = "active"
 driver = """
 A person who is new to the method can hardly judge a change or a failed rebuild from the code
-alone, and waits at the screen if a model is asked only then. The planted proposals that once
-measured how often a person follows a proposal are gone with the review pages."""
+alone, and waits at the screen if a model is asked only then. After the advice the person often
+has a further question about the case, which the coach of version 3 answered. The planted
+proposals that once measured how often a person follows a proposal are gone with the review
+pages."""
 decision = """
-The default model gives one advice before each question, a second answer comes only on request, and
-the tool counts how often the advice was followed without claiming that it was right. A machine
-that cannot hold the default model asks without advice."""
+The default model gives one advice before each question, and a second answer comes only on
+request. At each judgement the person may also type questions to it. The model gets the case of
+the advice and the questions and answers so far, explains, and gives no verdict unless asked;
+babregen runs nothing that the model proposes. Every question is stored with its answer and
+counted, and the account holds the numbers and none of the words. The tool counts how often the
+advice was followed without claiming that it was right. A machine that cannot hold the default
+model asks without advice and without the window."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-26"
 evidence = [
     "file:src/babregen/decide/advice.py",
     "file:src/babregen/decide/answers.py",
     "file:src/babregen/walk.py",
+    "file:src/babregen/drivers/chat.py",
 ]
 assumes = [
     "the person tests the advice against the lines that it names and gives a reason",
     "a model that reasons finds the cause of a failed rebuild often enough to help",
+    "in a test of 60 answers to questions 57 were true, 3 partly true and none false",
 ]
 review_after = 2027-06-30
 
@@ -42,3 +50,11 @@ rejected_because = "it takes twice the time and puts two texts before every ques
 [[alternatives]]
 option = "offer unknown to the model"
 rejected_because = "the person needs a proposal to test, and doubt can stand in the reason"
+
+[[alternatives]]
+option = "no questions to the model"
+rejected_because = "the person who does not understand a case then answers from the advice alone"
+
+[[alternatives]]
+option = "run a call that the model proposes and show its result"
+rejected_because = "it executes code of a model, and the person can run the call"

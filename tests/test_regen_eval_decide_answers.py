@@ -16,6 +16,7 @@ from babregen.decide.answers import (
     Answers,
     add_advice,
     add_decision,
+    add_question,
     add_suggestion,
     count,
     read,
@@ -184,3 +185,16 @@ def test_an_answer_that_is_removed_takes_what_followed_from_it(tmp_path):
     remove(tmp_path, "a")
     assert list(read(tmp_path).decisions) == ["b"]
     assert kept.strip() in (tmp_path / "decisions.toml").read_text()
+
+
+def test_a_question_keeps_its_answer_and_survives_a_changed_verdict(tmp_path):
+    block = {"id": "a", "n": 1, "question": "Why [[x]]?", "problem": ""}
+    add_question(tmp_path, block | {"answer": "Line 1.\n[[decision]]\nLine 3."})
+    add_question(tmp_path, block | {"n": 2, "answer": "", "problem": "stopped"})
+    item = {"id": "a", "place": "gate", "unit": "calc", "names": [], "members": []}
+    who = {"decided_by": "me", "decided_at": "2026-12-26T10:00:00Z"}
+    add_decision(tmp_path, item, "harmless", "no", **who)
+    remove(tmp_path, "a")
+    first, second = read(tmp_path).asked("a")
+    assert first["answer"] == "Line 1.\n[[decision]]\nLine 3."
+    assert (second["problem"], read(tmp_path).decisions) == ("stopped", {})

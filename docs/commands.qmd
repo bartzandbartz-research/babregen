@@ -158,7 +158,16 @@ babregen("check", "--measures", "--format", "json", keep=lambda x: x.startswith(
 stops where a person is needed: the approval of the plan, the changes of the code that no
 evaluation noticed, the failed rebuilds and a fault. Before the questions on the changes and
 the rebuilds, the model reads each case and gives one advice; a second answer comes only on
-request. At the end the walk says how often the advice was followed, which does not show
+request.
+
+At each of these two judgements a person can also ask the model about the case: on the page in
+the window "Ask the model" below the choices, in the terminal with a line that starts with
+`?`. The model reads what the advice read, explains, and gives no verdict unless asked. It
+runs nothing, and its answers can have wrong details. An answer takes 10 to 25 seconds and a
+hard one some minutes; "Stop" on the page or Ctrl-C in the terminal ends the wait. Each
+question is stored and counted. A machine that cannot hold the model has no window.
+
+At the end the walk says how often the advice was followed, which does not show
 whether it was right. Typed again, it goes on. Before a study
 is possible it names the command that the project still needs, such as `babregen init`. The page [A study in the terminal](tutorials/study.qmd) shows a
 whole walk.

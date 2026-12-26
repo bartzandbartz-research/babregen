@@ -237,3 +237,31 @@ def test_what_failed_and_the_records_fold_into_groups():
         and "Adds <code>a</code>." in html
         and 'data-at="r.md"' in html
     )
+
+
+def test_the_window_shows_the_answers_their_trust_and_the_wait():
+    window = {
+        "said": [
+            {
+                "question": "Why <b>?",
+                "answer": "Rebuild line 3 does it.",
+                "problem": "",
+            },
+            {"question": "And?", "answer": "", "problem": "stopped"},
+        ],
+        "places": {"": "runs/calc-1.py"},
+    }
+    state = {"decision": question(window=window)}
+    html = ask_html(state, 1, 0.0)
+    assert "Ask the model" in html and '<form class="ask">' in html
+    assert "Why &lt;b&gt;?" in html and "No answer: stopped." in html
+    assert 'data-at="runs/calc-1.py:3">3</a>' in html
+    assert html.count("Read, not run. Open the lines it names.") == 1
+    assert "It runs nothing." in html and "The verdict is yours." in html
+    assert html.index('class="choices"') < html.index('class="window"')
+    assert "data-hush" not in html and "<fieldset disabled>" not in html
+    running = {"what": "question", "started": "1970-01-01T00:00:00+00:00"}
+    waiting = ask_html(state | {"running": running | {"thinking": True}}, 1, 12.4)
+    assert "The model is thinking, 12 s." in waiting and "data-hush" in waiting
+    assert waiting.count("<fieldset disabled>") == 2
+    assert "Ask the model" not in ask_html({"decision": question()}, 1, 0.0)

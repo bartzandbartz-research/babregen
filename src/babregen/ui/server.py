@@ -4,7 +4,8 @@
 """The server of the page: on 127.0.0.1 only, with a token as the first part of the path.
 
 It serves the files of the page, the state and a stream of the parts that changed (``follow``
-adds the files to open), and takes an answer, a file to open and the stop. Its threads print
+adds the files to open), and takes an answer, a file to open, the stop of an answer of the
+model and the stop. Its threads print
 nothing, since the walk redirects standard output while it scores.
 """
 
@@ -62,6 +63,7 @@ class _Page(Protocol):
     def snapshot(self) -> tuple[dict, int, tuple[str, ...], int]: ...
     def take(self, turn: int, ident: str, answer: Answer) -> tuple[int, str]: ...
     def stop(self) -> None: ...
+    def hush(self) -> None: ...
 
 
 def _static(name: str) -> bytes:
@@ -263,7 +265,12 @@ class _Handler(BaseHTTPRequestHandler):
             data = json.loads(body)
             if not isinstance(data, dict):
                 raise TypeError(data)
-            act = {"answer": self._answer, "open": self._open, "stop": self._stop}[name]
+            act = {
+                "answer": self._answer,
+                "open": self._open,
+                "stop": self._stop,
+                "hush": self._hush,
+            }[name]
             act(data)
         except (KeyError, TypeError, ValueError, IndexError, StopIteration):
             self._reply(400, problem="The request cannot be read.")
@@ -273,6 +280,10 @@ class _Handler(BaseHTTPRequestHandler):
         answer = Answer(str(data["choice"]), str(data.get("reason", "")), picked)
         status, problem = self.server.page.take(data["turn"], data["id"], answer)
         self._reply(status, **({"problem": problem} if problem else {}))
+
+    def _hush(self, data: dict) -> None:
+        self._reply(200)
+        self.server.page.hush()
 
     def _open(self, data: dict) -> None:
         """Open a place that the page shows as a link; never one of the request alone."""

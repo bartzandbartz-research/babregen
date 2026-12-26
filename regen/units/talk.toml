@@ -111,6 +111,21 @@ The terminal must offer what the page offers."""
 evaluations = ["test_c_takes_an_earlier_answer_back"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "TALK-10"
+scope = "Terminal"
+invariant = """
+At a judgement with a window a line that starts with ? is a question to the model. The lines
+about trust stand once below the choices and one line below each answer; after an answer the
+question is not printed again. Ctrl-C ends the wait for an answer and leaves babregen running."""
+reason = """
+A person in a terminal needs the same help as on the page, without reading the case anew."""
+evaluations = [
+    "test_a_line_with_a_question_mark_asks_the_model",
+    "test_ctrl_c_stops_an_answer_and_not_the_terminal",
+]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

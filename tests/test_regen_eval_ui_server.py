@@ -107,3 +107,12 @@ def test_only_a_link_that_the_page_shows_is_opened(served, monkeypatch):
         (root / "calc.py", 4),
         (root / "calc.py", root / "run/calc-1.py"),
     ]
+
+
+def test_the_button_stop_ends_the_wait_for_the_model(served):
+    made, client = served
+    client.request("hush", b"{}")  # nothing is awaited
+    with made.heeding() as stop:
+        assert not stop.is_set()
+        assert client.request("hush", b"{}")[0] == 200
+        assert stop.wait(5) and not made.stopped

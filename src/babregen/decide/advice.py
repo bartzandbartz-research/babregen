@@ -4,7 +4,8 @@
 """What a model is asked before a person is, and how its reply is read.
 
 `request` builds the two messages of one request for a question of a study
-(`babregen.decide.items`), and `read` checks the reply. There are two roles, one for each
+(`babregen.decide.items`), and `read` checks the reply. `question_request` builds the request
+for a question that a person asks about the same case. There are two roles, one for each
 place: the changes that no evaluation noticed (``gate``) and a failed rebuild
 (``coding``). This module sends nothing: the walk does, with
 `babregen.drivers.chat.Session`, so that a program can read `babregen.decide` and still
@@ -14,13 +15,13 @@ cannot call a model.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from babregen.decide import words
 from babregen.decide.place import numbered, split_lines
 
-__all__ = ["Advice", "read", "request"]
+__all__ = ["Advice", "question_request", "read", "request"]
 
 _MOST = 6  # the lines that a range may name
 
@@ -86,6 +87,102 @@ _FORMS = {
         original="original: the same passage in the original module.\n",
     ),
 }
+
+
+# What a question of a person is asked with: the texts of the test of 60 answers.
+_ASKED = """\
+You answer the questions of a developer about one finding of a study on a Python package.
+The developer must judge the finding and asks you in order to understand it. The developer
+decides. You explain.
+
+A unit of the package is described by its records: purpose, intent items, decisions, and
+the public contract, which is the signatures and docstrings. An intent item has a name
+such as UPD-1 and states one invariant. Evaluations are the tests that check the unit.
+They are printed with the records but are not records themselves. The line `evaluations:`
+of an intent item only lists the names of tests and states nothing itself."""
+
+_ASKED_ROLES = {
+    "gate": """\
+The first message holds the records of a unit, its module, and one or more small changes
+of the module that no evaluation noticed. Every line has its number. The developer will
+give one of these verdicts:
+
+- Evaluation gap: a test is missing. The change alters behaviour that the records demand,
+  and no evaluation checks it.
+- Record gap: the change alters something that the records do not state, so no evaluation
+  could be owed yet.
+- Harmless change: the changed code behaves like the original for every call, or differs
+  only in a detail that nobody needs fixed, such as the wording of a message.""",
+    "coding": """\
+The first message holds the records that a model was given, the original module, which it
+did not see, the module that it wrote (the rebuild), and the evaluations that the rebuild
+fails, with the error lines of pytest. Every line has its number. The developer will give
+one of these verdicts:
+
+- Record gap: the records are silent or unclear. A careful reader could have written this
+  rebuild.
+- Model gap: the records say it clearly, and the model did not do it.
+- Overstrict evaluation: an evaluation demands something that no record states.""",
+}
+
+_RULES = """\
+How to answer:
+
+- Answer the one question that was asked, about this finding only. Use at most 120 words
+  in plain sentences. A call or a line of code goes into a short code block.
+- Say only what the text of the first message shows, and say where: the name of an intent
+  item, a line number of a module, the name of a test. Copy a formula or a sentence of
+  the records exactly. Do not reword it.
+- You cannot run code. When you say what a call returns or raises, follow it line by line
+  through the code first, and write "by reading the code" with it. If you did not follow
+  it to the end, write "I have not checked this".
+- A call that you propose uses the public names of the unit and has all its arguments
+  written out.
+- Say that {what} goes against a record only if you name a call for which the original
+  and the {other} differ in what that record states. Otherwise say what the code
+  does now, and that you have not looked for such a call.
+- If the first message does not settle the question, say so in one sentence, for example
+  "The records do not say." Do not guess.
+- Do not give or hint at a verdict unless the developer asks for your view. If asked,
+  name exactly one of the three verdicts above by its label, give the one fact that
+  decides it, and end with "You decide."."""
+
+
+def question_request(
+    item: Mapping[str, object], asked: Sequence[tuple[str, str]], question: str
+) -> tuple[str, str, list[str]]:
+    """The request for a question that a person asks about the case of `item`.
+
+    The first user message is that of `request`, unchanged, with the first question of the
+    person below it; then the answers and the later questions follow in turn.
+
+    Args:
+        item: The question of the study, as `babregen.decide.items` gives it.
+        asked: The earlier questions of the person with their answers.
+        question: The new question.
+
+    Returns:
+        tuple[str, str, list[str]]: The system message, the first user message and the
+            turns after it.
+
+    Examples:
+        ```{python}
+        from babregen.decide.advice import question_request
+
+        material = {"records": "## Intent\\n", "module": ("calc.py", "X = 1\\n"),
+                    "changes": [{"id": "M001", "diff": "-X = 1\\n+X = 2"}]}
+        item = {"place": "gate", "material": material}
+        print(question_request(item, [], "What changes?")[1])
+        ```
+    """
+    place = str(item["place"])
+    gate = place == "gate"
+    what, other = ("a change", "changed code") if gate else ("the rebuild", "rebuild")
+    rules = _RULES.format(what=what, other=other)
+    system = "\n\n".join((_ASKED, _ASKED_ROLES[place], rules))
+    turns = [text for pair in asked for text in pair] + [question]
+    head = f"{request(item)[1]}\n## The question of the developer\n\n{turns[0]}\n"
+    return system, head, turns[1:]
 
 
 @dataclass(frozen=True)

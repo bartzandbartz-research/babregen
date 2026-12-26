@@ -40,6 +40,32 @@ def terminal(*typed: str, interactive: bool = True):
     return Terminal(read, out, interactive), out
 
 
+def test_a_line_with_a_question_mark_asks_the_model():
+    window = {"said": []}
+    asked = QUESTION | {"id": "gate-1", "window": window}
+    view, out = terminal("?  ", "? what does it do", "2")
+    answer = view.ask(asked)
+    assert (answer.choice, answer.reason) == ("ask", "what does it do")
+    said = out.getvalue()
+    assert "A line that starts with ? is a question to the model." in said
+    assert "about 1 in 12" in " ".join(said.split())
+    window["said"] = [
+        {"question": "what does it do", "answer": "It adds.", "problem": ""}
+    ]
+    seen = len(out.getvalue())
+    assert view.ask(asked).choice == "harmless"
+    news = out.getvalue()[seen:]
+    assert "It adds.\nRead, not run. Open the lines it names.\n" in news
+    assert "return a + b" not in news  # the question is not printed again
+
+
+def test_ctrl_c_stops_an_answer_and_not_the_terminal():
+    view, out = terminal()
+    with view.heeding() as stop:
+        raise KeyboardInterrupt
+    assert stop.is_set() and "Stopped." in out.getvalue()
+
+
 def test_the_answers_are_numbered_and_anything_else_is_asked_again():
     view, out = terminal("evaluation-gap", "3", "2")
     assert view.ask(QUESTION).choice == "harmless"

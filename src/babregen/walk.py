@@ -25,8 +25,9 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -55,6 +56,7 @@ from babregen.decide.answers import (
     Answers,
     add_advice,
     add_decision,
+    add_question,
     add_suggestion,
 )
 from babregen.decide.answers import read as read_answers
@@ -114,8 +116,10 @@ __all__ = [
     "COMPARE_SAID",
     "OPEN_LINE",
     "OPEN_SAID",
+    "READ_SAID",
     "SHOW_WHOLE",
     "SQUARES_SAID",
+    "TRUST_SAID",
     "Answer",
     "View",
     "advice_said",
@@ -142,7 +146,8 @@ class Answer:
     """What a person answered to a question of the walk.
 
     Attributes:
-        choice (str): The key of the chosen option.
+        choice (str): The key of the chosen option, ``change`` to take an earlier answer
+            back, or ``ask`` for a question to the model, whose words are `reason`.
         reason (str): The reason in one line, for a question that asks for it.
         picked (tuple[str, ...]): The keys, for a question that takes several.
 
@@ -165,10 +170,14 @@ class View(Protocol):
     ``go_on`` says in the middle of a sentence how the person goes on after the walk has
     ended, ``stay_open`` what has to stay open while it runs, ``sides`` where a question
     shows what it is judged by, and ``change`` how an answer is changed, with ``{id}`` for
-    its id.
+    its id. `heeding` surrounds the wait for an answer of the model to a question of the
+    person: the person ends it by setting the event that it gives.
 
     Examples:
         ```{python}
+        import contextlib
+        import threading
+
         from babregen.walk import Answer, View
 
         class Silent:
@@ -180,6 +189,7 @@ class View(Protocol):
             def show(self, state: dict[str, object]) -> None: ...
             def ask(self, decision: dict[str, object]) -> Answer | None: ...
             def open(self, path: Path, line: int = 0) -> bool: ...
+            def heeding(self): return contextlib.nullcontext(threading.Event())
 
         view: View = Silent()
         print(view.ask({}))
@@ -199,6 +209,9 @@ class View(Protocol):
 
     def open(self, path: Path, line: int = 0) -> bool:
         """Show the file `path` to the person in an editor, and say whether it opened."""
+
+    def heeding(self) -> contextlib.AbstractContextManager[threading.Event]:
+        """Wait for the model while the person can end the wait by setting the event."""
 
 
 def check(decision: Mapping[str, object], answer: Answer) -> str:
@@ -221,6 +234,9 @@ def check(decision: Mapping[str, object], answer: Answer) -> str:
         print(repr(check(asked, Answer("evaluation-gap", "no test adds"))))
         ```
     """
+    if answer.choice == "ask":
+        asking = "window" in decision and answer.reason.strip()
+        return "" if asking else "Type a question."
     if answer.choice == "change":
         known = {a["id"] for a in decision.get("answered", [])}  # type: ignore[attr-defined]
         if answer.picked and answer.picked[0] in known:
@@ -432,7 +448,7 @@ def progress_said(running: Mapping, now: float) -> str:
 
     Args:
         running: The entry ``running`` of the state document: ``what`` is ``mutation``,
-            ``advice`` or ``rebuild``.
+            ``advice``, ``question`` or ``rebuild``.
         now: The time as seconds since 1970.
 
     Returns:
@@ -450,6 +466,11 @@ def progress_said(running: Mapping, now: float) -> str:
     elapsed = max(now - datetime.fromisoformat(running["started"]).timestamp(), 0)
     if running["what"] == "advice":
         return f"Asking the model: {_span(elapsed)} so far."
+    if running["what"] == "question":
+        doing = (
+            "The model is thinking" if running.get("thinking") else "Asking the model"
+        )
+        return f"{doing}, {int(elapsed)} s."
     total = running["hours_used"] * 3600 + elapsed
     left = max(running["left_seconds"] - elapsed, 0)
     mean = running.get("expected_seconds")
@@ -649,10 +670,21 @@ COMPARE_SAID = '"Compare in VS Code" opens the original and the rebuild side by 
 OPEN_LINE = "Open it in VS Code (command code needed): code --goto {}"
 COMPARE_LINE = "Compare both in VS Code (command code needed): code --diff {} {}"
 
+# What a person is told under the window for questions, and under each answer in it.
+TRUST_SAID = (
+    "The model reads the records and the code that you see here. It runs nothing. In a "
+    "test of 60 answers, about 1 in 12 under this setting had one wrong detail, written "
+    "as surely as the right ones; quotes and line numbers were right where they were "
+    "compared. Open the line that an answer names, and run a call before you rely on what "
+    "the answer says it does. The verdict is yours."
+)
+READ_SAID = "Read, not run. Open the lines it names."
+
 # What a person is told on a machine that cannot hold the model that advises.
 NO_ADVICE = (
     f"{lms.DEFAULT_MODEL} needs {lms.KNOWN[lms.DEFAULT_MODEL].needs_gb} GB of memory, "
-    "more than this machine has, so I ask you my questions without advice."
+    "more than this machine has, so I ask you my questions without advice. There is no "
+    "window for questions to a model either."
 )
 # And what that person is told where suggestions would be written.
 NO_SUGGESTIONS = (
@@ -801,6 +833,109 @@ class _Walk:
             system=system,
             endpoint=loaded.endpoint,
             say=lambda line: None,
+        )
+
+    @contextlib.contextmanager
+    def listening(self, item: dict) -> Iterator[Session | None]:
+        """The model for the questions of a person about `item`, or None where there is no
+        window. It reads the case while the person does, so that it holds the case at the
+        first question."""
+        loaded = None
+        if self.advises:
+            try:
+                loaded = self.adviser()
+                self.stopped = ""  # a person who loads no model can still answer
+            except (ConfigurationError, ExternalToolError) as exc:
+                self.once("no-window", f"There is no window for questions: {exc}")
+        if loaded is None:
+            yield None
+            return
+        session = self._session(loaded, advising.question_request(item, [], "")[0])
+        over = threading.Event()
+        case = advising.request(item)[1]
+        threading.Thread(target=session.warm, args=(case, over), daemon=True).start()
+        try:
+            yield session
+        finally:
+            over.set()
+
+    def _window(self, item: dict) -> dict[str, object]:
+        """What the window of the question `item` shows: the questions so far, and the
+        files whose lines an answer can name."""
+        ui = self.found.ui
+        assert ui is not None
+        blocks = read_answers(self.root / ui.study_dir).asked(str(item["id"]))
+        said = [
+            {k: str(b.get(k, "")) for k in ("question", "answer", "problem")}
+            for b in blocks
+        ]
+        material: dict = item["material"]
+        if item["place"] == "gate":
+            places = {"": material["module"][0]}
+        else:
+            records, *rebuild_ = material["paths"]
+            places = {"records": records, "original": material["original"][0]}
+            places[""] = rebuild_[0] if rebuild_ else ""
+        return {"said": said, "places": places}
+
+    def _reply(self, item: dict, asked: dict, question: str, session: Session) -> None:
+        """Ask the model the `question` of the person and keep what comes of it."""
+        ui = self.found.ui
+        assert ui is not None
+        study = self.root / ui.study_dir
+        blocks = read_answers(study).asked(str(item["id"]))
+        before = [
+            (str(b["question"]), str(b["answer"])) for b in blocks if not b["problem"]
+        ]
+        question = " ".join(question.split())
+        _, user, follow = advising.question_request(item, before, question)
+        running: dict[str, object] = {"what": "question", "started": utc_now()}
+        show = partial(
+            self.tell,
+            "You asked the model.",
+            running=running,
+            decision=asked,
+            place=item["place"],
+        )
+        show()
+
+        def thinking() -> None:
+            running["thinking"] = True
+            show()
+
+        answer, problem, count_ = "", "stopped", len(session.records)
+        started, n = time.monotonic(), len(blocks) + 1
+        with self.view.heeding() as stop:
+            try:
+                answer = session(
+                    "question",
+                    user,
+                    n,
+                    follow,
+                    stop=stop,
+                    on_thinking=thinking,
+                    reasoning_effort="low",
+                )
+                problem = "" if answer.strip() else "the reply was empty"
+            except SessionAborted as exc:
+                problem = "stopped" if exc.kind == "stopped" else str(exc)
+        record = session.records[-1] if len(session.records) > count_ else {}
+        add_question(
+            study,
+            {
+                "id": item["id"],
+                "n": n,
+                "question": question,
+                "answer": answer.strip(),
+                "problem": problem,
+                "reasoning_effort": "low",
+                "seed": n,
+                "model": self.loaded.variant if self.loaded else "",
+                "prompt_sha256": record.get("prompt_sha256", ""),
+                "tokens": record.get("completion_tokens", 0),
+                "reasoning_tokens": record.get("reasoning_tokens", 0),
+                "seconds": round(time.monotonic() - started, 1),
+            },
         )
 
     def give_advice(self, item: dict, loaded: lms.Loaded, n: int, seed: int) -> None:
@@ -1410,23 +1545,32 @@ class _Walk:
         )
         self.status = f"{what}: {done} of {place['total']}"
         asked = self._asked(item, stored) | place
-        while (answer := self.ask(asked)) and answer.choice in ("case", "again"):
-            if answer.choice == "case":
-                self._case(item, asked)
-                continue
-            loaded = self.adviser()
-            if loaded is None:
-                return False
-            first = read_answers(study).advice.get(item["id"])
-            asking = {"what": "advice", "started": utc_now()}
-            self.tell("Asking the model. This takes a few minutes.", running=asking)
-            self.give_advice(
-                item,
-                loaded,
-                n=2 if first else 1,
-                seed=int(first["seed"]) + 1 if first else 1,
-            )
-            asked = self._asked(item, read_answers(study)) | place
+        with self.listening(item) as listener:
+            while True:
+                if listener:
+                    asked["window"] = self._window(item)
+                answer = self.ask(asked)
+                if not answer or answer.choice not in ("case", "again", "ask"):
+                    break
+                if answer.choice == "case":
+                    self._case(item, asked)
+                    continue
+                if answer.choice == "ask" and listener:
+                    self._reply(item, asked, answer.reason, listener)
+                    continue
+                loaded = self.adviser()
+                if loaded is None:
+                    return False
+                first = read_answers(study).advice.get(item["id"])
+                asking = {"what": "advice", "started": utc_now()}
+                self.tell("Asking the model. This takes a few minutes.", running=asking)
+                self.give_advice(
+                    item,
+                    loaded,
+                    n=2 if first else 1,
+                    seed=int(first["seed"]) + 1 if first else 1,
+                )
+                asked = self._asked(item, read_answers(study)) | place
         if answer is None:
             return False
         self._decide(item, answer.choice, answer.reason)

@@ -37,6 +37,7 @@ async function answer(choice, reason, picked) {
 }
 
 part("ask").addEventListener("click", (event) => {
+  if (event.target.closest("button[data-hush]")) send("hush", {});
   const button = event.target.closest("button[data-choice], button[data-several], button[data-change]");
   if (!button) return;
   if (button.dataset.change) {
@@ -47,7 +48,7 @@ part("ask").addEventListener("click", (event) => {
   } else if (button.dataset.reason) {
     part("ask").querySelectorAll("button").forEach((b) => b.classList.remove("picked"));
     button.classList.add("picked");
-    const form = part("ask").querySelector("form");
+    const form = part("ask").querySelector("form.reason");
     form.hidden = false;
     form.reason.focus();
   } else {
@@ -57,6 +58,7 @@ part("ask").addEventListener("click", (event) => {
 
 part("ask").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (event.target.question) return answer("ask", event.target.question.value, []);
   const picked = part("ask").querySelector("button.picked");
   answer(picked.dataset.choice, event.target.reason.value, []);
 });
@@ -89,6 +91,8 @@ events.addEventListener("state", (event) => {
     part(name).innerHTML = content;
   }
   if ("talk" in html) part("talk").scrollTop = part("talk").scrollHeight;
+  const last = "ask" in html && part("ask").querySelector(".thinking, .qa:last-of-type");
+  if (last) last.scrollIntoView({ block: "nearest" });
   const project = state.project && machine ? `${state.project} on ${machine}` : state.project;
   const name = project ? `${project} - babregen` : "babregen";
   part("name").textContent = name;

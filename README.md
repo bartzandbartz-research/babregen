@@ -101,8 +101,8 @@ babregen add deviation DIR --clause N --text T [--id ID]
 * `regen/decisions/<id>.toml`: provenance records.
 
 The walk asks a person about surviving mutants and rejected runs. Before each question a
-model gives its advice with the lines that show it, if the machine can hold `mistral-5-nano`.
-The advice and the answers are kept in
+model gives its advice with the lines that show it, if the machine can hold `mistral-5-nano`,
+and the person can ask it about the case. The advice, the questions and the answers are kept in
 `decisions.toml` of the study.
 
 `babregen page` runs the same walk on a page in the browser, served on your machine only, and

@@ -97,7 +97,9 @@ class Page:
         self._headline = ""
         self._status = ""
         self._elsewhere = 0
+        self._asked: object = None  # the id of the question that was asked last
         self.stopped = False
+        self._unheard: threading.Event | None = None  # ends the answer of the model
         self._main = threading.get_ident()
 
     def snapshot(self) -> tuple[dict, int, tuple[str, ...], int]:
@@ -140,13 +142,28 @@ class Page:
                 status = f"{status}. Press Finish on the page, or Ctrl-C here."
             self._log(status)
 
+    @contextlib.contextmanager
+    def heeding(self) -> Iterator[threading.Event]:
+        """Wait for the model: the button Stop sets the event."""
+        self._unheard = stop = threading.Event()
+        try:
+            yield stop
+        finally:
+            self._unheard = None
+
+    def hush(self) -> None:
+        """Stop the answer of the model, if one is awaited."""
+        if unheard := self._unheard:
+            unheard.set()
+
     def show(self, state: dict[str, object]) -> None:
         """Take the state and add its headline to the conversation if it is new."""
         with self._lock:
             old = self._state.get("account") if state.get("status") == _DONE else None
             self._state = dict(state) | {"account": state.get("account") or old}
         self._stands(str(state.get("status", "")))
-        self._say(str(state["headline"]), once=True)
+        if (state.get("running") or {}).get("what") != "question":  # type: ignore[attr-defined]
+            self._say(str(state["headline"]), once=True)
 
     def open(self, path: Path, line: int = 0) -> bool:
         """Open the file in VS Code, here or on the machine that follows."""
@@ -188,6 +205,8 @@ class Page:
 
     def ask(self, decision: dict[str, object]) -> Answer:
         """Put the question on the page and wait for its answer."""
+        new = decision.get("id") != self._asked
+        self._asked = decision.get("id")
         with self._lock:
             self._turn += 1
             self._given = None
@@ -200,7 +219,9 @@ class Page:
             }
         self._stands(str(decision.get("status", "")))
         total = int(decision.get("total", 1))  # type: ignore[call-overload]
-        if decision.get("place") in ("gate", "coding"):
+        if not new:
+            pass
+        elif decision.get("place") in ("gate", "coding"):
             which = f"{decision.get('position', 1)} of {total}"
             self._log(f"Your judgement is needed on the page (question {which}).")
         elif len(decision["options"]) > 1:  # type: ignore[arg-type]
@@ -219,6 +240,7 @@ class Page:
             self._state = self._state | {"decision": None}
         if answer.choice == "change":
             self._say("You take back an earlier answer.")
+        if answer.choice in ("change", "ask"):
             return answer
         labels = {o["key"]: o["label"] for o in decision["options"]}  # type: ignore[attr-defined]
         said = ", ".join(labels[k] for k in answer.picked or (answer.choice,))

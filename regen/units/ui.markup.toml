@@ -5,7 +5,7 @@ summary = """
 The text of records, advice and suggestions as HTML of the page, without the marks of its
 source, with links to files and tests and with ids as labels."""
 pace = "slow"
-public = ["Find", "finder", "inline", "link", "rich"]
+public = ["Find", "finder", "inline", "link", "number_links", "rich"]
 depends_on = []
 evaluations = ["tests/test_regen_eval_ui_markup.py"]
 unit_tests = []
@@ -33,6 +33,21 @@ reason = """
 A link must open what its name says, and the page may open nothing outside the project."""
 evaluations = ["test_a_name_is_found_only_inside_the_project"]
 decisions = ["one-page-is-a-second-view"]
+
+[[intent]]
+id = "MARKUP-3"
+scope = "number_links"
+invariant = """
+A line number of an answer of a model is a link to the file that the words before it name:
+the records, the original module or the rebuild. A number of a test stays plain, and so does
+one whose file is not known."""
+reason = """
+A person is asked to open the line that an answer names, and a link to the wrong file is
+worse than none."""
+evaluations = [
+    "test_the_line_numbers_of_an_answer_are_links_into_the_named_file",
+]
+decisions = ["one-advice-counted"]
 
 [[consumers]]
 ref = "src/babregen/ui/render.py"

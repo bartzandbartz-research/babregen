@@ -212,7 +212,8 @@ def _protocol(plan: StudyPlan) -> str:
             "most failed runs, over all models; the other kinds are counted only. "
             "Failures under the contract bundle are counted only. Before each question the model mistral-5-nano gives one advice; a "
             "machine with too little memory for it asks without advice. A second answer "
-            "comes only when the person asks for it. The study counts how often an answer "
+            "comes only when the person asks for it, and so do answers to questions that the "
+            "person types, which are counted. The study counts how often an answer "
             "was that of the first advice, which does not show that the advice was right. "
             "The time of the advice does not count against the machine hours."
         ),

@@ -98,6 +98,23 @@ A person looks at one failure and one sentence at a time."""
 evaluations = ["test_what_failed_and_the_records_fold_into_groups"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "RENDER-7"
+scope = "ask_html"
+invariant = """
+A judgement has a window below its choices with the questions so far, their answers and a
+field for the next one. Under the window stands what the test of 60 answers showed, under each
+answer that it was read and not run, and line numbers and names of an answer are links. While
+the model works, the choices and the field are disabled, the seconds are shown and a button
+stops the wait."""
+reason = """
+A wrong detail is written as surely as a right one, so the person must be told and be able to
+open the line."""
+evaluations = [
+    "test_the_window_shows_the_answers_their_trust_and_the_wait",
+]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/ui/server.py"
 kind = "code"

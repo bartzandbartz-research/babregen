@@ -8,6 +8,7 @@ A fake ``lms`` and a fake model server stand for LM Studio.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import io
 import json
@@ -51,6 +52,7 @@ from babregen.ui.render import panel_html
 from babregen.walk import (
     Answer,
     advice_said,
+    change,
     check,
     progress_said,
     runs_said,
@@ -82,6 +84,11 @@ class Person:
     def open(self, path, line=0):
         self.opened.append(path)
         return True
+
+    @contextlib.contextmanager
+    def heeding(self):
+        stop = threading.Event()
+        yield stop
 
     def show(self, state):
         said = state.get("account")
@@ -429,6 +436,8 @@ def test_a_machine_without_the_default_model_asks_without_advice(
         assert question["advice"] is None and question["evidence"]
         assert "again" not in [o["key"] for o in question["options"]]
     assert sum("without advice" in line for line in later.lines) == 1
+    assert "no window for questions" in "\n".join(later.lines)
+    assert not any("window" in question for question in later.asked)
     # the account holds what to do next once, and the walk says it once
     shown = "\n".join(later.lines)
     assert shown.count("The study is complete:") == 1 and "What to do next" not in shown
@@ -684,6 +693,58 @@ def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
     assert [q["id"] for q in questions(person)] == [coding["id"]]
     assert answers(root)["decision"][-1]["answer"] == "record-gap"
     assert git(root, "status", "--porcelain") == ""
+
+
+class Curious(Person):
+    """Asks the model one question at each judgement and then answers it; at the second
+    one the model never ends and the person stops it."""
+
+    @contextlib.contextmanager
+    def heeding(self):
+        stop = threading.Event()
+        if self.fake.slow.is_set():
+            threading.Timer(0.5, stop.set).start()
+        yield stop
+
+    def ask(self, decision):
+        answer = super().ask(decision)
+        if "window" not in decision or decision["window"]["said"]:
+            return answer
+        if decision["place"] == "coding":
+            self.fake.slow.set()
+        return Answer("ask", "What does  this change?")
+
+
+def test_a_question_of_the_person_is_answered_stored_and_counted(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Curious(plan="1", gate="evaluation-gap", coding="model-gap")
+    person.fake = model
+    assert walk(root, person) == "account"
+    answered_, stopped = answers(root)["question"]
+    assert answered_["question"] == "What does this change?" and answered_["n"] == 1
+    assert (answered_["answer"], answered_["problem"]) == (model.reply, "")
+    assert answered_["reasoning_effort"] == "low" and answered_["tokens"] == 30
+    assert (stopped["answer"], stopped["problem"]) == ("", "stopped")
+    # the material is that of the advice, unchanged, and the question stands below it
+    first = model.asked[0]
+    assert first["reasoning_effort"] == "low" and first["stream"] is True
+    advised_case = model.advised[0]["messages"][1]["content"]
+    assert first["messages"][1]["content"] == (
+        f"{advised_case}\n## The question of the developer\n\nWhat does this change?\n"
+    )
+    assert "Do not give or hint at a verdict" in first["messages"][0]["content"]
+    said = [q["window"]["said"] for q in questions(person)]
+    assert [len(s) for s in said] == [0, 1, 0, 1]
+    account = (root / "regen/runs/study/account.md").read_text()
+    assert "You asked the model 2 questions in 2 of 2 judgements." in account
+    assert "Questions without an answer: 1." in account
+    assert model.reply not in account
+    assert git(root, "status", "--porcelain") == ""
+    # an answer that is taken back keeps the questions about it
+    change(root, str(answered_["id"]))
+    assert len(answers(root)["question"]) == 2
 
 
 def test_the_runs_say_what_they_are_and_what_to_do_next(tmp_path, model):

@@ -576,8 +576,8 @@ to the file; `line` and `end_line` refer to the file.
 The walk ([`babregen`](commands.qmd#walk)) keeps what a person answered on surviving
 mutants and on rejected runs in the file `decisions.toml`, directly below the study
 directory. The file starts with `format = 1` and holds one `[[advice]]` block for each advice
-of the model and then one `[[decision]]` block for each answer of the person. Blocks are only
-appended.
+of the model, one `[[question]]` block for each question that the person asked the model and
+one `[[decision]]` block for each answer of the person. Blocks are only appended.
 
 A `[[advice]]` block:
 
@@ -597,6 +597,17 @@ A `[[advice]]` block:
 A line range that the reply does not name, or names wrongly, is left out. The requests and
 replies, with the reasoning, are in `advice.jsonl` beside the file, one JSON object a line, as
 `sessions.jsonl` of a run.
+
+A `[[question]]` block:
+
+| key | holds |
+|:--|:--|
+| `id` | the question of the study |
+| `n` | the number of this question of the person about it, from 1 |
+| `question`, `answer` | what the person typed and what the model said; `answer` is `""` without one |
+| `problem` | `stopped`, or why there is no answer; `""` otherwise |
+| `reasoning_effort` | `low` |
+| `seed`, `model`, `prompt_sha256`, `tokens`, `reasoning_tokens`, `seconds` | as in `[[advice]]` |
 
 A `[[decision]]` block:
 
@@ -643,7 +654,9 @@ never reads it to decide anything. It is one JSON object with `format`, `written
 `babregen`, `project`, `study`, `place`, `headline`, `pid`, `steps`, `model`, `running`,
 `decision` and `results` (`babregen.state.document`). The `decision` of a question on a change
 or a rebuild holds `advice`, null or `answer`, `reason`, `model`, `seed` and `seconds`;
-`second` of the same shape for a second answer; and `differ`, null, true or false.
+`second` of the same shape for a second answer; and `differ`, null, true or false. Where a
+person can ask the model, it also holds `window` with `said` (the questions so far) and
+`places` (the files whose lines an answer can name).
 `results.advice` counts `followed`, `not_followed`, `undecided`, `second` and `differ`.
 
 ## What the tests pin {#sec-stability}

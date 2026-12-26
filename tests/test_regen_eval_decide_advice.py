@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from babregen.decide.advice import read, request
+from babregen.decide.advice import question_request, read, request
 
 pytestmark = pytest.mark.regen
 
@@ -125,3 +125,19 @@ def test_the_reply_form_fits_the_place_and_evaluation_names_state_nothing():
         assert "`evaluations:` of an intent item only lists the names" in " ".join(
             system.split()
         )
+
+
+def test_a_question_of_a_person_carries_the_advice_message_unchanged():
+    material = {
+        "records": "## Intent\n",
+        "module": ("calc.py", "X = 1\n"),
+        "changes": [{"id": "M001", "diff": "-X = 1\n+X = 2"}],
+    }
+    item = {"place": "gate", "material": material}
+    system, user, follow = question_request(item, [], "Why?")
+    assert user == f"{request(item)[1]}\n## The question of the developer\n\nWhy?\n"
+    assert follow == [] and "Harmless change" in system
+    assert "Say that a change goes against a record only if" in system
+    assert "Do not give or hint at a verdict unless" in system
+    _, again, turns = question_request(item, [("Why?", "So.")], "And?")
+    assert again == user and turns == ["So.", "And?"]

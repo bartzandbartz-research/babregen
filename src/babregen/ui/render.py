@@ -14,11 +14,13 @@ from collections.abc import Mapping, Sequence
 from html import escape
 
 from babregen.chart import figure, row, short_name
-from babregen.ui.markup import Find, inline, link, rich
+from babregen.ui.markup import Find, inline, link, number_links, rich
 from babregen.walk import (
     COMPARE_SAID,
     OPEN_SAID,
+    READ_SAID,
     SQUARES_SAID,
+    TRUST_SAID,
     advice_said,
     ids_said,
     progress_said,
@@ -320,6 +322,25 @@ def _choices(decision: Mapping, find: Find) -> str:
     return f'<div class="choices">{"".join(buttons)}</div>{form}'
 
 
+def _window(window: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
+    """The questions of the person with the answers of the model, and the line for a next
+    one."""
+    shown = ["<h3>Ask the model</h3>"]
+    for one in window["said"]:
+        if one["problem"]:
+            body = _p(f"No answer: {one['problem']}.", "key")
+        else:
+            body = rich(one["answer"], find, ids, tip)
+            body = number_links(body, window["places"]) + _p(READ_SAID, "key")
+        shown.append(f'<div class="qa">{_p(one["question"], "asked")}{body}</div>')
+    shown.append(
+        '<form class="ask"><input name="question" autocomplete="off" required '
+        'aria-label="Your question to the model" placeholder="What do you want to '
+        'understand?"><button>Ask</button></form>'
+    )
+    return f'<div class="window">{"".join(shown)}{_p(TRUST_SAID, "key trust")}</div>'
+
+
 def ask_html(
     state: Mapping, turn: int, now: float, elsewhere: int = 0, find: Find = {}.get
 ) -> str:
@@ -345,8 +366,9 @@ def ask_html(
         ```
     """
     decision = state.get("decision")
+    running = state.get("running") or {}
+    asking = running.get("what") == "question"
     if not decision:
-        running = state.get("running") or {}
         if running.get("what") != "advice":
             return ""
         return _p(progress_said(running, now), "busy")
@@ -373,7 +395,14 @@ def ask_html(
             )
         )
     else:
-        shown.append(_choices(decision, find))
+        choices = _choices(decision, find)
+        shown.append(f"<fieldset disabled>{choices}</fieldset>" if asking else choices)
+        if asking:
+            said = escape(progress_said(running, now))
+            shown.append(f'<p class="thinking">{said} {_button("Stop", hush=1)}</p>')
+        if "window" in decision:
+            box = _window(decision["window"], find, ids, tip)
+            shown.append(f"<fieldset disabled>{box}</fieldset>" if asking else box)
         if given := decision.get("answered"):
             buttons = "".join(
                 _button(f"Change this answer: {escape(a['said'])}", change=a["id"])

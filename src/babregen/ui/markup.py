@@ -12,11 +12,11 @@ from __future__ import annotations
 import ast
 import contextlib
 import re
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from html import escape
 from pathlib import Path
 
-__all__ = ["Find", "finder", "inline", "link", "rich"]
+__all__ = ["Find", "finder", "inline", "link", "number_links", "rich"]
 
 Find = Callable[[str], str]
 """The place of a name as ``path:line``, or ``""`` if the name is no file and no test."""
@@ -142,6 +142,53 @@ def rich(
     if fence is not None:
         made.append(f"<pre>{escape(chr(10).join(fence))}</pre>")
     return "".join(made)
+
+
+_LINES = re.compile(r"\b[Ll]ines? \d+(?:(?: ?[-\u2013] ?| to | and |, )\d+\b)*")
+_WHICH = re.compile(
+    r"rebuild|original|record|contract|docstring|[A-Z]{2,}-\d|test|module"
+)
+
+
+def number_links(html: str, places: Mapping[str, str]) -> str:
+    """The rendered text `html` with its line numbers as links.
+
+    The last word before a number says which file it counts in: the records, the original
+    module or the rebuild. A number of a test stays plain, and so does one whose file
+    is not known.
+
+    Args:
+        html: The rendered text.
+        places: The files, under ``records``, ``original`` and, for every other
+            number, ``""``.
+
+    Returns:
+        str: The HTML.
+
+    Examples:
+        ```{python}
+        from babregen.ui.markup import number_links
+
+        print(number_links("original line 3", {"": "new.py", "original": "old.py"}))
+        ```
+    """
+
+    def linked(found: re.Match[str]) -> str:
+        before = _WHICH.findall(html[max(found.start() - 40, 0) : found.start()])
+        word = before[-1] if before else ""
+        if word in ("rebuild", "module"):
+            path = places.get("", "")
+        elif word == "original":
+            path = places.get("original", "")
+        elif word == "test":
+            path = ""
+        else:
+            path = places.get("records" if word else "", "")
+        if not path:
+            return found[0]
+        return re.sub(r"\d+", lambda n: link(n[0], f"{path}:{n[0]}"), found[0])
+
+    return _LINES.sub(linked, html)
 
 
 def finder(root: Path, study: str = "") -> Find:

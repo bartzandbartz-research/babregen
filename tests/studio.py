@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -53,6 +54,9 @@ class Studio:
         self.built: list[str] = []  # the model of each request for a module
         self.advised: list[dict] = []  # the bodies of the requests for advice
         self.suggested: list[dict] = []  # the bodies of the requests for suggestions
+        self.asked: list[dict] = []  # the streamed questions of a person
+        self.reply = "By reading the code, rebuild line 2 returns `a`."
+        self.slow = threading.Event()  # if set, an answer to a person never ends
         self.on_build = lambda: None  # called when a module is asked for
 
 
@@ -94,11 +98,37 @@ def studio(tmp_path: Path, monkeypatch):
                 },
             )
 
+        def stream(self, body):
+            """A streamed reply: the reasoning first, then the answer and the usage."""
+            usage = {"prompt_tokens": 20, "completion_tokens": 30}
+            parts = [
+                {"choices": [{"delta": {"reasoning_content": "Hm."}}]},
+                {"choices": [{"delta": {"content": fake.reply}}]},
+                {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+                {"choices": [], "usage": usage},
+            ]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for n, part in enumerate(parts):
+                if n and fake.slow.is_set():
+                    time.sleep(30)
+                line = json.dumps({"model": body["model"]} | part)
+                self.wfile.write(f"data: {line}\n\n".encode())
+                self.wfile.flush()
+
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             text, status = "391", 200
             system = body["messages"][0]["content"]
-            if system.startswith("You advise"):
+            if system.startswith("You answer") and body.get("stream"):
+                fake.asked.append(body)
+                with contextlib.suppress(OSError):  # the person stopped it
+                    self.stream(body)
+                return
+            if system.startswith("You answer"):
+                text = ""  # the request of one token before the first question
+            elif system.startswith("You advise"):
                 fake.advised.append(body)
                 if fake.advice:
                     text = fake.advice[0]

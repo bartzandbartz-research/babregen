@@ -66,6 +66,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .advice { border-left: 3px solid var(--line); padding-left: 0.8rem; }
 .problem { color: var(--accent); font-weight: 600; }
 
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.window { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.8rem; margin: 0.8rem 0; }
+.asked { font-weight: 600; margin-bottom: 0.2rem; }
+.thinking { color: var(--accent); }
+.ask input { margin-bottom: 0.3rem; }
+.trust { font-size: 0.85rem; }
 .choices { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.8rem 0; }
 
 button, input {

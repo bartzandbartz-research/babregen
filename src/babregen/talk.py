@@ -15,7 +15,7 @@ import sys
 import textwrap
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TextIO
 
@@ -23,7 +23,9 @@ from babregen.desk import call_later, open_in_code
 from babregen.walk import (
     COMPARE_LINE,
     OPEN_LINE,
+    READ_SAID,
     SHOW_WHOLE,
+    TRUST_SAID,
     Answer,
     advice_said,
     check,
@@ -106,6 +108,8 @@ class Terminal:
         self.running: dict | None = None
         self.drawn = 0
         self.lock = threading.Lock()
+        self.heard = ("", 0)  # the question on the screen and what was asked about it
+        self.trusted = False  # whether the lines about trust were printed
         self.ticker: threading.Thread | None = None
 
     def _print(self, text: str = "") -> None:
@@ -156,6 +160,30 @@ class Terminal:
                 line = "  " + line[2:]
             self._print(_wrapped(line.lstrip("# ") if line[:1] == "#" else line))
 
+    @contextlib.contextmanager
+    def heeding(self) -> Iterator[threading.Event]:
+        """Wait for the model: Ctrl-C ends the answer and not babregen."""
+        stop = threading.Event()
+        self._print("Ctrl-C stops the answer.")
+        try:
+            yield stop
+        except KeyboardInterrupt:
+            stop.set()
+            self._print("Stopped.")
+        finally:
+            self.running = None
+
+    def _answered(self, window: dict) -> None:
+        """Print the last answer of the model."""
+        last = window["said"][-1]
+        self._print()
+        self._print(f"You asked: {last['question']}")
+        if last["problem"]:
+            self._print(f"No answer: {last['problem']}.")
+        else:
+            self._print(_wrapped(last["answer"]))
+            self._print(READ_SAID)
+
     def open(self, path: Path, line: int = 0) -> bool:
         """Open the file in VS Code, if it is there."""
         return open_in_code(path, line)
@@ -164,6 +192,13 @@ class Terminal:
         """Print the question with its evidence and read the numbered answer."""
         self.running = None
         options: list[dict] = decision["options"]  # type: ignore[assignment]
+        window: dict = decision.get("window") or {}  # type: ignore[assignment]
+        heard = (str(decision.get("id")), len(window.get("said", [])))
+        before, self.heard = self.heard, heard
+        if heard[0] == before[0] and heard[1] > before[1]:  # only the news
+            self._answered(window)
+            self._print("Type a number for your verdict, or ? and a question.")
+            return self._wait(decision, options)
         total = int(decision.get("total", 1))  # type: ignore[call-overload]
         number = f"Question {decision['position']} of {total}. " if total > 1 else ""
         self._print()
@@ -209,6 +244,15 @@ class Terminal:
             self._print("Type c and press return to change an earlier answer.")
         if decision.get("multiple"):
             self._print("Type their numbers with spaces between them.")
+        if "window" in decision:
+            self._print("A line that starts with ? is a question to the model.")
+            if not self.trusted:
+                self.trusted = True
+                self._print(_wrapped(TRUST_SAID))
+        return self._wait(decision, options)
+
+    def _wait(self, decision: dict[str, object], options: list[dict]) -> Answer | None:
+        """Read the answer, and call the person if it takes long."""
         if not self.interactive:
             self._print(
                 "This needs your answer, and there is no terminal to type it into. "
@@ -236,7 +280,11 @@ class Terminal:
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))
         while True:
-            typed = self.read("> ").split()
+            line = self.read("> ").strip()
+            asking = line.startswith("?") and "window" in decision
+            if asking and (question := line[1:].strip()):
+                return Answer("ask", question)
+            typed = line.split()
             if typed == ["c"] and (given := decision.get("answered")):
                 for number, one in enumerate(given, 1):  # type: ignore[arg-type]
                     self._print(_wrapped(f"  {number}  {one['said']}"))
