@@ -309,6 +309,7 @@ def _results(found: Position) -> dict[str, object]:
             {
                 "unit": unit,
                 "bundle": bundle,
+                "outcomes": [results[seed] for seed in sorted(results)],
                 "runs": reached.runs,
                 "failed": reached.failed,
                 "stop": reached.stop,
@@ -368,7 +369,7 @@ def document(
     if place == "fault" and found.facts is None:
         reached = 0
     return {
-        "format": 1,
+        "format": 2,
         "written_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "babregen": __version__,
         "project": found.spec.architecture.package if found.spec else "",

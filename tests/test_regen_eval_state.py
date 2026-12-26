@@ -150,7 +150,8 @@ def test_the_document_holds_the_fields_and_is_never_read_for_the_place(tmp_path)
         "decision",
         "results",
     }
-    assert (made["format"], made["project"], made["study"]) == (1, "samplepkg", "study")
+    assert (made["format"], made["project"], made["study"]) == (2, "samplepkg", "study")
+    assert made["results"]["units"][0]["outcomes"] == [True]
     assert made["results"]["controls"] == {"right": 2, "planned": 2}
     assert made["results"]["units"][0]["sentence"] == "0 of 1 runs failed so far."
     json.dumps(made)
@@ -160,3 +161,15 @@ def test_the_document_holds_the_fields_and_is_never_read_for_the_place(tmp_path)
     assert place(root) == "rebuilds"
     shutil.rmtree(root / "regen/runs")
     assert place(root) == "controls"
+
+
+def test_the_document_keeps_the_order_of_the_runs(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, failures=3)
+    controls(root)
+    mutation(root)
+    for seed, accepted in ((2, True), (1, False), (3, False)):
+        run(root, seed, accepted)
+    (unit,) = state.document(state.position(root))["results"]["units"]
+    assert unit["outcomes"] == [False, True, False]
+    assert (unit["runs"], unit["failed"]) == (3, 2)

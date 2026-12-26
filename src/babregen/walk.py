@@ -892,6 +892,7 @@ class _Walk:
                 else None
             ),
             "evidence": advised(item, usable) if usable else item["evidence"],
+            "whole": item["evidence"],
             "options": [*options, whole | {"reason": False}],
         }
 

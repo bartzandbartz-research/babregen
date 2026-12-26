@@ -63,6 +63,18 @@ read as a broken study."""
 evaluations = ["test_the_document_holds_the_fields_and_is_never_read_for_the_place"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "STATE-5"
+scope = "document"
+invariant = """
+The document has the format 2. The results of each arm hold the outcomes of its runs in the
+order of the seeds, true for an accepted run, false for a failed one and null for a seed that is
+left out."""
+reason = """
+A chart of the runs needs their order, and counts do not give it."""
+evaluations = ["test_the_document_keeps_the_order_of_the_runs"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"

@@ -156,6 +156,19 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "WALK-8"
+scope = "walk"
+invariant = """
+A question of the gate or of the coding holds its whole evidence beside the short one, and each
+piece names the file that shows it, relative to the root, or none. The difference of a failed
+rebuild names the rebuild and the module that it is compared with."""
+reason = """
+A page shows the whole case in place and opens a piece in the editor, so both must be in the
+question and not only in a file that the walk writes."""
+evaluations = ["test_a_question_holds_the_whole_case_and_the_files_to_open"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

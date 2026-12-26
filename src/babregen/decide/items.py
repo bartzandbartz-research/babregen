@@ -60,13 +60,18 @@ def _item(
 def _shown(
     title: str, kind: str, text: str, file: str = "", line: int = 0, **more: object
 ) -> dict[str, object]:
-    """One piece of evidence: the full `text`; a view prints `short` in its place."""
+    """One piece of evidence: the full `text`; a view prints `short` in its place.
+
+    ``path`` is the file that an editor opens for the piece, relative to the root: `file`
+    unless it is given, and ``""`` for a piece without one.
+    """
     return {
         "title": title,
         "kind": kind,
         "text": text,
         "file": file,
         "line": line,
+        "path": file,
     } | more
 
 
@@ -271,6 +276,8 @@ def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, objec
                 "The rebuild against the original",
                 "diff",
                 "\n".join(full),
+                path=str(candidate.relative_to(spec.root)),
+                against=spec.units[unit].path,
                 short="\n".join(few)
                 or "Only blank lines and spaces at line ends differ.",
             )
@@ -343,27 +350,35 @@ def advised(
     changes = material.get("changes", [])
     marked = {int(c["line"]) for c in changes}
 
-    def piece(key: str, title: str, lines: list[str], file: str) -> dict[str, object]:
+    def piece(
+        key: str, title: str, lines: list[str], file: str, path: str
+    ) -> dict[str, object]:
         first, last = (int(n) for n in ranges[key])  # type: ignore[attr-defined]
         cut = first + shares[key] - 1
         if cut < last:
             title += f", first {shares[key]} of {last - first + 1} lines"
         text = numbered(lines, marked if key == "module" else (), first, cut)
-        return _shown(title, "code", text, file, first)
+        return _shown(title, "code", text, file, first, path=path)
 
     shown = []
     if "module" in ranges:
         name, source = material["module"]
         title = "The code" if place == "gate" else f"The rebuild ({name}"
-        made = piece("module", title, split_lines(source), "")
-        if place == "gate":
-            made["file"] = name
-        else:
+        # of a gate the module of the project, of a coding the rebuild of the run
+        path = (
+            name
+            if place == "gate"
+            else (list(material.get("paths", ()))[1:] or [""])[0]
+        )
+        file = name if place == "gate" else ""
+        made = piece("module", title, split_lines(source), file, path)
+        if place != "gate":
             made["title"] = f"{made['title']})"
         shown.append(made)
     if "original" in ranges:
         name, source = material["original"]
-        shown.append(piece("original", "The original", split_lines(source), name))
+        made = piece("original", "The original", split_lines(source), name, name)
+        shown.append(made)
     if changes:
         said = [
             f"{c['id']}, line {c['line']}: "
@@ -381,7 +396,8 @@ def advised(
     if "records" in ranges:
         first = int(ranges["records"][0])  # type: ignore[index]
         title = f"The records ({_heading(records, first)}"
-        made = piece("records", title, records, "")
+        bundle = (material.get("paths") or [""])[0]  # a gate has no file of them
+        made = piece("records", title, records, "", bundle)
         made["title"] = f"{made['title']})"
         shown.append(made)
     if failed := material.get("failed"):

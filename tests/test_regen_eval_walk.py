@@ -482,3 +482,19 @@ def test_a_closed_terminal_records_the_run_as_interrupted(tmp_path, model):
         restore()
     record = next((root / "regen/runs/study").glob("*-try1/run.toml"))
     assert tomllib.loads(record.read_text())["abort_class"] == "interrupted"
+
+
+def test_a_question_holds_the_whole_case_and_the_files_to_open(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    gate, coding = questions(person)
+    for question in (gate, coding):
+        assert question["whole"] != question["evidence"]
+        opened = [p["path"] for p in question["evidence"] if p["path"]]
+        assert opened and all((root / path).is_file() for path in opened)
+    (against,) = [p for p in coding["whole"] if p.get("against")]
+    assert (root / against["path"]).read_text() == BAD_CALC
+    assert (root / against["against"]).is_file()
