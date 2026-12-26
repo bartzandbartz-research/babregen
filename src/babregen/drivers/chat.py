@@ -117,7 +117,13 @@ def local_address(endpoint: str) -> tuple[str, int]:
 
 
 def exchange(
-    endpoint: str, path: str, timeout: float, body: bytes | None = None
+    endpoint: str,
+    path: str,
+    timeout: float,
+    body: bytes | None = None,
+    *,
+    stop: threading.Event | None = None,
+    on_line: Callable[[bytes], None] | None = None,
 ) -> bytes:
     """One request to the server: GET, or POST of `body`; the body of a 200 answer.
 
@@ -126,8 +132,11 @@ def exchange(
     address of `endpoint`: no proxy of the environment is asked and no redirect is
     followed (a 3xx answer is an error).
 
+    With `on_line` a 200 answer is read line by line as it arrives and nothing is returned.
+    Setting `stop` closes the connection, which ends the work of the server.
+
     Raises:
-        SessionAborted: Of kind ``timeout`` if the answer is not complete within
+        SessionAborted: Of kind ``stopped`` if `stop` was set, ``timeout`` if the answer is not complete within
             `timeout` seconds, ``network`` on a network error or an answer that is not
             HTTP, ``http_<code>`` if the status is not 200.
 
@@ -143,7 +152,8 @@ def exchange(
     """
     host, port = local_address(endpoint)
     connection = http.client.HTTPConnection(host, port, timeout=timeout)
-    expired = threading.Event()
+    stop = stop or threading.Event()
+    expired, done = threading.Event(), threading.Event()
     started = time.monotonic()
     try:
         connection.connect()
@@ -151,37 +161,87 @@ def exchange(
         sock = connection.sock
         assert sock is not None
 
-        def expire() -> None:
-            expired.set()
-            with contextlib.suppress(OSError):  # wakes the read that is waiting
-                sock.shutdown(socket.SHUT_RDWR)
+        def cut() -> None:
+            deadline = started + timeout
+            while not done.wait(0.1):
+                if stop.is_set() or time.monotonic() > deadline:
+                    if not stop.is_set():
+                        expired.set()
+                    with contextlib.suppress(OSError):  # wakes the read that waits
+                        sock.shutdown(socket.SHUT_RDWR)
+                    return
 
-        timer = threading.Timer(
-            max(timeout - (time.monotonic() - started), 0.0), expire
-        )
-        timer.daemon = True
-        timer.start()
-        try:
-            headers = {} if body is None else {"Content-Type": "application/json"}
-            connection.request("GET" if body is None else "POST", path, body, headers)
-            response = connection.getresponse()
+        threading.Thread(target=cut, daemon=True).start()
+        headers = {} if body is None else {"Content-Type": "application/json"}
+        connection.request("GET" if body is None else "POST", path, body, headers)
+        response = connection.getresponse()
+        if on_line and response.status == 200:
+            for line in response:
+                on_line(line)
+            data = b""
+        else:
             data = response.read()
-        finally:
-            timer.cancel()
     except (OSError, http.client.HTTPException) as exc:
+        if stop.is_set():
+            raise SessionAborted("stopped", "stopped") from exc
         if expired.is_set() or isinstance(exc, TimeoutError):
             raise SessionAborted(
                 f"no complete answer within {timeout:g} s", "timeout"
             ) from exc
         raise SessionAborted(f"{type(exc).__name__}: {exc}", "network") from exc
     finally:
+        done.set()
         connection.close()
+    if stop.is_set():  # a closed stream can end without an error
+        raise SessionAborted("stopped", "stopped")
+    if expired.is_set():
+        raise SessionAborted(f"no complete answer within {timeout:g} s", "timeout")
     if response.status != 200:
         raise SessionAborted(
             f"HTTP {response.status}: {data[:200].decode('utf-8', 'replace')!r}",
             f"http_{response.status}",
         )
     return data
+
+
+def _streamed(
+    endpoint: str,
+    timeout: float,
+    payload: bytes,
+    stop: threading.Event,
+    on_thinking: Callable[[], None],
+) -> dict:
+    """One streamed chat request, put together into the reply of a request that is not."""
+    content: list[str] = []
+    reply: dict = {"choices": [{"message": {}, "finish_reason": None}]}
+    thought = False
+
+    def take(line: bytes) -> None:
+        nonlocal thought
+        if not line.startswith(b"data: ") or line.strip() == b"data: [DONE]":
+            return
+        part = json.loads(line[6:])
+        if "error" in part:
+            raise SessionAborted(f"the server says: {part['error']}", "bad_json")
+        reply.update({k: part[k] for k in ("model", "usage") if part.get(k)})
+        for choice in part.get("choices") or []:
+            delta = choice.get("delta") or {}
+            if not thought and (
+                delta.get("reasoning_content") or delta.get("reasoning")
+            ):
+                thought = True
+                on_thinking()
+            content.append(delta.get("content") or "")
+            if choice.get("finish_reason"):
+                reply["choices"][0]["finish_reason"] = choice["finish_reason"]
+
+    exchange(
+        endpoint, "/v1/chat/completions", timeout, payload, stop=stop, on_line=take
+    )
+    if not reply["choices"][0]["finish_reason"]:
+        raise SessionAborted("the answer broke off", "network")
+    reply["choices"][0]["message"] = {"content": "".join(content)}
+    return reply
 
 
 class Session:
@@ -248,8 +308,37 @@ class Session:
             fh.write(json.dumps(entry))
             fh.write("\n")
 
+    def warm(self, user: str, stop: threading.Event) -> None:
+        """Ask for one token, so that the server holds the prompt before a question of a
+        person. Nothing is logged, and a failure is of no account."""
+        made = self.generator
+        body = {
+            "model": made.model,
+            "messages": [
+                {"role": "system", "content": self.system},
+                {"role": "user", "content": user},
+            ],
+            "max_tokens": 1,
+        }
+        with contextlib.suppress(SessionAborted):
+            exchange(
+                self.endpoint,
+                "/v1/chat/completions",
+                made.session_timeout,
+                json.dumps(body).encode(),
+                stop=stop,
+            )
+
     def __call__(
-        self, kind: str, user: str, seed: int, follow: Sequence[str] = ()
+        self,
+        kind: str,
+        user: str,
+        seed: int,
+        follow: Sequence[str] = (),
+        *,
+        stop: threading.Event | None = None,
+        on_thinking: Callable[[], None] = lambda: None,
+        **settings: object,
     ) -> str:
         """Send one fresh request.
 
@@ -259,6 +348,9 @@ class Session:
             seed: Sampling seed.
             follow: The turns after the user message, the model's and the user's in
                 turn: a refused reply and why it was refused.
+            stop: If given, the reply is streamed, and setting it ends the request.
+            on_thinking: Called at the first piece of reasoning of a streamed reply.
+            settings: More fields of the request.
 
         Returns:
             str: The answer: the content of the reply, without the reasoning.
@@ -289,7 +381,9 @@ class Session:
             "top_p": made.top_p,
             "top_k": made.top_k,
             "seed": seed,
-            "stream": False,
+            "stream": stop is not None,
+            **({"stream_options": {"include_usage": True}} if stop else {}),
+            **settings,
         }
         payload = json.dumps(body).encode()
         started = time.monotonic()
@@ -302,13 +396,11 @@ class Session:
             ).hexdigest(),
         }
         try:
-            reply = json.loads(
-                exchange(
-                    self.endpoint,
-                    "/v1/chat/completions",
-                    made.session_timeout,
-                    payload,
-                )
+            where = self.endpoint, made.session_timeout, payload
+            reply = (
+                _streamed(*where, stop, on_thinking)
+                if stop
+                else json.loads(exchange(where[0], "/v1/chat/completions", *where[1:]))
             )
             choice = reply["choices"][0]
             # a reply that spent its budget on reasoning has no content

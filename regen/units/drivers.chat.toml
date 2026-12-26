@@ -94,6 +94,21 @@ The bundle holds the records of the project. They must not leave the machine."""
 evaluations = ["test_only_a_server_on_this_machine_is_asked"]
 decisions = ["one-model-through-the-chat-interface"]
 
+[[intent]]
+id = "CHA-6"
+scope = "Session, exchange"
+invariant = """
+A session with a stop event asks for a streamed reply, calls on_thinking at the first piece
+of reasoning and records it as any other. Setting the event closes the connection at once and
+ends the session as stopped. warm sends one request of one token and logs nothing."""
+reason = """
+A person who waits for an answer must see that the model works and be able to end the wait,
+and closing the connection ends the work of the server."""
+evaluations = [
+    "test_a_streamed_session_says_that_it_thinks_and_can_be_stopped",
+]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/drivers/local.py"
 kind = "code"

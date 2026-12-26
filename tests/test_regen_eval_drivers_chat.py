@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from babregen._tools import ConfigurationError, ExternalToolError
-from babregen.drivers.chat import Session, probe_endpoint
+from babregen.drivers.chat import Session, SessionAborted, probe_endpoint
 from babregen.studyplan import Generator
 
 pytestmark = pytest.mark.regen
@@ -164,3 +164,63 @@ def test_the_turns_that_a_caller_gives_follow_the_user_message(tmp_path):
         ("assistant", "REFUSED"),
         ("user", "WHY"),
     ]
+
+
+@contextlib.contextmanager
+def streaming(*, hang: bool = False):
+    """A server that streams its reasoning, then the answer; `hang` never ends."""
+    seen: list[dict] = []
+    release = threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            seen.append(
+                json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            )
+            self.send_response(200)
+            self.end_headers()
+            parts = [
+                {"choices": [{"delta": {"reasoning_content": "Hm."}}]},
+                {"choices": [{"delta": {"content": "Yes."}}]},
+                {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+                {"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 7}},
+            ]
+            with contextlib.suppress(OSError):
+                for n, part in enumerate(parts):
+                    if n and hang:
+                        release.wait(30)
+                    self.wfile.write(f"data: {json.dumps(part)}\n\n".encode())
+                    self.wfile.flush()
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}", seen
+    finally:
+        release.set()
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_streamed_session_says_that_it_thinks_and_can_be_stopped(tmp_path):
+    thought = []
+    with streaming() as (url, seen):
+        made = session(url, tmp_path)
+        said = made(
+            "question",
+            "U",
+            1,
+            stop=threading.Event(),
+            on_thinking=lambda: thought.append(1),
+            reasoning_effort="low",
+        )
+    assert said == "Yes." and thought == [1]
+    assert seen[0]["stream"] is True and seen[0]["reasoning_effort"] == "low"
+    assert made.records[0]["completion_tokens"] == 7
+    stop = threading.Event()
+    with streaming(hang=True) as (url, _), pytest.raises(SessionAborted) as ended:
+        session(url, tmp_path)("question", "U", 2, stop=stop, on_thinking=stop.set)
+    assert ended.value.kind == "stopped"
