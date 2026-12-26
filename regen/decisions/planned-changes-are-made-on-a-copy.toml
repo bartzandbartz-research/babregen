@@ -7,7 +7,7 @@
 title = "The planned changes of a study are made on a copy, and the walk counts them"
 date = 2026-12-26
 status = "active"
-approved_by = "not yet approved (draft of an agent, 2026-12-26)"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-27"
 driver = """
 A plan could name changes and the units that each should make stale, and nothing carried one
 out. A change that is committed on the branch mixes with the accepted suggestions."""
