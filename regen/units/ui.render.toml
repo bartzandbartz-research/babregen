@@ -42,12 +42,15 @@ scope = "ask_html"
 invariant = """
 The open question stands with the sentences of the terminal about advice and second answer, and
 with a numbered button for each choice. No choice is marked. A choice that needs a reason says so.
-The whole case is not offered as a choice, since the panel holds it. A question that waits in
-another terminal has no button."""
+The whole case is not offered as a choice, since the panel holds it, and stop is not, since the
+foot of the page has that button. A question that waits in another terminal has no button."""
 reason = """
 A marked button decides for the person, and two places that take the same answer contradict each
 other."""
-evaluations = ["test_the_question_has_numbered_choices_and_none_is_marked"]
+evaluations = [
+    "test_the_question_has_numbered_choices_and_none_is_marked",
+    "test_the_end_has_no_second_button_to_stop",
+]
 decisions = ["walk-to-the-next-decision", "one-advice-counted"]
 
 [[consumers]]

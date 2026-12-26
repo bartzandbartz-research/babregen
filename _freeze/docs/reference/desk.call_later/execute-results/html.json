@@ -1,0 +1,12 @@
+{
+  "hash": "8c5a3297c08467dcb3126b15d151849f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: desk.call_later\n---\n\n\n\n```python\ndesk.call_later(text, out)\n```\n\nCall the person if a question waits for 60 seconds.\n\nThe call is the bell of the terminal and, on macOS, one notification. Cancel what is\nreturned as soon as the question has its answer.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                      | Description                          | Default    |\n|--------|---------------------------|--------------------------------------|------------|\n| text   | [str](`str`)              | The sentence of the notification.    | _required_ |\n| out    | [TextIO](`typing.TextIO`) | Where the bell of the terminal goes. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                | Description                                                        |\n|--------|-----------------------------------------------------|--------------------------------------------------------------------|\n|        | [threading](`threading`).[Timer](`threading.Timer`) | threading.Timer: The call that is due; ``cancel()`` takes it back. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0a824814 .cell execution_count=1}\n``` {.python .cell-code}\nimport sys\n\nfrom babregen.desk import call_later\n\ndue = call_later(\"demo: a question waits for you.\", sys.stdout)\ndue.cancel()  # the answer came in time\n```\n:::\n\n\n",
+    "supporting": [
+      "desk.call_later_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

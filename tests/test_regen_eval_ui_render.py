@@ -137,3 +137,11 @@ def test_the_question_has_numbered_choices_and_none_is_marked():
     asking = {"what": "advice", "started": "2026-01-01T10:00:00Z"}
     assert "Asking the model: 6 min" in ask_html({"running": asking}, 1, 1767261960.0)
     assert ask_html({}, 1, 0.0) == ""
+
+
+def test_the_end_has_no_second_button_to_stop():
+    stop = {"key": "stop", "label": "stop babregen"}
+    on = {"key": "go on", "label": "go on"}
+    ask = {"id": "end", "question": "babregen waits for you.", "options": [on, stop]}
+    html = ask_html({"decision": ask}, 2, 0.0)
+    assert 'data-choice="go on"' in html and "stop babregen" not in html

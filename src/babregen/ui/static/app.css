@@ -95,7 +95,7 @@ summary { cursor: pointer; margin: 1rem 0; }
 table { border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 0.3rem 1rem 0.3rem 0; }
 
-svg { display: block; max-width: 100%; fill: var(--text); font-size: 11px; }
+svg { display: block; max-width: 100%; fill: var(--text); font-size: 13px; }
 .ok { fill: var(--accent); }
 .bad, .out, .now { fill: none; stroke: var(--text); stroke-width: 1.5; }
 .out { stroke: var(--line); }
