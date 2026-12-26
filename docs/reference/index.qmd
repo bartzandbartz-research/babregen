@@ -292,7 +292,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.answers.count](decide.answers.count.qmd#babregen.decide.answers.count) | How often the first advice was followed, and what a second answer said. |
 | [decide.answers.said](decide.answers.said.qmd#babregen.decide.answers.said) | The counts of `count` as sentences, or ``""`` if no advice could be followed. |
 | [decide.answers.LOG](decide.answers.LOG.qmd#babregen.decide.answers.LOG) | The name of the log of the requests for advice, beside `FILE`. |
-| [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary with its definition and a reading hint. |
+| [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary, as a person reads it at a question. |
 | [decide.words.names](decide.words.names.qmd#babregen.decide.words.names) | The words of a vocabulary. |
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
 | [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The categories of a failure pattern: what a suggestion can be. |

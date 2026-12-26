@@ -40,7 +40,9 @@ def test_the_answers_are_numbered_and_anything_else_is_asked_again():
     view, out = terminal("gap", "3", "2")
     assert view.ask(QUESTION).choice == "equivalent"
     said = out.getvalue()
-    assert "  1  gap: an evaluation is missing." in said and "return a + b" in said
+    assert (
+        "  1  gap\n     an evaluation is missing.\n" in said and "return a + b" in said
+    )
     assert said.count("Type a number from the list above") == 2
 
 

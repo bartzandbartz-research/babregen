@@ -169,8 +169,9 @@ class Terminal:
                     self._print(f"    {row}")
         self._print()
         for number, option in enumerate(options, 1):
-            hint = f": {option['hint']}" if option.get("hint") else ""
-            self._print(_wrapped(f"  {number}  {option['label']}{hint}"))
+            self._print(_wrapped(f"  {number}  {option['label']}"))
+            if option.get("hint"):
+                self._print(_wrapped(option["hint"], "     "))
         if decision.get("multiple"):
             self._print("Type their numbers with spaces between them.")
         if not self.interactive:

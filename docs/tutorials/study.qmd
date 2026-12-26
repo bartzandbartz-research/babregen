@@ -226,7 +226,8 @@ questions without advice and offers no second answer. No weaker model advises: m
 ## Your answers
 
 Every question has numbered answers. You type the number; a judgement also asks for one
-line that says why, also when you follow the advice. Press Ctrl-C to leave a question open.
+line that says why, also when you follow the advice. Below each choice stands a line that says what the choice means
+and what babregen does with it. Press Ctrl-C to leave a question open.
 Without a terminal (in a script) `babregen` asks nothing and leaves the question open.
 
 A question shows only the part of its case that usually decides it: the lines that the

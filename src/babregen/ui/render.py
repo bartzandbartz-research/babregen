@@ -195,9 +195,10 @@ def _choices(decision: Mapping) -> str:
         return f'<div class="choices">{boxes}{_button("Answer", several=1)}</div>'
     buttons = []
     for number, option in enumerate(options, 1):
-        hint = f": {option['hint']}" if option.get("hint") else ""
+        hint = escape(option.get("hint", ""))
+        hint = hint and f'<span class="hint">{hint}</span>'
         reason = decision.get("needs_reason") and option.get("reason", True)
-        label = f'<span class="n">{number}</span> {escape(option["label"] + hint)}'
+        label = f'<span class="n">{number}</span> {escape(option["label"])}{hint}'
         buttons.append(
             _button(label, choice=option["key"], **({"reason": 1} if reason else {}))
         )

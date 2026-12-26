@@ -56,7 +56,8 @@ that no evaluation noticed, the second are failed rebuilds. Above the buttons st
 with the changed lines marked, the changes, and the lines of the records. The fold *The
 whole case* holds everything that the short form leaves out.
 
-No button is chosen for you. Click the answer that you find right. A judgement then asks
+Each button says below its words what the choice means and what babregen does with it. No
+button is chosen for you. Click the answer that you find right. A judgement then asks
 why, in one line. Type it and press *Answer*. An answer that was taken cannot be changed on
 the page. If several tabs are open, the first answer counts.
 

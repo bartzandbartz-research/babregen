@@ -152,3 +152,9 @@ def test_the_end_has_no_second_button_to_stop():
     ask = {"id": "end", "question": "babregen waits for you.", "options": [on, stop]}
     html = ask_html({"decision": ask}, 2, 0.0)
     assert 'data-choice="go on"' in html and "stop babregen" not in html
+
+
+def test_a_choice_shows_its_hint_below_its_words():
+    options = [{"key": "equivalent", "label": "missing", "hint": "A test is missing."}]
+    html = ask_html({"decision": question(options=options)}, 1, 0.0)
+    assert 'missing<span class="hint">A test is missing.</span></button>' in html

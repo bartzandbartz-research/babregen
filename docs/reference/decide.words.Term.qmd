@@ -1,24 +1,23 @@
 # decide.words.Term { #babregen.decide.words.Term }
 
 ```python
-decide.words.Term(name, definition, hint='', choice='')
+decide.words.Term(name, choice, hint)
 ```
 
-One word of a vocabulary with its definition and a reading hint.
+One word of a vocabulary, as a person reads it at a question.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name       | Type         | Description                                                    |
-|------------|--------------|----------------------------------------------------------------|
-| name       | [str](`str`) | The word as written in files.                                  |
-| definition | [str](`str`) | What it means.                                                 |
-| hint       | [str](`str`) | How to tell it from its neighbour; empty if none is needed.    |
-| choice     | [str](`str`) | The answer as a person reads it at a question, in plain words. |
+| Name   | Type         | Description                                                                                                                  |
+|--------|--------------|------------------------------------------------------------------------------------------------------------------------------|
+| name   | [str](`str`) | The word as written in files.                                                                                                |
+| choice | [str](`str`) | The answer in plain words.                                                                                                   |
+| hint   | [str](`str`) | What the answer means and what babregen does with it. A word that it uses and the question does not show is explained in it. |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
 from babregen.decide.words import CATEGORIES
 
-print(CATEGORIES[0].name, "-", CATEGORIES[0].definition)
+print(CATEGORIES[0].name, "-", CATEGORIES[0].choice)
 ```

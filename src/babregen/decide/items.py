@@ -51,7 +51,7 @@ def _item(
         "members": members,
         "question": question,
         "evidence": evidence,
-        "options": [{"key": t.name, "label": t.choice, "hint": ""} for t in terms],
+        "options": [{"key": t.name, "label": t.choice, "hint": t.hint} for t in terms],
         "needs_reason": True,
         "material": material,
     }
@@ -220,7 +220,7 @@ def gate_items(
                         {
                             "key": words.ONE_BY_ONE,
                             "label": "answer the changes one by one",
-                            "hint": "",
+                            "hint": words.ONE_BY_ONE_HINT,
                             "reason": False,
                         }
                     )

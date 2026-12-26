@@ -13,10 +13,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 __all__ = [
+    "AGAIN_HINT",
+    "CASE_HINT",
     "CATEGORIES",
     "CODING",
     "GATE",
     "ONE_BY_ONE",
+    "ONE_BY_ONE_HINT",
     "VERDICTS",
     "Term",
     "names",
@@ -25,46 +28,48 @@ __all__ = [
 
 @dataclass(frozen=True)
 class Term:
-    """One word of a vocabulary with its definition and a reading hint.
+    """One word of a vocabulary, as a person reads it at a question.
 
     Attributes:
         name (str): The word as written in files.
-        definition (str): What it means.
-        hint (str): How to tell it from its neighbour; empty if none is needed.
-        choice (str): The answer as a person reads it at a question, in plain words.
+        choice (str): The answer in plain words.
+        hint (str): What the answer means and what babregen does with it. A word that it
+            uses and the question does not show is explained in it.
 
     Examples:
         ```{python}
         from babregen.decide.words import CATEGORIES
 
-        print(CATEGORIES[0].name, "-", CATEGORIES[0].definition)
+        print(CATEGORIES[0].name, "-", CATEGORIES[0].choice)
         ```
     """
 
     name: str
-    definition: str
-    hint: str = ""
-    choice: str = ""
+    choice: str
+    hint: str
 
+
+_RECORDS = "the records (the files in regen/ that say what the code must do)"
 
 CATEGORIES: tuple[Term, ...] = (
     Term(
         "records",
-        "the records are at fault: silent, or open to the reading of the rebuild.",
-        "Ask: could a careful reader of the records have written this rebuild?",
         "the records are silent or unclear",
+        f"The fault lies in {_RECORDS}: a careful reader could have written this "
+        "rebuild (the module the model wrote from them). babregen keeps your answer and "
+        "changes no record.",
     ),
     Term(
         "generator",
-        "the records say it, the rebuild does not do it.",
-        "Ask: can you point to the sentence that the rebuild breaks?",
         "the records say it, the rebuild does not do it",
+        "The fault lies in the model: the records say clearly what the rebuild does "
+        "not do. babregen keeps your answer and leaves the records as they are.",
     ),
     Term(
         "evaluation",
-        "an evaluation demands what no record states.",
-        "Ask: does the test ask for text or behaviour that no intent item names?",
         "an evaluation demands what no record states",
+        "The fault lies in a test (an evaluation): it asks for something that no record "
+        "says. babregen keeps your answer and changes no test.",
     ),
 )
 """The categories of a failure pattern: what a suggestion can be."""
@@ -73,10 +78,9 @@ CODING: tuple[Term, ...] = (
     *CATEGORIES,
     Term(
         "unknown",
-        "I cannot decide.",
-        "Choose it if the evidence does not settle the question, or if the runs of the "
-        "item have different causes.",
         "I cannot decide",
+        "The lines do not settle it, or the failed runs of this kind have different "
+        "causes. babregen keeps your answer and does not ask again.",
     ),
 )
 """What a coder can answer for a failure pattern: a category, or ``unknown``."""
@@ -84,24 +88,21 @@ CODING: tuple[Term, ...] = (
 VERDICTS: tuple[Term, ...] = (
     Term(
         "gap",
-        "an evaluation is missing.",
-        "Ask: does a call through a public name give another result than the original? "
-        "Then an evaluation should have failed.",
         "an evaluation is missing",
+        "A test (an evaluation) is missing: a program that calls this code would now "
+        "get another result or error. babregen keeps your answer and writes no test.",
     ),
     Term(
         "output",
-        "the change alters only text that no record states.",
-        "Ask: does only a message, a format or a wording differ, and does no intent item "
-        "state it?",
         "only text changes that no record states",
+        f"Only a message or wording differs, and {_RECORDS} do not ask for that text. "
+        "babregen keeps your answer; no test is owed.",
     ),
     Term(
         "equivalent",
-        "no behaviour changes.",
-        "Ask: can no call through a public name tell the mutant from the original, for "
-        "example because the line is never reached?",
         "no behaviour changes",
+        "No program that calls this code could tell the two apart, so no test could "
+        "fail. babregen keeps your answer; no test is owed.",
     ),
 )
 """The verdicts on a surviving mutant: what a proposal can be."""
@@ -110,15 +111,30 @@ GATE: tuple[Term, ...] = (
     *VERDICTS,
     Term(
         "unknown",
-        "I cannot decide.",
-        "Choose it if the evidence on this page does not settle the question.",
         "I cannot decide",
+        "What you see does not settle it. babregen keeps your answer and does not ask "
+        "again.",
     ),
 )
 """What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
 
 ONE_BY_ONE = "one by one"
 """The answer at the gate that asks the changes of a place singly."""
+
+ONE_BY_ONE_HINT = (
+    "Choose it if the changes are not all of one kind. babregen then asks about each "
+    "change by itself."
+)
+
+AGAIN_HINT = (
+    "The model answers this question once more, so that you can compare. You still "
+    "decide."
+)
+
+CASE_HINT = (
+    "Everything about this question goes into one text file that opens in your editor. "
+    "The question stays open."
+)
 
 
 def names(terms: tuple[Term, ...]) -> tuple[str, ...]:

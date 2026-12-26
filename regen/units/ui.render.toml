@@ -53,6 +53,20 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision", "one-advice-counted"]
 
+[[intent]]
+id = "RENDER-4"
+scope = "ask_html"
+invariant = """
+
+The hint of a choice stands in its button, below its words."""
+reason = """
+
+The meaning of a choice must stand where it is pressed."""
+evaluations = [
+    "test_a_choice_shows_its_hint_below_its_words",
+]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/server.py"
 kind = "code"

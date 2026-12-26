@@ -48,7 +48,7 @@ from babregen.decide.answers import count as count_followed
 from babregen.decide.answers import read as read_answers
 from babregen.decide.answers import said as said_followed
 from babregen.decide.items import advised
-from babregen.decide.words import ONE_BY_ONE
+from babregen.decide.words import AGAIN_HINT, CASE_HINT, ONE_BY_ONE
 from babregen.drivers import lms
 from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
@@ -692,6 +692,9 @@ class _Walk:
                 "not now",
             ),
         )
+        asked["options"][2]["hint"] = (  # type: ignore[index]
+            "Nothing is frozen or committed until you start the study."
+        )
         answer = self.ask(asked | {"plan": table})
         if answer is None or answer.choice == "4":
             self.tell(
@@ -1059,7 +1062,7 @@ class _Walk:
             minutes = _minutes(stored)
             options.append(
                 {"key": "again", "label": f"{label} (about {minutes} min)"}
-                | {"reason": False}
+                | {"hint": AGAIN_HINT, "reason": False}
             )
         whole = {"key": "case", "label": "show the whole case in the editor"}
         return {k: v for k, v in item.items() if k != "material"} | {
@@ -1073,7 +1076,7 @@ class _Walk:
             ),
             "evidence": advised(item, usable) if usable else item["evidence"],
             "whole": item["evidence"],
-            "options": [*options, whole | {"reason": False}],
+            "options": [*options, whole | {"hint": CASE_HINT, "reason": False}],
         }
 
     def _case(self, item: dict, asked: Mapping) -> None:

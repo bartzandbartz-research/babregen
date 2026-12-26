@@ -208,6 +208,23 @@ something happens."""
 evaluations = ["test_the_sentences_of_the_views_are_made_in_one_place"]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "WALK-11"
+scope = "walk"
+invariant = """
+
+Every choice of a question of the gate or of the coding has a hint of one or two sentences:
+what the choice means and what babregen does with it, and it explains a word that the question
+does not show. The choices for a second answer and for the whole case have one too."""
+reason = """
+
+A person who is new to the method cannot choose between words that are not explained where
+they stand."""
+evaluations = [
+    "test_every_choice_of_a_judgement_says_what_it_means",
+]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/page.py"
 kind = "code"
