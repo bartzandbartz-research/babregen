@@ -162,3 +162,17 @@ def test_a_question_that_waits_has_a_call_that_the_answer_takes_back(monkeypatch
     view, _ = terminal(interactive=False)
     view.ask(QUESTION)
     assert len(calls) == 2  # nobody can answer, so nobody is called
+
+
+def test_w_prints_the_whole_of_what_the_screen_shows_in_part():
+    part = {"title": "The code", "text": "def f():\n    return 1", "short": "return 1"}
+    shown = [part | {"unfold": "The whole function"}]
+    view, out = terminal("w", "1")
+    assert view.ask(QUESTION | {"evidence": shown}).choice == "gap"
+    said = out.getvalue()
+    assert "Type w and press return" in said
+    assert "The whole function (The code):\ndef f():\n    return 1\n" in said
+    assert said.count("  1  gap") == 2
+    view, out = terminal("w", "1")
+    view.ask(QUESTION)
+    assert "Type w" not in out.getvalue() and "Type a number" in out.getvalue()

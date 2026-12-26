@@ -4,7 +4,7 @@
 decide.items.advised(item, advice)
 ```
 
-The short evidence of a question whose advice names lines.
+The evidence of a question whose advice names lines.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -15,9 +15,9 @@ The short evidence of a question whose advice names lines.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                 | Description                                                                                                                                                                                       |
-|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The code, the changes of a gate or the failed evaluations of a coding, and the records, cut to a few lines; the evidence of the item itself if the advice names no line. |
+| Name   | Type                                                                 | Description                                                                                                                                                                                                               |
+|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The code, the changes of a gate or the failed evaluations of a coding, and the records, each passage with `AROUND` lines around it; the evidence of the item itself if the advice names no line. |
 
 ## Examples {.doc-section .doc-section-examples}
 

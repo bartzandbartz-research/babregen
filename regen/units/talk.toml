@@ -36,12 +36,14 @@ id = "TALK-2"
 scope = "Terminal"
 invariant = """
 Of a piece of evidence the short form is printed if it has one. A line that is wider than the
-terminal is cut and marked, and an entry of the records takes at most two lines. An option
+terminal is cut and marked; a line of the records is wrapped. Where a piece shows a part of
+a function or of the records, w prints the whole and asks again. An option
 that asks for no reason is taken without one."""
 reason = """
-Wrapped lines of a test or of a record push the question off the screen."""
+Wrapped lines of code are hard to read, and a cut sentence of the records cannot be judged."""
 evaluations = [
     "test_evidence_is_cut_to_the_width_of_the_terminal",
+    "test_w_prints_the_whole_of_what_the_screen_shows_in_part",
     "test_an_option_that_needs_no_reason_is_not_asked_why",
 ]
 decisions = ["walk-to-the-next-decision"]
@@ -88,10 +90,6 @@ decisions = ["one-page-is-a-second-view"]
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_decide_items.py"
-kind = "test"
 
 [[consumers]]
 ref = "tests/test_regen_eval_ui_page.py"

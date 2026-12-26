@@ -21,6 +21,7 @@ from typing import TextIO
 
 from babregen.desk import call_later, open_in_code
 from babregen.walk import (
+    SHOW_WHOLE,
     Answer,
     advice_said,
     check,
@@ -52,6 +53,15 @@ def _wrapped(text: str, indent: str = "") -> str:
 def _short(said: str, lines: int) -> str:
     """`said` as one paragraph of at most `lines` lines."""
     return textwrap.fill(said, _WIDTH, max_lines=lines, placeholder=" …")
+
+
+def _whole(decision: dict[str, object]) -> list[dict]:
+    """The pieces of evidence of which the screen shows a part."""
+    return [
+        piece
+        for piece in decision.get("evidence", [])  # type: ignore[attr-defined]
+        if piece.get("unfold") and piece.get("short") != piece["text"]
+    ]
 
 
 class Terminal:
@@ -167,11 +177,9 @@ class Terminal:
                     rows = [line if len(line) <= width else line[: width - 1] + "…"]
                 for row in rows:
                     self._print(f"    {row}")
-        self._print()
-        for number, option in enumerate(options, 1):
-            self._print(_wrapped(f"  {number}  {option['label']}"))
-            if option.get("hint"):
-                self._print(_wrapped(option["hint"], "     "))
+        self._choices(options)
+        if _whole(decision):
+            self._print(SHOW_WHOLE)
         if decision.get("multiple"):
             self._print("Type their numbers with spaces between them.")
         if not self.interactive:
@@ -189,10 +197,23 @@ class Terminal:
         finally:
             due.cancel()
 
+    def _choices(self, options: list[dict]) -> None:
+        self._print()
+        for number, option in enumerate(options, 1):
+            self._print(_wrapped(f"  {number}  {option['label']}"))
+            if option.get("hint"):
+                self._print(_wrapped(option["hint"], "     "))
+
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))
         while True:
             typed = self.read("> ").split()
+            if typed == ["w"] and (whole := _whole(decision)):
+                for piece in whole:
+                    self._print(f"\n{piece['unfold']} ({piece['title']}):")
+                    self._print(str(piece["text"]))
+                self._choices(options)
+                continue
             if (
                 typed
                 and (multiple or len(typed) == 1)

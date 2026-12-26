@@ -5,8 +5,6 @@
 
 from __future__ import annotations
 
-import io
-
 import pytest
 from conftest import git_available
 from walk_project import (
@@ -24,9 +22,8 @@ from walk_project import (
 
 from babregen import load_spec, state
 from babregen._tools import read_toml
-from babregen.decide import items, words
+from babregen.decide import items
 from babregen.decide.items import advised, gate_items
-from babregen.talk import Terminal
 
 pytestmark = [
     pytest.mark.regen,
@@ -64,7 +61,8 @@ def test_the_code_is_shown_around_the_changed_lines(tmp_path):
     assert short[0].endswith("def add(a, b):") and short[1].strip() == "..."
     assert "docstring" not in code["short"] and "docstring" in code["text"]
     assert [line[0] for line in short].count(">") == 2
-    assert len(short) == 2 + 5 + 2 + 1
+    assert len(short) == 2 + 8 + 2 + 1
+    assert code["unfold"] == "The whole function"
 
 
 def test_a_long_failed_case_has_a_short_form(tmp_path):
@@ -83,7 +81,7 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
         f"babregen: failing evaluations\n{failed}",
     )
     module = (root / "src/samplepkg/core/calc.py").read_text()
-    rebuilt = module.replace("\n", "\n\n") + "".join(f"v{n} = 0\n" for n in range(60))
+    rebuilt = module.replace("\n", "\n\n") + "".join(f"v{n} = 0\n" for n in range(90))
     put(root, f"regen/runs/study/{name}/calc-1.py", rebuilt)
     rescored(root, name)
     commit_study(root)
@@ -93,9 +91,9 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
     failures = shown["What failed"]["short"].splitlines()
     assert failures[-1] == "and 10 more failed evaluations" and len(failures) == 7
     assert shown["What failed"]["text"].count("test_add") == 13
-    assert shown["What the records demand"]["wrap"] == 2
+    assert shown["What the records demand"]["wrap"] == 3
     diff = shown["The rebuild against the original"]
-    assert len(diff["short"].splitlines()) == 31 and "more lines" in diff["short"]
+    assert len(diff["short"].splitlines()) == 61 and "more lines" in diff["short"]
     assert "-def add" not in diff["short"] and len(diff["text"]) > len(diff["short"])
 
 
@@ -115,69 +113,67 @@ def _case(place: str) -> dict:
     else:
         material["original"] = ("src/cmaregen/update.py", numbered)
         material["failed"] = [(f"tests/t.py::test_{n}[1]", []) for n in range(3)]
-    terms = words.GATE if place == "gate" else words.CODING
-    options = [{"key": t.name, "label": t.choice, "hint": ""} for t in terms]
-    extra = 3 if place == "gate" else 2  # one by one, second answer, whole case
-    options += [{"key": f"x{n}", "label": "x", "hint": ""} for n in range(extra)]
-    question = "The evaluations of update did not notice these 11 changes of one place."
-    item = {"place": place, "material": material, "evidence": [], "options": options}
-    return item | {"question": question, "position": 4, "total": 4}
-
-
-def _lines(item: dict, ranges: dict) -> list[str]:
-    advice = {"answer": "gap" if item["place"] == "gate" else "generator"}
-    advice["reason"] = "The changes move the limit at which a switch turns. " * 4
-    out = io.StringIO()
-    view = Terminal(lambda prompt: "1", out, True)
-    view.ask(item | {"advice": advice, "evidence": advised(item, advice | ranges)})
-    return out.getvalue().strip().splitlines()
-
-
-@pytest.mark.parametrize("place", ["gate", "coding"])
-def test_a_question_with_advice_fits_on_one_screen(place, monkeypatch):
-    monkeypatch.setenv("COLUMNS", "88")
-    short = {"module": [159, 160], "records": [3, 4]}
-    longest = {"module": [159, 164], "records": [10, 15]}
-    if place == "coding":
-        short["original"], longest["original"] = [171, 172], [171, 176]
-    assert len(_lines(_case(place), short)) <= 25
-    assert len(_lines(_case(place), longest)) <= 32
+    return {"place": place, "material": material, "evidence": []}
 
 
 def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     item = _case("coding")
     shown = advised(
         item,
-        {"module": [8, 13], "original": [1, 6], "records": [6, 11]},
+        {"module": [100, 101], "original": [1, 6], "records": [106, 107]},
     )
     assert [p["title"] for p in shown] == [
-        "The rebuild (update.py, first 4 of 6 lines)",
-        "The original, first 4 of 6 lines",
-        "The records (UPD-4, first 4 of 6 lines)",
+        "The rebuild (update.py); > marks the lines that the advice names",
+        "The original; > marks the lines that the advice names",
+        "The records, UPD-4; > marks the lines that the advice names",
         "What failed",
     ]
-    assert shown[0]["text"].splitlines()[0::3] == [
-        "     8  line_8 = 8",
-        "    11  line_11 = 11",
-    ]
+    assert all(">  " in piece["short"] for piece in shown[:3])
+    rows = shown[0]["short"].splitlines()
+    assert rows[0].split()[0] == "92" and rows[-1].split()[0] == "109"
+    assert shown[0]["unfold"] == "The whole function"
+    assert shown[2]["unfold"] == "The whole section of the records"
+    assert shown[2]["text"].splitlines()[0].endswith("### UPD-4")
     assert shown[1]["file"] == "src/cmaregen/update.py"
     assert shown[3]["text"] == "test_0 and 2 more"
     changes = advised(_case("gate"), {"module": [159, 159]})
-    assert changes[0]["text"] == ">  159  line_159 = 159" and changes[0]["file"]
+    assert ">  159  line_159 = 159" in changes[0]["short"] and changes[0]["file"]
     assert changes[1]["text"].splitlines() == [
         "M000, line 159: 1 becomes 2",
         "M001, line 159: 1 becomes 2",
         "and 9 more",
     ]
-    item = _case("gate") | {"evidence": ["the evidence of the item"]}
-    assert advised(item, {"answer": "gap"}) == ["the evidence of the item"]
+    item = _case("gate") | {"evidence": [{"title": "the evidence of the item"}]}
+    assert advised(item, {"answer": "gap"}) == item["evidence"]
+
+
+def test_a_passage_of_a_function_is_part_of_the_whole_function():
+    item = _case("coding")
+    body = "".join(f"    x{n} = {n}\n" for n in range(60))
+    item["material"]["module"] = (
+        "update.py",
+        f"def f():\n{body}\n\ndef g():\n    pass\n",
+    )
+    piece = advised(item, {"module": [30, 31]})[0]
+    rows = piece["short"].splitlines()
+    assert rows[0].endswith("def f():") and rows[1].strip() == "..."
+    assert len(rows) == 2 + 8 + 2 + 8
+    assert len(piece["text"].splitlines()) == 61 and "def g" not in piece["text"]
+
+
+def test_a_rebuild_that_is_no_python_is_shown_as_text():
+    item = _case("coding")
+    item["material"]["module"] = ("update.py", "def f(:\n" + "x\n" * 30)
+    piece = advised(item, {"module": [15, 15]})[0]
+    assert len(piece["short"].splitlines()) == 17
+    assert len(piece["text"].splitlines()) == 31
 
 
 def test_the_original_is_shown_only_beside_the_rebuild():
     item = _case("coding")
     shown = advised(item, {"original": [1, 6], "records": [6, 11]})
     assert [p["title"] for p in shown] == [
-        "The records (UPD-4)",
+        "The records, UPD-4; > marks the lines that the advice names",
         "What failed",
     ]
     assert advised(item, {"original": [1, 6]}) == item["evidence"]

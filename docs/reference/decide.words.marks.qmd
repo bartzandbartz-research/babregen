@@ -1,0 +1,28 @@
+# decide.words.marks { #babregen.decide.words.marks }
+
+```python
+decide.words.marks(title, what)
+```
+
+The title of a passage, with what the sign ``>`` in front of its lines means.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description               | Default    |
+|--------|--------------|---------------------------|------------|
+| title  | [str](`str`) | The title of the passage. | _required_ |
+| what   | [str](`str`) | ``changed`` or ``named``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description   |
+|--------|--------------|---------------|
+| str    | [str](`str`) | The title.    |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.words import marks
+
+print(marks("The code", "changed"))
+```

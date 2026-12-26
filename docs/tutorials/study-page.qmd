@@ -53,8 +53,9 @@ and on macOS you get one notification. The title of the tab begins with `Needs y
 After the rebuilds you say what two kinds of cases are. The first are changes of the code
 that no evaluation noticed, the second are failed rebuilds. Above the buttons stands the
 *advice* of the model. It is a proposal. Check it against the lines in the panel: the code
-with the changed lines marked, the changes, and the lines of the records. The fold *The
-whole case* holds everything that the short form leaves out.
+and the records with eight lines before and after the lines that matter, marked with `>`,
+and the changes. Below each of them a fold shows the whole function or the whole section of
+the records, and the fold *The whole case* holds everything else.
 
 Each button says below its words what the choice means and what babregen does with it. No
 button is chosen for you. Click the answer that you find right. A judgement then asks

@@ -158,3 +158,11 @@ def test_a_choice_shows_its_hint_below_its_words():
     options = [{"key": "equivalent", "label": "missing", "hint": "A test is missing."}]
     html = ask_html({"decision": question(options=options)}, 1, 0.0)
     assert 'missing<span class="hint">A test is missing.</span></button>' in html
+
+
+def test_a_part_of_a_function_unfolds_to_the_whole():
+    part = piece("code", "def f():\n    return 1", short="return 1", unfold="All of it")
+    html = panel_html({"decision": {"evidence": [part]}}, 0.0)
+    assert "<details><summary>All of it</summary>" in html and "def f():" in html
+    html = panel_html({"decision": {"evidence": [part | {"short": part["text"]}]}}, 0.0)
+    assert "<details>" not in html

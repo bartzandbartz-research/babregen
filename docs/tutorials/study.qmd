@@ -230,13 +230,15 @@ line that says why, also when you follow the advice. Below each choice stands a 
 and what babregen does with it. Press Ctrl-C to leave a question open.
 Without a terminal (in a script) `babregen` asks nothing and leaves the question open.
 
-A question shows only the part of its case that usually decides it: the lines that the
-advice names, and the changes or the first failed evaluation. Without usable lines it shows
-the changed lines of a function with five lines around them, the first three failed
-evaluations, each record in two lines and at most 30 lines of the difference. Lines that are
-wider than the terminal are cut with `…`. The last answer, *show the whole case in the
-editor*, writes everything to `case.txt` in the directory of the study, opens it with `code`
-if that command exists, and asks the question again. git ignores the file.
+A question shows the part of its case that usually decides it: the lines that the advice
+names, marked with `>`, with eight lines before and after them in their function or their
+section of the records, and the changes or the first failed evaluation. Type `w` to print
+the whole functions and sections. Without usable lines it shows the changed lines of a
+function with eight lines around them, the intent items, the first three failed evaluations
+and at most 60 lines of the difference. Lines of code that are wider than the terminal are
+cut with `…`. The last answer, *show the whole case in the editor*, writes everything to
+`case.txt` in the directory of the study, opens it with `code` if that command exists, and
+asks the question again. git ignores the file.
 
 The answers and the advice are kept in `decisions.toml` in the directory of the study, the
 requests to the model and its replies in `advice.jsonl`. Both are committed with the study.

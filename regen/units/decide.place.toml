@@ -5,7 +5,7 @@ summary = """
 The place of a line of a module, which is its statement with the statements that only it
 reads, and the numbered code that a person is shown of it. Both come from the syntax tree."""
 pace = "slow"
-public = ["excerpt", "numbered", "place", "split_lines"]
+public = ["AROUND", "excerpt", "numbered", "place", "split_lines"]
 depends_on = []
 evaluations = ["tests/test_regen_eval_decide_place.py"]
 unit_tests = []

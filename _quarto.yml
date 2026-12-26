@@ -520,6 +520,8 @@ website:
                     file: docs/reference/decide.words.Term.qmd
                   - text: "names"
                     file: docs/reference/decide.words.names.qmd
+                  - text: "marks"
+                    file: docs/reference/decide.words.marks.qmd
                   - text: "ONE_BY_ONE"
                     file: docs/reference/decide.words.ONE_BY_ONE.qmd
                   - text: "CATEGORIES"
@@ -878,6 +880,7 @@ quartodoc:
         - decide.answers.LOG
         - decide.words.Term
         - decide.words.names
+        - decide.words.marks
         - decide.words.ONE_BY_ONE
         - decide.words.CATEGORIES
         - decide.words.CODING

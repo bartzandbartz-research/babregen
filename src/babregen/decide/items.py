@@ -7,8 +7,10 @@ A question, an item, is one place of a unit at which mutants survived (`gate_ite
 kind of failure of a unit (`coding_items`). Both are built from the records, the reports and
 the run directories, so that they can be built from an archive without its plan. An item
 holds its evidence, and under ``material`` the whole texts that a model reads
-(`babregen.decide.advice`). With an advice that names lines, `advised` gives the short
-evidence that shows these lines.
+(`babregen.decide.advice`). With an advice that names lines, `advised` gives the evidence
+that shows these lines with `AROUND` lines before and after them. A piece that shows a part
+of a function or of the records holds the whole under ``text``, and says under ``unfold``
+what a view calls it.
 """
 
 from __future__ import annotations
@@ -22,14 +24,10 @@ from pathlib import Path
 from babregen._tools import ConfigurationError
 from babregen.context import build_context
 from babregen.decide import runs, words
-from babregen.decide.place import excerpt, numbered, place, split_lines
-from babregen.spec import RegenSpec
+from babregen.decide.place import AROUND, excerpt, numbered, place, split_lines
+from babregen.spec import IntentItem, RegenSpec
 
 __all__ = ["advised", "coding_items", "gate_items"]
-
-# The lines of code and records that a question with an advice shows at most. A gate shows
-# its two passages whole; the three of a coding are cut to four lines each if all are long.
-_LINES = {"gate": 12, "coding": 12}
 
 
 def _item(
@@ -77,9 +75,10 @@ def _shown(
 
 def _window(source: str, first: int, code: str, marked: set[int]) -> str:
     """Of the excerpt `code`, which starts at line `first`: the ``def`` line of the
-    function and five lines around the marked ones, without an unchanged docstring."""
+    function and `AROUND` lines around the marked ones, without an unchanged docstring.
+    """
     low = min(marked)
-    keep = set(range(low - 5, max(marked) + 6))
+    keep = set(range(low - AROUND, max(marked) + AROUND + 1))
     inner = [
         node
         for node in ast.walk(ast.parse(source))
@@ -109,6 +108,18 @@ def _changed(diff: str) -> str:
         row
         for row in diff.split("\n")
         if row[:1] in "-+" and row[:3] not in ("---", "+++") and row
+    )
+
+
+def _demands(intents: Sequence[IntentItem]) -> dict[str, object]:
+    """The intent items `intents` as a piece of evidence."""
+    return _shown(
+        "What the records demand",
+        "text",
+        "\n".join(f"{i.id}: {i.invariant.strip()}" for i in intents),
+        short="\n".join(f"{i.id}: {' '.join(i.invariant.split())}" for i in intents),
+        wrap=3,
+        unfold="The whole records",
     )
 
 
@@ -169,7 +180,14 @@ def gate_items(
                     marked.update(range(m["line"], m.get(last, m["line"]) + 1))
                 first, code = excerpt(source, marked)
                 names = [str(m["id"]) for m in group]
-                here = _shown("The code", "code", code, module, first)
+                here = _shown(
+                    words.marks("The code", "changed"),
+                    "code",
+                    code,
+                    module,
+                    first,
+                    unfold="The whole function",
+                )
                 here["short"] = _window(source, first, code, marked)
                 item = _item(
                     f"gate-{unit}-{names[0]}" if one else ident,
@@ -193,7 +211,12 @@ def gate_items(
                             short=_changed(str(m.get("diff", ""))),
                         )
                         for m in group
-                    ],
+                    ]
+                    + (
+                        [_demands(intents)]
+                        if (intents := spec.units[unit].intent)
+                        else []
+                    ),
                     words.GATE,
                     {
                         "records": records,
@@ -247,17 +270,7 @@ def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, objec
     tests = {re.sub(r"\[.*\]$", "", f.nodeid).rsplit("::", 1)[-1] for f in failures}
     named = [i for i in spec.units[unit].intent if tests & set(i.evaluations)]
     if named:
-        shown.append(
-            _shown(
-                "What the records demand",
-                "text",
-                "\n".join(f"{i.id}: {i.invariant.strip()}" for i in named),
-                short="\n".join(
-                    f"{i.id}: {' '.join(i.invariant.split())}" for i in named
-                ),
-                wrap=2,
-            )
-        )
+        shown.append(_demands(named))
     final = run.final
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
@@ -265,12 +278,14 @@ def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, objec
         texts = [before.splitlines(), candidate.read_text("utf-8").splitlines()]
         near = [[x.rstrip() for x in text if x.strip()] for text in texts]
         full, few = (
-            list(difflib.unified_diff(a, b, "original", "rebuild", lineterm=""))
+            list(
+                difflib.unified_diff(a, b, "original", "rebuild", lineterm="", n=AROUND)
+            )
             for a, b in (texts, near)
         )
         few = ["@@" if x.startswith("@@") else x for x in few]  # no true numbers
-        if len(few) > 30:
-            few[30:] = [f"... {len(few) - 30} more lines"]
+        if len(few) > 60:
+            few[60:] = [f"... {len(few) - 60} more lines"]
         shown.append(
             _shown(
                 "The rebuild against the original",
@@ -305,6 +320,14 @@ def _material(spec: RegenSpec, unit: str, run: runs.Run) -> dict[str, object]:
     }
 
 
+def _section(lines: list[str], at: int) -> tuple[int, int]:
+    """The first and the last line of the ``##`` or ``###`` section of a bundle that
+    holds the line `at`."""
+    heads = [n for n, x in enumerate(lines, 1) if x.startswith(("## ", "### "))]
+    start = max((n for n in heads if n <= at), default=1)
+    return start, min((n for n in heads if n > at), default=len(lines) + 1) - 1
+
+
 def _heading(lines: list[str], first: int) -> str:
     """The nearest ``##`` or ``###`` heading above the line `first` of a bundle."""
     for line in reversed(lines[:first]):
@@ -317,7 +340,7 @@ def _heading(lines: list[str], first: int) -> str:
 def advised(
     item: Mapping[str, object], advice: Mapping[str, object]
 ) -> list[dict[str, object]]:
-    """The short evidence of a question whose advice names lines.
+    """The evidence of a question whose advice names lines.
 
     Args:
         item: The question, as `gate_items` or `coding_items` gives it.
@@ -326,8 +349,8 @@ def advised(
 
     Returns:
         list[dict[str, object]]: The code, the changes of a gate or the failed
-            evaluations of a coding, and the records, cut to a few lines; the evidence of
-            the item itself if the advice names no line.
+            evaluations of a coding, and the records, each passage with `AROUND` lines
+            around it; the evidence of the item itself if the advice names no line.
 
     Examples:
         ```{python}
@@ -342,43 +365,41 @@ def advised(
     if not ranges:
         return item["evidence"]  # type: ignore[return-value]
     material: dict = item["material"]  # type: ignore[assignment]
-    place = str(item["place"])
-    shares = {k: int(b) - int(a) + 1 for k, (a, b) in ranges.items()}  # type: ignore[misc]
-    while sum(shares.values()) > _LINES[place]:
-        shares[max(shares, key=lambda k: shares[k])] -= 1
-    records = split_lines(material["records"])
+    gate = item["place"] == "gate"
     changes = material.get("changes", [])
-    marked = {int(c["line"]) for c in changes}
+    changed = {int(c["line"]) for c in changes}
 
-    def piece(
-        key: str, title: str, lines: list[str], file: str, path: str
-    ) -> dict[str, object]:
-        first, last = (int(n) for n in ranges[key])  # type: ignore[attr-defined]
-        cut = first + shares[key] - 1
-        if cut < last:
-            title += f", first {shares[key]} of {last - first + 1} lines"
-        text = numbered(lines, marked if key == "module" else (), first, cut)
-        return _shown(title, "code", text, file, first, path=path)
+    def named(key: str) -> range:
+        first, last = ranges[key]  # type: ignore[misc]
+        return range(int(first), int(last) + 1)
+
+    def code(key: str, title: str, what: str, file: str, path: str) -> dict:
+        source, lines = material[key][1], named(key)
+        marked, also = (changed, lines) if changed else (lines, ())
+        try:
+            start, whole = excerpt(source, marked, also)
+            few = _window(source, start, whole, {*marked, *also})
+        except SyntaxError:  # a rebuild that is no Python is shown as text
+            rows = split_lines(source)
+            low = max(lines[0] - AROUND, 1)
+            whole = numbered(rows, marked, 1, len(rows))
+            few = numbered(rows, marked, low, min(lines[-1] + AROUND, len(rows)))
+        more = {"path": path, "short": few, "unfold": "The whole function"}
+        return _shown(words.marks(title, what), "code", whole, file, lines[0], **more)
 
     shown = []
     if "module" in ranges:
-        name, source = material["module"]
-        title = "The code" if place == "gate" else f"The rebuild ({name}"
+        name = material["module"][0]
         # of a gate the module of the project, of a coding the rebuild of the run
-        path = (
-            name
-            if place == "gate"
-            else (list(material.get("paths", ()))[1:] or [""])[0]
-        )
-        file = name if place == "gate" else ""
-        made = piece("module", title, split_lines(source), file, path)
-        if place != "gate":
-            made["title"] = f"{made['title']})"
-        shown.append(made)
+        if gate:
+            shown.append(code("module", "The code", "changed", name, name))
+        else:
+            path = (list(material.get("paths", ()))[1:] or [""])[0]
+            title = f"The rebuild ({name})"
+            shown.append(code("module", title, "named", "", path))
     if "original" in ranges:
-        name, source = material["original"]
-        made = piece("original", "The original", split_lines(source), name, name)
-        shown.append(made)
+        name = material["original"][0]
+        shown.append(code("original", "The original", "named", name, name))
     if changes:
         said = [
             f"{c['id']}, line {c['line']}: "
@@ -394,12 +415,28 @@ def advised(
             said[2:] = [f"and {len(said) - 2} more"]
         shown.append(_shown("The changes", "diff", "\n".join(said)))
     if "records" in ranges:
-        first = int(ranges["records"][0])  # type: ignore[index]
-        title = f"The records ({_heading(records, first)}"
+        rows = split_lines(material["records"])
+        lines = named("records")
+        start, end = _section(rows, lines[0])
+        end = max(end, lines[-1])
+        title = f"The records, {_heading(rows, lines[0])}"
         bundle = (material.get("paths") or [""])[0]  # a gate has no file of them
-        made = piece("records", title, records, "", bundle)
-        made["title"] = f"{made['title']})"
-        shown.append(made)
+        low, high = max(lines[0] - AROUND, start), min(lines[-1] + AROUND, end)
+        shown.append(
+            _shown(
+                words.marks(title, "named"),
+                "code",
+                numbered(rows, lines, start, end),
+                "",
+                lines[0],
+                path=bundle,
+                short=numbered(rows, lines, low, high),
+                wrap=8,
+                unfold="The whole section of the records",
+            )
+        )
+    else:
+        shown += [e for e in item["evidence"] if e["title"] == "What the records demand"]  # type: ignore[attr-defined]
     if failed := material.get("failed"):
         name = re.sub(r"\[.*\]$", "", failed[0][0]).rsplit("::", 1)[-1]
         more = f" and {len(failed) - 1} more" if len(failed) > 1 else ""

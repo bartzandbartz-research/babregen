@@ -73,6 +73,7 @@ from babregen.studyfacts import (
 from babregen.studyplan import Control, StudyPlan, write_ui
 
 __all__ = [
+    "SHOW_WHOLE",
     "Answer",
     "View",
     "advice_said",
@@ -407,6 +408,8 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
         )
     return said
 
+
+SHOW_WHOLE = "Type w and press return to print the whole functions and records here."
 
 # What a person is told on a machine that cannot hold the model that advises.
 NO_ADVICE = (

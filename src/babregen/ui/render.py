@@ -72,11 +72,20 @@ def _piece(piece: Mapping[str, object], text: str, number: int = -1) -> str:
     if number >= 0 and piece.get("path"):
         opened = _button("Open in VS Code", piece=number)
     kind = str(piece.get("kind", "text"))
-    rows = "".join(_row(kind, line) for line in text.split("\n"))
+    more = ""
+    if piece.get("unfold") and text != piece["text"]:
+        summary = escape(str(piece["unfold"]))
+        whole = _pre(kind, str(piece["text"]))
+        more = f"<details><summary>{summary}</summary>{whole}</details>"
     return (
         f'<section class="piece"><h3>{title}</h3>{opened}'
-        f'<pre class="{escape(kind)}">{rows}</pre></section>'
+        f"{_pre(kind, text)}{more}</section>"
     )
+
+
+def _pre(kind: str, text: str) -> str:
+    rows = "".join(_row(kind, line) for line in text.split("\n"))
+    return f'<pre class="{escape(kind)}">{rows}</pre>'
 
 
 def _evidence(decision: Mapping) -> str:

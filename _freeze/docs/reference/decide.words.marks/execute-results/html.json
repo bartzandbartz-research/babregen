@@ -1,0 +1,12 @@
+{
+  "hash": "e6a0db7975fb804ca6d515e3f30ef3a5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.words.marks\n---\n\n\n\n```python\ndecide.words.marks(title, what)\n```\n\nThe title of a passage, with what the sign ``>`` in front of its lines means.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description               | Default    |\n|--------|--------------|---------------------------|------------|\n| title  | [str](`str`) | The title of the passage. | _required_ |\n| what   | [str](`str`) | ``changed`` or ``named``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The title.    |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d993ce8e .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.words import marks\n\nprint(marks(\"The code\", \"changed\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nThe code; > marks the changed lines\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.words.marks_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

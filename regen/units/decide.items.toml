@@ -44,15 +44,17 @@ id = "STATE-4"
 scope = "gate_items, coding_items"
 invariant = """
 Each piece of evidence holds its full text, and a short form where the full text is long. Of
-the code the short form is the def line of the function and at most five lines before the
+the code the short form is the def line of the function and at most eight lines before the
 first and after the last changed line, every changed line marked, without an unchanged
 docstring. Of a change it is its removed and added lines alone, since the code stands above
 it. Of the failures it is at most three, each with its name and one line. Of the
-difference to the original it is at most 30 lines, without blank lines and spaces at line
-ends."""
+difference to the original it is at most 60 lines with eight lines around each change,
+without blank lines and spaces at line ends. A question of the gate shows the intent items
+of its unit."""
 reason = """
-A question of a hundred lines hides the lines that decide it: a walked study cut off the
-changed lines of a function after its docstring."""
+A person decides from the changed place in its function and from the sentences of the
+records. A walked study cut off the changed lines of a function after its docstring, and in
+another the passages were too short to decide."""
 evaluations = [
     "test_the_code_is_shown_around_the_changed_lines",
     "test_a_change_is_shown_by_its_removed_and_added_lines",
@@ -64,20 +66,22 @@ decisions = ["walk-to-the-next-decision"]
 id = "ITEM-1"
 scope = "advised"
 invariant = """
-advised shows the lines that an advice names: the code of the module or of the rebuild, for a
-coding the original, which is shown only beside the rebuild, and the records under the heading that stands above them; for a gate the
-changes, the first two and the count of the rest, and for a coding the first failed evaluation
-and the count of the rest. A gate shows its passages whole. The lines of code and records of
-a coding are cut to 12, and a cut piece says how many lines it has. An advice without a line
-range leaves the evidence of the item. A question with advice fits in 25 lines of 88 columns
-when the ranges have two lines, and in 32 when they have six."""
+advised shows the lines that an advice names, marked, with eight lines before and after them
+inside their function or their section of the records: the code of the module or of the
+rebuild, for a coding the original, which is shown only beside the rebuild, and the records
+under the heading that stands above them. Each of these pieces holds the whole function or
+section under text. The title says what the mark means. For a gate it shows the changes,
+the first two and the count of the rest, and for a coding the first failed evaluation and
+the count of the rest. A rebuild that is no Python is shown as text. An advice without a line
+range leaves the evidence of the item."""
 reason = """
-A person decides on one screen, and the whole case stays one choice away. In a real walk a cut
-to eight lines hid the one line of the rebuild that the advice was about."""
+A person who is new to the method cannot test an advice against three lines without what
+stands around them."""
 evaluations = [
     "test_the_evidence_of_an_advice_shows_the_lines_it_names",
+    "test_a_passage_of_a_function_is_part_of_the_whole_function",
     "test_the_original_is_shown_only_beside_the_rebuild",
-    "test_a_question_with_advice_fits_on_one_screen",
+    "test_a_rebuild_that_is_no_python_is_shown_as_text",
 ]
 decisions = ["one-advice-counted"]
 

@@ -294,6 +294,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.answers.LOG](decide.answers.LOG.qmd#babregen.decide.answers.LOG) | The name of the log of the requests for advice, beside `FILE`. |
 | [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary, as a person reads it at a question. |
 | [decide.words.names](decide.words.names.qmd#babregen.decide.words.names) | The words of a vocabulary. |
+| [decide.words.marks](decide.words.marks.qmd#babregen.decide.words.marks) | The title of a passage, with what the sign ``>`` in front of its lines means. |
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
 | [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The categories of a failure pattern: what a suggestion can be. |
 | [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failure pattern: a category, or ``unknown``. |
@@ -319,7 +320,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.place.numbered](decide.place.numbered.qmd#babregen.decide.place.numbered) | The lines `first` to `last` with their numbers, those of `marked` marked ``>``. |
 | [decide.items.gate_items](decide.items.gate_items.qmd#babregen.decide.items.gate_items) | One question for each place of a unit at which mutants survived. |
 | [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each kind of failure of a unit. |
-| [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The short evidence of a question whose advice names lines. |
+| [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The evidence of a question whose advice names lines. |
 
 ## Drivers
 

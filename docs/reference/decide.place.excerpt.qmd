@@ -1,7 +1,7 @@
 # decide.place.excerpt { #babregen.decide.place.excerpt }
 
 ```python
-decide.place.excerpt(source, marked)
+decide.place.excerpt(source, marked, also=())
 ```
 
 The definition that holds the lines `marked`, numbered, these lines marked ``>``.
@@ -12,6 +12,7 @@ The definition that holds the lines `marked`, numbered, these lines marked ``>``
 |--------|------------------------------------------------------------|-------------------------------------------------------------------------|------------|
 | source | [str](`str`)                                               | The text of the module.                                                 | _required_ |
 | marked | [Collection](`collections.abc.Collection`)\[[int](`int`)\] | The lines of a place, from 1; the first of them chooses the definition. | _required_ |
+| also   | [Collection](`collections.abc.Collection`)\[[int](`int`)\] | Lines that the text holds too, without a mark.                          | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

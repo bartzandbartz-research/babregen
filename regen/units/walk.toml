@@ -6,6 +6,7 @@ The driver of babregen without a command: it takes the next step of a study unti
 needed, asks the questions through a view and keeps every result in the files of the study."""
 pace = "slow"
 public = [
+    "SHOW_WHOLE",
     "Answer",
     "View",
     "advice_said",

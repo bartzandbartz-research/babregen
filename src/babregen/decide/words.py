@@ -22,6 +22,7 @@ __all__ = [
     "ONE_BY_ONE_HINT",
     "VERDICTS",
     "Term",
+    "marks",
     "names",
 ]
 
@@ -135,6 +136,29 @@ CASE_HINT = (
     "Everything about this question goes into one text file that opens in your editor. "
     "The question stays open."
 )
+
+
+_MARKS = {"changed": "the changed lines", "named": "the lines that the advice names"}
+
+
+def marks(title: str, what: str) -> str:
+    """The title of a passage, with what the sign ``>`` in front of its lines means.
+
+    Args:
+        title: The title of the passage.
+        what: ``changed`` or ``named``.
+
+    Returns:
+        str: The title.
+
+    Examples:
+        ```{python}
+        from babregen.decide.words import marks
+
+        print(marks("The code", "changed"))
+        ```
+    """
+    return f"{title}; > marks {_MARKS[what]}"
 
 
 def names(terms: tuple[Term, ...]) -> tuple[str, ...]:

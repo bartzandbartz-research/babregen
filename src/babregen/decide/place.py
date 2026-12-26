@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Collection, Sequence
 
-__all__ = ["excerpt", "numbered", "place", "split_lines"]
+__all__ = ["AROUND", "excerpt", "numbered", "place", "split_lines"]
 
 
 def split_lines(text: str) -> list[str]:
@@ -40,7 +40,9 @@ def split_lines(text: str) -> list[str]:
     return lines
 
 
-_WINDOW = 8
+AROUND = 8
+"""The lines that a question shows before and after the lines that matter."""
+
 _DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _SCOPES = (*_DEFINITIONS, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)  # fmt: skip
 _PARTS = (ast.stmt, ast.ExceptHandler, ast.match_case)
@@ -91,12 +93,15 @@ def numbered(
     )
 
 
-def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
+def excerpt(
+    source: str, marked: Collection[int], also: Collection[int] = ()
+) -> tuple[int, str]:
     """The definition that holds the lines `marked`, numbered, these lines marked ``>``.
 
     Args:
         source: The text of the module.
         marked: The lines of a place, from 1; the first of them chooses the definition.
+        also: Lines that the text holds too, without a mark.
 
     Returns:
         tuple[int, str]: The first line shown and the text. Without an enclosing
@@ -113,10 +118,11 @@ def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
         ```
     """
     lines = split_lines(source)
-    low, high = min(marked), max(marked)
+    lines_held = [*marked, *also]
+    low, high = min(lines_held), max(lines_held)
     span = _definition(ast.parse(source).body, low)
     first, last = (
-        span[1:] if span else (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
+        span[1:] if span else (max(1, low - AROUND), min(len(lines), high + AROUND))
     )
     first, last = min(first, low), max(last, high)
     return first, numbered(lines, marked, first, last)
