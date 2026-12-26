@@ -38,14 +38,16 @@ decisions = ["one-model-through-the-chat-interface"]
 id = "LMS-2"
 scope = "ready, Question"
 invariant = """
-ready downloads no model, unloads no model and takes no weaker model on a machine with too little
-memory unless the key of its question is in agreed. It returns the question in place of doing
-it."""
+ready downloads no model, unloads no other model and takes no weaker model on a machine with too
+little memory unless the key of its question is in agreed. It returns the question in place of
+doing it. Other models that fit beside the model stay loaded, and the model itself, loaded with
+a shorter context, is loaded again without a question."""
 reason = """
 A download takes 63 GB of disk, a model that someone else loaded may be in use, and the weaker
 model gives far worse runs. Only the person at the machine can weigh that."""
 evaluations = [
     "test_no_model_is_unloaded_without_a_yes",
+    "test_the_model_with_a_shorter_context_is_loaded_again_and_others_stay",
     "test_a_model_that_is_not_on_disk_is_downloaded_only_after_a_yes",
     "test_a_small_machine_gets_the_weaker_model_only_after_a_yes",
 ]

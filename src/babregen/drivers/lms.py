@@ -449,21 +449,22 @@ def ready(
             str(e.get("modelKey")): int(e.get("sizeBytes") or 0)
             for e in _json(lms, "ls")  # type: ignore[attr-defined]
         }
-        others = [str(m["id"]) for m in loaded]
+        others = [str(m["id"]) for m in loaded if m.get("id") != key]
         taken = sum(sizes.get(other, 0) for other in others)
         room = memory * 2**30 * _SHARE - int(entry.get("sizeBytes") or 0)
-        # the same model under the same name has to go in any case
-        if others and (key in others or taken > room):
-            if "unload" not in agreed:
-                return Question(
-                    "unload",
-                    f"Loaded now: {', '.join(others)}. There is no room for "
-                    f"{model.name} beside it.",
-                    ("unload it and go on", "stop"),
-                )
-            for other in others:
-                say(f"model: unloading {other}")
-                _call(lms, "unload", other)
+        if taken <= room:
+            others = []  # they fit beside the model and stay
+        elif "unload" not in agreed:
+            return Question(
+                "unload",
+                f"Loaded now: {', '.join(others)}. There is no room for "
+                f"{model.name} beside it.",
+                ("unload it and go on", "stop"),
+            )
+        # the model itself, loaded with a shorter context, goes without a question
+        for other in others + [key] * (len(others) < len(loaded)):
+            say(f"model: unloading {other}")
+            _call(lms, "unload", other)
         say(f"model: loading {key}{model.variant}")
         _call(
             lms,

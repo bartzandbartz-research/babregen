@@ -241,6 +241,14 @@ def test_no_model_is_unloaded_without_a_yes(machine, monkeypatch):
     assert machine.calls("unload") == [["unload", "someone/else"]]
 
 
+def test_the_model_with_a_shorter_context_is_loaded_again_and_others_stay(machine):
+    machine.write(loaded={KEY: 65536, SMALL: 4096})
+    loaded = model()
+    assert isinstance(loaded, Loaded) and loaded.context_length == 131072
+    assert machine.calls("unload") == [["unload", KEY]]
+    assert machine.state()["loaded"] == {SMALL: 4096, KEY: 131072}
+
+
 def test_a_model_that_is_not_on_disk_is_downloaded_only_after_a_yes(machine):
     machine.write(models={})
     asked = model()
