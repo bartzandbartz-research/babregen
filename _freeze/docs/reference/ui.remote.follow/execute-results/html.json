@@ -1,0 +1,12 @@
+{
+  "hash": "b55b5ba91d8ef7454e9cb66523f07ec2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: ui.remote.follow\n---\n\n\n\n```python\nui.remote.follow(name)\n```\n\nStart or find the page program on the machine `name` and follow it from here.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                                                   | Default    |\n|--------|--------------|-------------------------------------------------------------------------------|------------|\n| name   | [str](`str`) | A table of ``~/.config/babregen/machines.toml`` with ``ssh`` and ``project``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                           |\n|--------|--------------|-------------------------------------------------------|\n| int    | [int](`int`) | 0 when the program there has ended, 130 after Ctrl-C. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                       |\n|--------|------------------------------------------------------------|-----------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the table has no such machine. |\n|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If babregen does not start there. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0ea7739c .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.ui.remote import follow\n\nprint(follow.__name__)  # it stays until the person or the program ends it\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nfollow\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "ui.remote.follow_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

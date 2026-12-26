@@ -71,6 +71,8 @@ Where a study stands and what comes next.
 | [walk.busy](walk.busy.qmd#babregen.walk.busy) | Whether a walk of another process works on the project at `root`. |
 | [ui.page.Page](ui.page.Page.qmd#babregen.ui.page.Page) | The view of a walk on a page: it holds what the page shows and takes the answers. |
 | [ui.page.run](ui.page.run.qmd#babregen.ui.page.run) | Serve the page of the project at `root` and walk its study until it is stopped. |
+| [ui.page.detach](ui.page.detach.qmd#babregen.ui.page.detach) | Print where the page program of `root` answers, and start it first if none runs. |
+| [ui.remote.follow](ui.remote.follow.qmd#babregen.ui.remote.follow) | Start or find the page program on the machine `name` and follow it from here. |
 | [ui.server.Server](ui.server.Server.qmd#babregen.ui.server.Server) | The HTTP server of one page. |
 | [ui.server.start](ui.server.start.qmd#babregen.ui.server.start) | A server of `page` that runs in a thread of its own. |
 | [desk.HELD](desk.HELD.qmd#babregen.desk.HELD) | The signals that stop babregen; `_git.commit` holds them back while it commits. |

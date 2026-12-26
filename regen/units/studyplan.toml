@@ -259,3 +259,7 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_ui_page.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_remote.py"
+kind = "test"

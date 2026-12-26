@@ -7,7 +7,7 @@ page, server-sent events with the parts that changed, and the posts of an answer
 open and the stop."""
 pace = "slow"
 public = ["Server", "start"]
-depends_on = ["babregen.desk", "babregen.ui.render", "babregen.walk"]
+depends_on = ["babregen.ui.render", "babregen.walk"]
 evaluations = ["tests/test_regen_eval_ui_server.py"]
 unit_tests = []
 

@@ -11,6 +11,7 @@ depends_on = [
     "babregen.desk",
     "babregen.talk",
     "babregen.ui.page",
+    "babregen.ui.remote",
     "babregen.walk",
     "babregen._tools",
     "babregen.commands",
@@ -353,3 +354,7 @@ kind = "test"
 ref = "tests/test_observe.py"
 kind = "test"
 note = "runs the command observe and add intent with an observation through main"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_remote.py"
+kind = "test"

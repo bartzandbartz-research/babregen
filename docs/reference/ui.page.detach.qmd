@@ -1,0 +1,38 @@
+# ui.page.detach { #babregen.ui.page.detach }
+
+```python
+ui.page.detach(root, machine='')
+```
+
+Print where the page program of `root` answers, and start it first if none runs.
+
+The program gets a session of its own and writes to a log beside its note, so that it
+goes on when the ssh connection that started it ends. The line printed is JSON with
+``port``, ``token``, ``version`` and ``away``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                   | Description                                                           | Default    |
+|---------|------------------------|-----------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`) | The project root.                                                     | _required_ |
+| machine | [str](`str`)           | The name by which the person calls this machine; its host name if "". | `''`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         |   Description |
+|--------|--------------|---------------|
+| int    | [int](`int`) |             0 |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                     | Description                                       |
+|--------|----------------------------------------------------------|---------------------------------------------------|
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`) | If the program does not answer within 30 seconds. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.ui.page import detach
+
+print(detach.__name__)  # it starts a program that serves until it is stopped
+```

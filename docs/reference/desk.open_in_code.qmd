@@ -1,17 +1,18 @@
 # desk.open_in_code { #babregen.desk.open_in_code }
 
 ```python
-desk.open_in_code(path, line=0)
+desk.open_in_code(path, line=0, host='')
 ```
 
 Open the file `path` in VS Code, at the line `line` if it is given.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                   | Description                                                | Default    |
-|--------|------------------------|------------------------------------------------------------|------------|
-| path   | [Path](`pathlib.Path`) | The file.                                                  | _required_ |
-| line   | [int](`int`)           | The line, counted from 1; 0 opens the file without a line. | `0`        |
+| Name   | Type                   | Description                                                                                                                      | Default    |
+|--------|------------------------|----------------------------------------------------------------------------------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`) | The file.                                                                                                                        | _required_ |
+| line   | [int](`int`)           | The line, counted from 1; 0 opens the file without a line.                                                                       | `0`        |
+| host   | [str](`str`)           | The ssh name of the machine that holds the file; "" is this machine. VS Code needs its extension Remote-SSH for another machine. | `''`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

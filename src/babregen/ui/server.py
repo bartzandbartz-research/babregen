@@ -4,7 +4,8 @@
 """The server of the page: on 127.0.0.1 only, with a token as the first part of the path.
 
 It serves the three files of the page, the state, one stream of server-sent events with
-the parts of the page that changed, and takes three posts: an answer, a file to open and
+the parts of the page that changed (``follow`` is the same stream for a machine that follows,
+with the files to open beside it), and takes three posts: an answer, a file to open and
 the stop of the program. Its threads print nothing, since the walk redirects standard
 output while it scores.
 """
@@ -15,13 +16,14 @@ import hmac
 import json
 import threading
 import time
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from typing import Protocol
 
-from babregen.desk import compare_in_code, open_in_code
 from babregen.ui.render import ask_html, panel_html, talk_html
 from babregen.walk import Answer
 
@@ -54,7 +56,11 @@ class _Page(Protocol):
     """What the server needs of `babregen.ui.page.Page`, which imports the server."""
 
     root: Path
+    machine: str
 
+    def open(self, path: Path, line: int = 0) -> bool: ...
+    def compare(self, left: Path, right: Path) -> bool: ...
+    def following(self) -> AbstractContextManager[Callable[[], list[dict]]]: ...
     def snapshot(self) -> tuple[dict, int, tuple[str, ...], int]: ...
     def take(self, turn: int, ident: str, answer: Answer) -> tuple[int, str]: ...
     def stop(self) -> None: ...
@@ -178,15 +184,20 @@ class _Handler(BaseHTTPRequestHandler):
         if name == "state":
             self._reply(200, **self.server.page.snapshot()[0])
         elif name == "events":
-            self._events()
+            self._events(nullcontext(list))
+        elif name == "follow":
+            self._events(self.server.page.following())
         elif name in _FILES:
             file, kind = _FILES[name]
             self._send(200, kind, _static(file))
         else:
             self._reply(404, problem="There is nothing here.")
 
-    def _events(self) -> None:
-        """One event for every change, with the parts of the page that changed."""
+    def _events(
+        self, following: AbstractContextManager[Callable[[], list[dict]]]
+    ) -> None:
+        """One event for every change, with the parts of the page that changed, and one
+        for every file that a follower shall open."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         for name, value in _HEADERS:
@@ -196,35 +207,42 @@ class _Handler(BaseHTTPRequestHandler):
         sent: dict[str, str] = {}
         last: object = None
         number, quiet = 0, time.monotonic()
-        while not self.server.closing:
-            state, turn, lines, elsewhere = self.server.page.snapshot()
-            now = time.time()
-            made = {
-                "talk": talk_html(lines),
-                "panel": panel_html(state, now),
-                "ask": ask_html(state, turn, now, elsewhere),
-            }
-            changed = {k: v for k, v in made.items() if sent.get(k) != v}
-            if changed or last != (state, turn, elsewhere):
-                last = (state, turn, elsewhere)
-                sent |= changed
-                number += 1
-                data = {
-                    "now": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "turn": turn,
-                    "can_answer": not elsewhere,
-                    "state": state,
-                    "html": changed,
+        with following as opens:
+            while not self.server.closing:
+                for what in opens():
+                    self.wfile.write(
+                        f"event: open\ndata: {json.dumps(what)}\n\n".encode()
+                    )
+                    self.wfile.flush()
+                state, turn, lines, elsewhere = self.server.page.snapshot()
+                now = time.time()
+                made = {
+                    "talk": talk_html(lines),
+                    "panel": panel_html(state, now),
+                    "ask": ask_html(state, turn, now, elsewhere),
                 }
-                event = f"event: state\nid: {number}\ndata: {json.dumps(data)}\n\n"
-            elif time.monotonic() - quiet > _ALIVE:
-                event = ": alive\n\n"
-            else:
-                time.sleep(_LOOK)
-                continue
-            self.wfile.write(event.encode())
-            self.wfile.flush()
-            quiet = time.monotonic()
+                changed = {k: v for k, v in made.items() if sent.get(k) != v}
+                if changed or last != (state, turn, elsewhere):
+                    last = (state, turn, elsewhere)
+                    sent |= changed
+                    number += 1
+                    data = {
+                        "now": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "turn": turn,
+                        "can_answer": not elsewhere,
+                        "machine": self.server.page.machine,
+                        "state": state,
+                        "html": changed,
+                    }
+                    event = f"event: state\nid: {number}\ndata: {json.dumps(data)}\n\n"
+                elif time.monotonic() - quiet > _ALIVE:
+                    event = ": alive\n\n"
+                else:
+                    time.sleep(_LOOK)
+                    continue
+                self.wfile.write(event.encode())
+                self.wfile.flush()
+                quiet = time.monotonic()
 
     def do_POST(self) -> None:
         name = self._name()
@@ -264,17 +282,18 @@ class _Handler(BaseHTTPRequestHandler):
     def _open(self, data: dict) -> None:
         """Open a piece of the evidence of the open question; never a path of the
         request."""
-        decision = self.server.page.snapshot()[0].get("decision") or {}
-        root = self.server.page.root
+        page = self.server.page
+        decision = page.snapshot()[0].get("decision") or {}
+        root = page.root
         if data.get("compare"):
             piece = next(p for p in decision.get("whole", []) if p.get("against"))
-            opened = compare_in_code(root / piece["against"], root / piece["path"])
+            opened = page.compare(root / piece["against"], root / piece["path"])
         else:
             number = data["piece"]
             if not isinstance(number, int) or number < 0:
                 raise ValueError(number)
             piece = decision.get("evidence", [])[number]
-            opened = open_in_code(root / piece["path"], piece.get("line", 0))
+            opened = page.open(root / piece["path"], piece.get("line", 0))
         self._reply(200, opened=opened, path=piece["path"])
 
     def _stop(self, data: dict) -> None:

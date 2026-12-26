@@ -127,20 +127,37 @@ def _walk(args: argparse.Namespace, spec: None) -> int:
 
 @position(2)
 def _register_page(sub: argparse._SubParsersAction) -> None:
-    add_command(
+    page = add_command(
         sub,
         "page",
         _page,
         needs_spec=False,
         help="walk the study on a page in the browser, served on this machine only",
     )
+    page.add_argument(
+        "machine",
+        nargs="?",
+        metavar="MACHINE",
+        help="a machine of ~/.config/babregen/machines.toml: start or follow the study "
+        "there, with the page here",
+    )
+    page.add_argument(
+        "--away",
+        action="store_true",
+        help="start the page program in the background and print where it answers; "
+        "babregen page MACHINE runs this on the other machine",
+    )
 
 
 def _page(args: argparse.Namespace, spec: None) -> int:
     """Run ``babregen page``; the page and its server are imported only here."""
+    from babregen.ui.page import detach
     from babregen.ui.page import run as serve
+    from babregen.ui.remote import follow
 
-    return serve(_walk_root(args))
+    if args.away:
+        return detach(_walk_root(args), args.machine or "")
+    return follow(args.machine) if args.machine else serve(_walk_root(args))
 
 
 def _walk_root(args: argparse.Namespace) -> Path:

@@ -15,12 +15,17 @@ id = "DESK-1"
 scope = "open_in_code, compare_in_code"
 invariant = """
 A file is opened with the command code at the given line, and two files are shown as their
-difference. Without the command nothing is started
-and the answer is False, so that the caller names the file instead."""
+difference. With the ssh name of another machine the files are those of that machine. Without
+the command nothing is started and the answer is False, so that the caller names the file
+instead."""
 reason = """
 VS Code is where longer edits happen, and it is not on every machine."""
 evaluations = ["test_a_file_is_opened_at_its_line_or_not_at_all"]
-decisions = ["walk-to-the-next-decision", "one-page-is-a-second-view"]
+decisions = [
+    "walk-to-the-next-decision",
+    "one-page-is-a-second-view",
+    "a-study-on-another-machine",
+]
 
 [[intent]]
 id = "DESK-2"
@@ -63,7 +68,7 @@ ref = "src/babregen/ui/page.py"
 kind = "code"
 
 [[consumers]]
-ref = "src/babregen/ui/server.py"
+ref = "src/babregen/ui/remote.py"
 kind = "code"
 
 [[consumers]]

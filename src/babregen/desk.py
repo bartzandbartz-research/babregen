@@ -26,12 +26,13 @@ HELD = (signal.SIGINT, *_STOPS)
 """The signals that stop babregen; `_git.commit` holds them back while it commits."""
 
 
-def compare_in_code(left: Path, right: Path) -> bool:
+def compare_in_code(left: Path, right: Path, host: str = "") -> bool:
     """Show the difference of two files in VS Code.
 
     Args:
         left: The file before.
         right: The file after.
+        host: The ssh name of the machine that holds the files; "" is this machine.
 
     Returns:
         bool: Whether the command ``code`` is there and took the files.
@@ -47,23 +48,27 @@ def compare_in_code(left: Path, right: Path) -> bool:
             print(compare_in_code(Path("a.py"), Path("b.py")))
         ```
     """
-    return _code("--diff", str(left), str(right))
+    return _code(host, "--diff", str(left), str(right))
 
 
-def _code(*arguments: str) -> bool:
+def _code(host: str, *arguments: str) -> bool:
     editor = shutil.which("code")
     if not editor:
         return False
-    done = subprocess.run([editor, *arguments], check=False, capture_output=True)
+    there = ["--remote", f"ssh-remote+{host}"] if host else []
+    command = [editor, *there, *arguments]
+    done = subprocess.run(command, check=False, capture_output=True)
     return done.returncode == 0
 
 
-def open_in_code(path: Path, line: int = 0) -> bool:
+def open_in_code(path: Path, line: int = 0, host: str = "") -> bool:
     """Open the file `path` in VS Code, at the line `line` if it is given.
 
     Args:
         path: The file.
         line: The line, counted from 1; 0 opens the file without a line.
+        host: The ssh name of the machine that holds the file; "" is this machine. VS Code
+            needs its extension Remote-SSH for another machine.
 
     Returns:
         bool: Whether the command ``code`` is there and took the file.
@@ -79,7 +84,7 @@ def open_in_code(path: Path, line: int = 0) -> bool:
             print(open_in_code(Path("calc.py"), 3))
         ```
     """
-    return _code("--goto", f"{path}:{line}" if line else str(path))
+    return _code(host, "--goto", f"{path}:{line}" if line else str(path))
 
 
 # After how many seconds without an answer the person is called.

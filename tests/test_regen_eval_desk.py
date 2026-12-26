@@ -38,6 +38,11 @@ def test_a_file_is_opened_at_its_line_or_not_at_all(tmp_path, monkeypatch):
     assert compare_in_code(tmp_path / "a.py", tmp_path / "b.py")
     files = [str(tmp_path / "a.py"), str(tmp_path / "b.py")]
     assert started[-1] == ["/bin/code", "--diff", *files]
+    there = ["/bin/code", "--remote", "ssh-remote+box"]
+    assert open_in_code(tmp_path / "a.py", 3, "box")
+    assert started[-1] == [*there, "--goto", f"{tmp_path / 'a.py'}:3"]
+    assert compare_in_code(tmp_path / "a.py", tmp_path / "b.py", "box")
+    assert started[-1] == [*there, "--diff", *files]
 
 
 @pytest.mark.parametrize("number", [signal.SIGHUP, signal.SIGTERM, signal.SIGUSR1])

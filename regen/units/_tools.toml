@@ -378,3 +378,11 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/decide/items.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/page.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/ui/remote.py"
+kind = "code"

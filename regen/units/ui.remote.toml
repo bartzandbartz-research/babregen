@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+babregen page NAME: a study on another machine. Over ssh it starts or finds the page program
+there, brings its page here through a tunnel, and stays: it calls the person, opens the files of
+that machine in VS Code here and opens the tunnel again when it breaks."""
+pace = "slow"
+public = ["follow"]
+depends_on = ["babregen._tools", "babregen.desk"]
+evaluations = ["tests/test_regen_eval_ui_remote.py"]
+unit_tests = []
+
+[[intent]]
+id = "REMOTE-1"
+scope = "follow"
+invariant = """
+The machine and its project come from ~/.config/babregen/machines.toml. A name that is not
+there gives the lines to add, and a program that does not start gives what ssh said; both end
+with exit code 2. Another version of babregen there and a page program that was started in a
+terminal there are said."""
+reason = """
+The address of a machine holds for one desk, so the table belongs to the person and not to the
+project."""
+evaluations = [
+    "test_an_unknown_machine_and_an_unreachable_one_are_said",
+    "test_a_program_in_a_terminal_there_and_another_version_are_said",
+]
+decisions = ["a-study-on-another-machine"]
+
+[[intent]]
+id = "REMOTE-2"
+scope = "follow"
+invariant = """
+A waiting question calls the person here, a file to open is opened here as a file of the other
+machine, and a tunnel that breaks is opened again on the same local port. Ctrl-C closes the
+tunnel and leaves the program there running. When the program there has ended, the command says
+so and ends."""
+reason = """
+A study takes hours, the person closes the lid and comes back, and the study must not depend on
+the connection."""
+evaluations = ["test_the_follower_opens_files_here_and_ctrl_c_leaves_the_program"]
+decisions = ["a-study-on-another-machine"]
+
+[[intent]]
+id = "REMOTE-3"
+scope = "follow"
+invariant = """
+The program on the other machine (babregen page --away) starts in a session of its own, or the
+running one is found. Its log is readable by the user only. It calls nobody and starts no
+editor: a file to open goes to the machine that follows, and if none follows the page names
+the file."""
+reason = """
+An ssh connection ends, and tmux is not on every machine. The person sits at another machine, so
+an editor or a sound on that one reaches nobody."""
+evaluations = ["test_the_program_starts_in_a_session_of_its_own_and_is_found_again"]
+decisions = ["a-study-on-another-machine"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"

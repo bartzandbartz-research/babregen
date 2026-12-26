@@ -67,10 +67,12 @@ def test_a_piece_of_the_question_is_opened_by_its_number(served, monkeypatch):
     made, client = served
     opened = []
     monkeypatch.setattr(
-        server, "open_in_code", lambda path, line: opened.append((path, line)) or True
+        "babregen.ui.page.open_in_code",
+        lambda path, line: opened.append((path, line)) or True,
     )
     monkeypatch.setattr(
-        server, "compare_in_code", lambda a, b: opened.append((a, b)) or False
+        "babregen.ui.page.compare_in_code",
+        lambda a, b: opened.append((a, b)) or False,
     )
     decision = {
         "id": "coding-calc-1",

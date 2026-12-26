@@ -76,13 +76,18 @@ part("stop").addEventListener("click", () => {
 
 const events = new EventSource("events");
 events.addEventListener("state", (event) => {
-  const { state, html, can_answer } = JSON.parse(event.data);
+  const { state, html, can_answer, machine } = JSON.parse(event.data);
+  if (machine) {
+    part("again").textContent = `babregen page ${machine}`;
+    part("where").textContent = "on this machine";
+  }
   running = state.running && state.running.what;
   for (const [name, content] of Object.entries(html)) {
     part(name).innerHTML = content;
   }
   if ("talk" in html) part("talk").scrollTop = part("talk").scrollHeight;
-  const name = state.project ? `${state.project} - babregen` : "babregen";
+  const project = state.project && machine ? `${state.project} on ${machine}` : state.project;
+  const name = project ? `${project} - babregen` : "babregen";
   part("name").textContent = name;
   document.title = (can_answer && state.decision ? "Needs you: " : "") + name;
 });

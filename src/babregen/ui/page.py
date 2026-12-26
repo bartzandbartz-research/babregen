@@ -8,6 +8,10 @@ in threads beside it. The page asks and answers; the terminal prints the address
 line for each step and reads nothing. Port and token are noted below ``~/.cache/babregen``,
 readable by the user only, so that a tab that is open finds the program again and a second
 ``babregen page`` finds the running one.
+
+``babregen page --away`` is what `babregen.ui.remote` runs on another machine: the program
+starts in a session of its own, so that it outlives the ssh connection. It calls nobody and
+opens no editor there; the machine that follows it does both.
 """
 
 from __future__ import annotations
@@ -18,20 +22,25 @@ import json
 import os
 import secrets
 import signal
+import socket
+import subprocess
 import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Callable, Iterator
+from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from babregen.desk import call_later, open_in_code, stop_like_ctrl_c
+from babregen._tools import ExternalToolError
+from babregen.desk import call_later, compare_in_code, open_in_code, stop_like_ctrl_c
 from babregen.ui.server import start
 from babregen.walk import Answer, busy, check, walk
 
-__all__ = ["Page", "run"]
+__all__ = ["Page", "detach", "run"]
 
 _SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGUSR1)
 _STOP = "stop"
@@ -43,9 +52,12 @@ class Page:
     Args:
         root: The project root.
         out: Where the lines of the terminal go; standard output if None.
+        machine: For a program that a person follows from another machine, the name by
+            which that person calls this one.
 
     Attributes:
         root (Path): The project root.
+        machine (str): The name of this machine for a program that is followed, else "".
         stopped (bool): Whether the person pressed "Stop babregen" while the walk ran.
 
     Examples:
@@ -63,8 +75,13 @@ class Page:
     go_on = 'choose "go on"'
     stay_open = "babregen running"
 
-    def __init__(self, root: Path, out: TextIO | None = None) -> None:
+    def __init__(
+        self, root: Path, out: TextIO | None = None, machine: str = ""
+    ) -> None:
         self.root = root
+        self.machine = machine
+        self._followers = 0
+        self._opens: list[dict[str, object]] = []
         self.out = out or sys.stdout  # kept: the walk redirects stdout while it scores
         self._lock = threading.Lock()
         self._state: dict = {}
@@ -101,8 +118,42 @@ class Page:
         self._tell(str(state["headline"]))
 
     def open(self, path: Path, line: int = 0) -> bool:
-        """Open the file in VS Code, if it is there."""
-        return open_in_code(path, line)
+        """Open the file in VS Code, here or on the machine that follows."""
+        if not self.machine:
+            return open_in_code(path, line)
+        return self._send({"path": str(path), "line": line})
+
+    def compare(self, left: Path, right: Path) -> bool:
+        """Show the difference of two files, here or on the machine that follows."""
+        if not self.machine:
+            return compare_in_code(left, right)
+        return self._send({"path": str(right), "against": str(left)})
+
+    def _send(self, what: dict[str, object]) -> bool:
+        """Give the followers a file to open, and say whether there is one."""
+        with self._lock:
+            self._opens.append(what)
+            return self._followers > 0
+
+    @contextlib.contextmanager
+    def following(self) -> Iterator[Callable[[], list[dict[str, object]]]]:
+        """One follower for as long as the block runs; the value of the block returns the
+        files to open since its last call."""
+        with self._lock:
+            self._followers += 1
+            seen = len(self._opens)
+
+        def new() -> list[dict[str, object]]:
+            nonlocal seen
+            with self._lock:
+                made, seen = self._opens[seen:], len(self._opens)
+            return made
+
+        try:
+            yield new
+        finally:
+            with self._lock:
+                self._followers -= 1
 
     def ask(self, decision: dict[str, object]) -> Answer:
         """Put the question on the page and wait for its answer."""
@@ -118,12 +169,15 @@ class Page:
         with contextlib.suppress(OSError):
             print("A question waits on the page.", file=self.out, flush=True)
         project = self._state.get("project", "")
-        due = call_later(f"{project}: a question waits for you.", self.out)
+        text = f"{project}: a question waits for you."
+        # a followed program calls nobody: the machine of the person does
+        due = None if self.machine else call_later(text, self.out)
         try:
             while (answer := self._given) is None:
                 time.sleep(0.1)
         finally:
-            due.cancel()
+            if due:
+                due.cancel()
         with self._lock:
             self._state = self._state | {"decision": None}
         labels = {o["key"]: o["label"] for o in decision["options"]}  # type: ignore[attr-defined]
@@ -208,15 +262,77 @@ def _answers(url: str) -> bool:
         return False
 
 
-def _write_note(path: Path, port: int, token: str) -> None:
+def _private(path: Path) -> TextIO:
+    """A new file at `path` that only the user can read, open for writing."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
     handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(handle, "w", encoding="utf-8") as file:
-        json.dump({"port": port, "token": token, "pid": os.getpid()}, file)
+    return os.fdopen(handle, "w", encoding="utf-8")
 
 
-def run(root: Path) -> int:
+def _running(note: Path) -> dict[str, object] | None:
+    """The note of the page program that answers now, or None."""
+    try:
+        noted = json.loads(note.read_text(encoding="utf-8"))
+        url = f"http://127.0.0.1:{int(noted['port'])}/{noted['token']}/"
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return noted if _answers(url) else None
+
+
+def detach(root: Path, machine: str = "") -> int:
+    """Print where the page program of `root` answers, and start it first if none runs.
+
+    The program gets a session of its own and writes to a log beside its note, so that it
+    goes on when the ssh connection that started it ends. The line printed is JSON with
+    ``port``, ``token``, ``version`` and ``away``.
+
+    Args:
+        root: The project root.
+        machine: The name by which the person calls this machine; its host name if "".
+
+    Returns:
+        int: 0.
+
+    Raises:
+        ExternalToolError: If the program does not answer within 30 seconds.
+
+    Examples:
+        ```{python}
+        from babregen.ui.page import detach
+
+        print(detach.__name__)  # it starts a program that serves until it is stopped
+        ```
+    """
+    root = Path(root).resolve()
+    note = _note(root)
+    if not (found := _running(note)):
+        log = note.with_suffix(".log")
+        code = (
+            "import sys; from babregen.ui.page import run; "
+            "sys.exit(run(sys.argv[1], sys.argv[2]))"
+        )
+        name = machine or socket.gethostname().split(".")[0]
+        with _private(log) as file:
+            child = subprocess.Popen(
+                [sys.executable, "-P", "-c", code, str(root), name],
+                stdin=subprocess.DEVNULL,
+                stdout=file,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        deadline = time.monotonic() + 30
+        while not (found := _running(note)):
+            if child.poll() is not None or time.monotonic() > deadline:
+                child.kill()
+                said = log.read_text(encoding="utf-8", errors="replace")[-2000:]
+                raise ExternalToolError(f"babregen page did not start:\n{said}")
+            time.sleep(0.2)
+    print(json.dumps({k: found[k] for k in ("port", "token", "version", "away")}))
+    return 0
+
+
+def run(root: Path, machine: str = "") -> int:
     """Serve the page of the project at `root` and walk its study until it is stopped.
 
     A page program that runs already for this project is not started again: its address
@@ -224,6 +340,8 @@ def run(root: Path) -> int:
 
     Args:
         root: The project root.
+        machine: The name of this machine, for a program that is followed from another
+            one (`detach`). It opens no browser then.
 
     Returns:
         int: 0 after "Stop babregen" or for a running program, 130 after Ctrl-C.
@@ -242,7 +360,7 @@ def run(root: Path) -> int:
         print(f"babregen page runs already: {url}")
         webbrowser.open(url)
         return 0
-    page = Page(root)
+    page = Page(root, machine=machine)
     restore = stop_like_ctrl_c()
     # the server threads inherit the mask, so that every signal reaches the walk
     before = signal.pthread_sigmask(signal.SIG_BLOCK, _SIGNALS)
@@ -251,9 +369,17 @@ def run(root: Path) -> int:
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, before)
     try:
-        _write_note(note, server.server_address[1], token)
-        print(f"The page is at {server.url}\nPress Ctrl-C to stop.", flush=True)
-        webbrowser.open(server.url)
+        with _private(note) as file:
+            made = {
+                "port": server.server_address[1],
+                "token": token,
+                "pid": os.getpid(),
+            }
+            made |= {"version": version("babregen"), "away": bool(machine)}
+            json.dump(made, file)
+        if not machine:
+            print(f"The page is at {server.url}\nPress Ctrl-C to stop.", flush=True)
+            webbrowser.open(server.url)
         while True:
             place = walk(root, page)
             if place == "busy":

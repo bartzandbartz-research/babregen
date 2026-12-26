@@ -214,6 +214,10 @@ website:
                 file: docs/reference/ui.page.Page.qmd
               - text: "run"
                 file: docs/reference/ui.page.run.qmd
+              - text: "detach"
+                file: docs/reference/ui.page.detach.qmd
+              - text: "follow"
+                file: docs/reference/ui.remote.follow.qmd
               - text: "Server"
                 file: docs/reference/ui.server.Server.qmd
               - text: "start"
@@ -733,6 +737,8 @@ quartodoc:
         - walk.busy
         - ui.page.Page
         - ui.page.run
+        - ui.page.detach
+        - ui.remote.follow
         - ui.server.Server
         - ui.server.start
         - desk.HELD

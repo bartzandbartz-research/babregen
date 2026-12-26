@@ -1,7 +1,7 @@
 # ui.page.run { #babregen.ui.page.run }
 
 ```python
-ui.page.run(root)
+ui.page.run(root, machine='')
 ```
 
 Serve the page of the project at `root` and walk its study until it is stopped.
@@ -11,9 +11,10 @@ is printed and opened.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                   | Description       | Default    |
-|--------|------------------------|-------------------|------------|
-| root   | [Path](`pathlib.Path`) | The project root. | _required_ |
+| Name    | Type                   | Description                                                                                                     | Default    |
+|---------|------------------------|-----------------------------------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`) | The project root.                                                                                               | _required_ |
+| machine | [str](`str`)           | The name of this machine, for a program that is followed from another one (`detach`). It opens no browser then. | `''`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

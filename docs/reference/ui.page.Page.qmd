@@ -1,24 +1,26 @@
 # ui.page.Page { #babregen.ui.page.Page }
 
 ```python
-ui.page.Page(root, out=None)
+ui.page.Page(root, out=None, machine='')
 ```
 
 The view of a walk on a page: it holds what the page shows and takes the answers.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                              | Description                                                  | Default    |
-|--------|-----------------------------------|--------------------------------------------------------------|------------|
-| root   | [Path](`pathlib.Path`)            | The project root.                                            | _required_ |
-| out    | [TextIO](`typing.TextIO`) \| None | Where the lines of the terminal go; standard output if None. | `None`     |
+| Name    | Type                              | Description                                                                                             | Default    |
+|---------|-----------------------------------|---------------------------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`)            | The project root.                                                                                       | _required_ |
+| out     | [TextIO](`typing.TextIO`) \| None | Where the lines of the terminal go; standard output if None.                                            | `None`     |
+| machine | [str](`str`)                      | For a program that a person follows from another machine, the name by which that person calls this one. | `''`       |
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name    | Type                   | Description                                                    |
-|---------|------------------------|----------------------------------------------------------------|
-| root    | [Path](`pathlib.Path`) | The project root.                                              |
-| stopped | [bool](`bool`)         | Whether the person pressed "Stop babregen" while the walk ran. |
+| Name    | Type                   | Description                                                       |
+|---------|------------------------|-------------------------------------------------------------------|
+| root    | [Path](`pathlib.Path`) | The project root.                                                 |
+| machine | [str](`str`)           | The name of this machine for a program that is followed, else "". |
+| stopped | [bool](`bool`)         | Whether the person pressed "Stop babregen" while the walk ran.    |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -37,8 +39,10 @@ print(view.snapshot()[2])
 | Name | Description |
 | --- | --- |
 | [ask](#babregen.ui.page.Page.ask) | Put the question on the page and wait for its answer. |
+| [compare](#babregen.ui.page.Page.compare) | Show the difference of two files, here or on the machine that follows. |
 | [follow](#babregen.ui.page.Page.follow) | Show what the walk of another process writes, until it lets go. |
-| [open](#babregen.ui.page.Page.open) | Open the file in VS Code, if it is there. |
+| [following](#babregen.ui.page.Page.following) | One follower for as long as the block runs; the value of the block returns the |
+| [open](#babregen.ui.page.Page.open) | Open the file in VS Code, here or on the machine that follows. |
 | [show](#babregen.ui.page.Page.show) | Take the state and add its headline to the conversation if it is new. |
 | [snapshot](#babregen.ui.page.Page.snapshot) | The state, the number of the question, the conversation and the process that |
 | [stop](#babregen.ui.page.Page.stop) | Stop the walk in the main thread as Ctrl-C would, wherever it is. |
@@ -52,6 +56,14 @@ ui.page.Page.ask(decision)
 
 Put the question on the page and wait for its answer.
 
+### compare { #babregen.ui.page.Page.compare }
+
+```python
+ui.page.Page.compare(left, right)
+```
+
+Show the difference of two files, here or on the machine that follows.
+
 ### follow { #babregen.ui.page.Page.follow }
 
 ```python
@@ -60,13 +72,22 @@ ui.page.Page.follow()
 
 Show what the walk of another process writes, until it lets go.
 
+### following { #babregen.ui.page.Page.following }
+
+```python
+ui.page.Page.following()
+```
+
+One follower for as long as the block runs; the value of the block returns the
+files to open since its last call.
+
 ### open { #babregen.ui.page.Page.open }
 
 ```python
 ui.page.Page.open(path, line=0)
 ```
 
-Open the file in VS Code, if it is there.
+Open the file in VS Code, here or on the machine that follows.
 
 ### show { #babregen.ui.page.Page.show }
 
