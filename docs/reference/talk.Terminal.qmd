@@ -29,6 +29,7 @@ print(view.ask({"question": "Ready?", "options": options}).choice)
 | Name | Description |
 | --- | --- |
 | [ask](#babregen.talk.Terminal.ask) | Print the question with its evidence and read the numbered answer. |
+| [heeding](#babregen.talk.Terminal.heeding) | Wait for the model: Ctrl-C ends the answer and not babregen. |
 | [open](#babregen.talk.Terminal.open) | Open the file in VS Code, if it is there. |
 | [show](#babregen.talk.Terminal.show) | Print the headline if it is new, and keep the running line current. |
 
@@ -39,6 +40,14 @@ talk.Terminal.ask(decision)
 ```
 
 Print the question with its evidence and read the numbered answer.
+
+### heeding { #babregen.talk.Terminal.heeding }
+
+```python
+talk.Terminal.heeding()
+```
+
+Wait for the model: Ctrl-C ends the answer and not babregen.
 
 ### open { #babregen.talk.Terminal.open }
 

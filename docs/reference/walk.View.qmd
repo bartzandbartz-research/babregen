@@ -9,11 +9,15 @@ What shows a study, asks its questions and opens its files.
 ``go_on`` says in the middle of a sentence how the person goes on after the walk has
 ended, ``stay_open`` what has to stay open while it runs, ``sides`` where a question
 shows what it is judged by, and ``change`` how an answer is changed, with ``{id}`` for
-its id.
+its id. `heeding` surrounds the wait for an answer of the model to a question of the
+person: the person ends it by setting the event that it gives.
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
+import contextlib
+import threading
+
 from babregen.walk import Answer, View
 
 class Silent:
@@ -25,6 +29,7 @@ class Silent:
     def show(self, state: dict[str, object]) -> None: ...
     def ask(self, decision: dict[str, object]) -> Answer | None: ...
     def open(self, path: Path, line: int = 0) -> bool: ...
+    def heeding(self): return contextlib.nullcontext(threading.Event())
 
 view: View = Silent()
 print(view.ask({}))
@@ -35,6 +40,7 @@ print(view.ask({}))
 | Name | Description |
 | --- | --- |
 | [ask](#babregen.walk.View.ask) | Ask a question; None leaves it open. |
+| [heeding](#babregen.walk.View.heeding) | Wait for the model while the person can end the wait by setting the event. |
 | [open](#babregen.walk.View.open) | Show the file `path` to the person in an editor, and say whether it opened. |
 | [show](#babregen.walk.View.show) | Show the state document (`babregen.state.document`). |
 
@@ -45,6 +51,14 @@ walk.View.ask(decision)
 ```
 
 Ask a question; None leaves it open.
+
+### heeding { #babregen.walk.View.heeding }
+
+```python
+walk.View.heeding()
+```
+
+Wait for the model while the person can end the wait by setting the event.
 
 ### open { #babregen.walk.View.open }
 

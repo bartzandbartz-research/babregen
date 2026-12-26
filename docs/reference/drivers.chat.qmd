@@ -71,6 +71,21 @@ with TemporaryDirectory() as tmp:
     print(session.records)
 ```
 
+#### Methods
+
+| Name | Description |
+| --- | --- |
+| [warm](#babregen.drivers.chat.Session.warm) | Ask for one token, so that the server holds the prompt before a question of a |
+
+##### warm { #babregen.drivers.chat.Session.warm }
+
+```python
+drivers.chat.Session.warm(user, stop)
+```
+
+Ask for one token, so that the server holds the prompt before a question of a
+person. Nothing is logged, and a failure is of no account.
+
 ### SessionAborted { #babregen.drivers.chat.SessionAborted }
 
 ```python
@@ -104,7 +119,15 @@ print(SessionAborted("no answer", "timeout").kind)
 ### exchange { #babregen.drivers.chat.exchange }
 
 ```python
-drivers.chat.exchange(endpoint, path, timeout, body=None)
+drivers.chat.exchange(
+    endpoint,
+    path,
+    timeout,
+    body=None,
+    *,
+    stop=None,
+    on_line=None,
+)
 ```
 
 One request to the server: GET, or POST of `body`; the body of a 200 answer.
@@ -114,11 +137,14 @@ now and then does not extend it. The standard library connects to exactly the
 address of `endpoint`: no proxy of the environment is asked and no redirect is
 followed (a 3xx answer is an error).
 
+With `on_line` a 200 answer is read line by line as it arrives and nothing is returned.
+Setting `stop` closes the connection, which ends the work of the server.
+
 #### Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                     | Description                                                                                                                                                                         |
-|--------|----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [SessionAborted](`babregen.drivers.chat.SessionAborted`) | Of kind ``timeout`` if the answer is not complete within `timeout` seconds, ``network`` on a network error or an answer that is not HTTP, ``http_<code>`` if the status is not 200. |
+| Name   | Type                                                     | Description                                                                                                                                                                                                        |
+|--------|----------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SessionAborted](`babregen.drivers.chat.SessionAborted`) | Of kind ``stopped`` if `stop` was set, ``timeout`` if the answer is not complete within `timeout` seconds, ``network`` on a network error or an answer that is not HTTP, ``http_<code>`` if the status is not 200. |
 
 #### Examples {.doc-section .doc-section-examples}
 

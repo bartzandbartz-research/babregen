@@ -8,11 +8,11 @@ What a person answered to a question of the walk.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name   | Type                                  | Description                                              |
-|--------|---------------------------------------|----------------------------------------------------------|
-| choice | [str](`str`)                          | The key of the chosen option.                            |
-| reason | [str](`str`)                          | The reason in one line, for a question that asks for it. |
-| picked | [tuple](`tuple`)\[[str](`str`), ...\] | The keys, for a question that takes several.             |
+| Name   | Type                                  | Description                                                                                                                                |
+|--------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| choice | [str](`str`)                          | The key of the chosen option, ``change`` to take an earlier answer back, or ``ask`` for a question to the model, whose words are `reason`. |
+| reason | [str](`str`)                          | The reason in one line, for a question that asks for it.                                                                                   |
+| picked | [tuple](`tuple`)\[[str](`str`), ...\] | The keys, for a question that takes several.                                                                                               |
 
 ## Examples {.doc-section .doc-section-examples}
 

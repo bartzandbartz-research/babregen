@@ -1,7 +1,13 @@
 # decide.answers.Answers { #babregen.decide.answers.Answers }
 
 ```python
-decide.answers.Answers(decisions, advice, second=dict(), suggested=())
+decide.answers.Answers(
+    decisions,
+    advice,
+    second=dict(),
+    suggested=(),
+    questions=(),
+)
 ```
 
 What ``decisions.toml`` of a study holds.
@@ -14,6 +20,7 @@ What ``decisions.toml`` of a study holds.
 | advice    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The first advice (``n = 1``) by the id of the question.                      |
 | second    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The second answer of the model (``n = 2``) by the id of the question.        |
 | suggested | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\]                              | Every suggestion, in the order of the file.                                  |
+| questions | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\]                              | Every question that a person asked a model, in the order of the file.        |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -22,3 +29,17 @@ from babregen.decide.answers import Answers
 
 print(Answers({}, {}).decisions)
 ```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [asked](#babregen.decide.answers.Answers.asked) | The questions that a person asked a model about the question `ident`. |
+
+### asked { #babregen.decide.answers.Answers.asked }
+
+```python
+decide.answers.Answers.asked(ident)
+```
+
+The questions that a person asked a model about the question `ident`.

@@ -1,16 +1,17 @@
 # account.text { #babregen.account.text }
 
 ```python
-account.text(n)
+account.text(n, todo=True)
 ```
 
 The account as a person reads it: fixed headings and sentences with the numbers.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                 | Description                           | Default    |
-|--------|--------------------------------------|---------------------------------------|------------|
-| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them. | _required_ |
+| Name   | Type                                 | Description                                                                                   | Default    |
+|--------|--------------------------------------|-----------------------------------------------------------------------------------------------|------------|
+| n      | [Mapping](`collections.abc.Mapping`) | The numbers, as `numbers` gives them.                                                         | _required_ |
+| todo   | [bool](`bool`)                       | Whether it holds what to do next. The walk says that once, on its own, at the end of a study. | `True`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
