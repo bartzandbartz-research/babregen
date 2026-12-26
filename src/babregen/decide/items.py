@@ -4,8 +4,11 @@
 """The questions that a study asks a person, with their evidence.
 
 A question, an item, is one place of a unit at which mutants survived (`gate_items`) or one
-kind of failure of a unit (`coding_items`). Both are built from the reports and the run
-directories alone, so that they can be built from an archive without its plan.
+kind of failure of a unit (`coding_items`). Both are built from the records, the reports and
+the run directories, so that they can be built from an archive without its plan. An item
+holds its evidence, and under ``material`` the whole texts that a model reads
+(`babregen.decide.advice`). With an advice that names lines, `advised` gives the short
+evidence that shows these lines.
 """
 
 from __future__ import annotations
@@ -16,11 +19,17 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from babregen._tools import ConfigurationError
+from babregen.context import build_context
 from babregen.decide import runs, words
-from babregen.decide.place import excerpt, place
+from babregen.decide.place import excerpt, numbered, place, split_lines
 from babregen.spec import RegenSpec
 
-__all__ = ["coding_items", "gate_items"]
+__all__ = ["advised", "coding_items", "gate_items"]
+
+# The lines of code and records that a question with an advice shows at most, so that the
+# whole question stays on one screen of a terminal.
+_LINES = {"gate": 6, "coding": 8}
 
 
 def _item(
@@ -32,6 +41,7 @@ def _item(
     question: str,
     evidence: list[dict[str, object]],
     terms: tuple[words.Term, ...],
+    material: dict[str, object],
 ) -> dict[str, object]:
     return {
         "id": ident,
@@ -41,10 +51,9 @@ def _item(
         "members": members,
         "question": question,
         "evidence": evidence,
-        "options": [
-            {"key": t.name, "label": t.name, "hint": t.definition} for t in terms
-        ],
+        "options": [{"key": t.name, "label": t.choice, "hint": ""} for t in terms],
         "needs_reason": True,
+        "material": material,
     }
 
 
@@ -99,14 +108,14 @@ def _changed(diff: str) -> str:
 
 
 def gate_items(
-    root: Path,
+    spec: RegenSpec,
     reports: Mapping[str, Mapping[str, object]],
     answers: Mapping[str, Mapping[str, object]],
 ) -> list[dict[str, object]]:
     """One question for each place of a unit at which mutants survived.
 
     Args:
-        root: The project root, in whose history the reports were made.
+        spec: The records of the project, in whose history the reports were made.
         reports: The mutation report of each unit, by its name, in the order of the
             questions.
         answers: The answers so far by the id of the question; a place that was answered
@@ -114,8 +123,9 @@ def gate_items(
 
     Returns:
         list[dict[str, object]]: The items, each with ``id``, ``place``, ``unit``,
-            ``names``, ``members``, ``question``, ``evidence``, ``options`` and
-            ``needs_reason``.
+            ``names``, ``members``, ``question``, ``evidence``, ``options``,
+            ``needs_reason`` and ``material``; a change that is asked singly has
+            ``group``, with the ``id`` and the number of ``changes`` of its place.
 
     Raises:
         ConfigurationError: If git cannot give the module of a report.
@@ -123,10 +133,14 @@ def gate_items(
     Examples:
         ```{python}
         from pathlib import Path
+        from tempfile import TemporaryDirectory
 
+        from babregen import load_spec, make_sample_repo
         from babregen.decide.items import gate_items
 
-        print(gate_items(Path("."), {}, {}))
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print(gate_items(spec, {}, {}))
         ```
     """
     items = []
@@ -135,7 +149,8 @@ def gate_items(
         if not alive:
             continue
         module = str(report["module"])
-        source = runs.file_at(root, str(report["base"]), module)
+        source = runs.file_at(spec.root, str(report["base"]), module)
+        records = build_context(spec, unit)
         places: dict[tuple[int, ...], list[dict]] = {}
         for mutant in alive:
             places.setdefault(place(source, int(mutant["line"])), []).append(mutant)
@@ -163,7 +178,7 @@ def gate_items(
                         if len(group) == 1
                         else f"these {len(group)} changes of one place of the code"
                     )
-                    + ". What is it?",
+                    + ".",
                     [here]
                     + [
                         _shown(
@@ -175,13 +190,32 @@ def gate_items(
                         for m in group
                     ],
                     words.GATE,
+                    {
+                        "records": records,
+                        "module": (module, source),
+                        "changes": [
+                            {
+                                key: m.get(key, "")
+                                for key in (
+                                    "id",
+                                    "line",
+                                    "original",
+                                    "mutated",
+                                    "diff",
+                                )
+                            }
+                            for m in group
+                        ],
+                    },
                 )
+                if one:
+                    item["group"] = {"id": ident, "changes": len(members)}
                 if len(group) > 1:
                     item["options"].append(  # type: ignore[union-attr]
                         {
                             "key": words.ONE_BY_ONE,
-                            "label": "answer one by one",
-                            "hint": "the changes are not of one kind",
+                            "label": "answer the changes one by one",
+                            "hint": "",
                         }
                     )
                 items.append(item)
@@ -243,6 +277,117 @@ def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, objec
     return shown
 
 
+def _material(spec: RegenSpec, unit: str, run: runs.Run) -> dict[str, object]:
+    """The texts of a failed run that a model reads: the records that the rebuild was
+    given, the original module, the rebuild and the failed evaluations."""
+    bundle = run.path / "bundle.md"
+    if not bundle.is_file():
+        raise ConfigurationError(f"{bundle}: the run has no bundle of its records")
+    path = spec.units[unit].path
+    final = run.final
+    candidate = runs.candidate_file(run, final.n) if final else None
+    failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
+    return {
+        "records": bundle.read_text(encoding="utf-8"),
+        "original": (path, runs.file_at(spec.root, run.base, path)),
+        "module": candidate and (candidate.name, candidate.read_text(encoding="utf-8")),
+        "failed": [(f.nodeid, list(f.crash)) for f in failures]
+        or [(name, []) for name in runs.failure_kind(run)],
+        "paths": [str(p.relative_to(spec.root)) for p in (bundle, candidate) if p],
+    }
+
+
+def _heading(lines: list[str], first: int) -> str:
+    """The nearest ``##`` or ``###`` heading above the line `first` of a bundle."""
+    for line in reversed(lines[:first]):
+        if line.startswith(("## ", "### ")):
+            said = line.lstrip("#").strip().split(" (")[0]
+            return said[0].lower() + said[1:] if said.startswith("Public") else said
+    return "the start of the bundle"
+
+
+def advised(
+    item: Mapping[str, object], advice: Mapping[str, object]
+) -> list[dict[str, object]]:
+    """The short evidence of a question whose advice names lines.
+
+    Args:
+        item: The question, as `gate_items` or `coding_items` gives it.
+        advice: The advice, with the line ranges ``module``, ``original`` and
+            ``records`` that passed their check, each a pair of first and last line.
+
+    Returns:
+        list[dict[str, object]]: The code, the changes of a gate or the failed
+            evaluations of a coding, and the records, cut to a few lines; the evidence of
+            the item itself if the advice names no line.
+
+    Examples:
+        ```{python}
+        from babregen.decide.items import advised
+
+        print(advised({"evidence": []}, {"answer": "gap", "reason": "..."}))
+        ```
+    """
+    ranges = {k: advice[k] for k in ("module", "original", "records") if k in advice}
+    if not ranges:
+        return item["evidence"]  # type: ignore[return-value]
+    material: dict = item["material"]  # type: ignore[assignment]
+    place = str(item["place"])
+    shares = {k: int(b) - int(a) + 1 for k, (a, b) in ranges.items()}  # type: ignore[misc]
+    while sum(shares.values()) > _LINES[place]:
+        shares[max(shares, key=lambda k: shares[k])] -= 1
+    records = split_lines(material["records"])
+    changes = material.get("changes", [])
+    marked = {int(c["line"]) for c in changes}
+
+    def piece(key: str, title: str, lines: list[str], file: str) -> dict[str, object]:
+        first, last = (int(n) for n in ranges[key])  # type: ignore[attr-defined]
+        cut = first + shares[key] - 1
+        if cut < last:
+            title += f", first {shares[key]} of {last - first + 1} lines"
+        text = numbered(lines, marked if key == "module" else (), first, cut)
+        return _shown(title, "code", text, file, first)
+
+    shown = []
+    if "module" in ranges:
+        name, source = material["module"]
+        title = "The code" if place == "gate" else f"The rebuild ({name}"
+        made = piece("module", title, split_lines(source), "")
+        if place == "gate":
+            made["file"] = name
+        else:
+            made["title"] = f"{made['title']})"
+        shown.append(made)
+    if "original" in ranges:
+        name, source = material["original"]
+        shown.append(piece("original", "The original", split_lines(source), name))
+    if changes:
+        said = [
+            f"{c['id']}, line {c['line']}: "
+            + (
+                f"{' '.join(str(c['original']).split())} becomes "
+                f"{' '.join(str(c['mutated']).split())}"
+                if c["original"]
+                else " ".join(_changed(str(c["diff"])).split())
+            )
+            for c in changes
+        ]
+        if len(said) > 3:
+            said[2:] = [f"and {len(said) - 2} more"]
+        shown.append(_shown("The changes", "diff", "\n".join(said)))
+    if "records" in ranges:
+        first = int(ranges["records"][0])  # type: ignore[index]
+        title = f"The records ({_heading(records, first)}"
+        made = piece("records", title, records, "")
+        made["title"] = f"{made['title']})"
+        shown.append(made)
+    if failed := material.get("failed"):
+        name = re.sub(r"\[.*\]$", "", failed[0][0]).rsplit("::", 1)[-1]
+        more = f" and {len(failed) - 1} more" if len(failed) > 1 else ""
+        shown.append(_shown("What failed", "text", name + more, inline=True))
+    return shown
+
+
 def coding_items(
     spec: RegenSpec, failed: Mapping[str, Sequence[tuple[int, Path]]]
 ) -> list[dict[str, object]]:
@@ -282,20 +427,21 @@ def coding_items(
             kinds.setdefault(kind, []).append((seed, path))
         for kind, members in kinds.items():
             case = runs.read_run(members[0][1])
-            listed = ", ".join(str(seed) for seed, _ in members)
+            seed = members[0][0]
             items.append(
                 _item(
-                    f"coding-{unit}-{members[0][0]}",
+                    f"coding-{unit}-{seed}",
                     "coding",
                     unit,
                     list(kind),
                     [path.name for _, path in members],
-                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? This case stands for "
+                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? (seed {seed}; "
                     f"{len(members)} of {len(mine)} failed "
-                    f"run{'s' if len(mine) > 1 else ''} "
-                    f"(seed{'s' if len(members) > 1 else ''} {listed}).",
+                    f"run{'s' if len(mine) > 1 else ''})",
                     _evidence(spec, unit, case),
                     words.CODING,
+                    _material(spec, unit, case),
                 )
+                | {"seed": seed}
             )
     return items

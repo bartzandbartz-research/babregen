@@ -28,7 +28,9 @@ scope = "position, Position, PLACES"
 invariant = """
 The place is derived from the files and git alone, in the order of PLACES: setup while the
 records need a command, plan until plan and protocol record are committed, then controls,
-mutation, rebuilds under the stopping rule, rescore, archive, gate, coding and done. A control
+mutation, rebuilds under the stopping rule, rescore, archive, advice, gate, coding and done. The
+place advice lasts while an open question has no first advice; a change that is asked singly
+has that of its place. A control
 with the wrong verdict, another result after scoring again and a seed that was aborted as
 often as the plan allows tries, not counting interrupted runs, are the place fault. Runs past
 the stop of an arm and runs under the contract bundle are not asked, and a question with an

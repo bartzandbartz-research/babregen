@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "ADVICE_TIMEOUT",
+    "ADVICE_TOKENS",
     "CONTEXT_LENGTH",
     "DEFAULT_TIMEOUT",
     "ENDPOINT",
@@ -49,6 +51,12 @@ MAX_TOKENS = 65536
 
 SESSION_TIMEOUT = 3600.0
 """Seconds that the whole answer of one code session may take."""
+
+ADVICE_TOKENS = 16384
+"""The output budget of one request for an advice, the reasoning of the model included."""
+
+ADVICE_TIMEOUT = 900.0
+"""Seconds that the whole answer of one request for an advice may take."""
 
 ENDPOINT = "http://127.0.0.1:1234"
 """The address of the server of LM Studio on this machine."""

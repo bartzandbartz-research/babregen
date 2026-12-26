@@ -14,13 +14,15 @@ import tomllib
 
 import pytest
 from conftest import BAD_CALC, GOOD_CALC, git_available
-from studio import studio
+from studio import advice_reply, studio
+from test_regen_eval_drivers_lms import KEY, SMALL
 from walk_project import UNIT, controls, git, mutation, planned, project, run
 
 from babregen import load_spec, run_checks
 from babregen.limits import Limits
 from babregen.study import read_study
-from babregen.studyplan import Control, StudyPlan, UiConfig, write_ui
+from babregen.studyfacts import study_changes
+from babregen.studyplan import Control, Generator, StudyPlan, UiConfig, write_ui
 from babregen.walk import Answer, walk
 
 pytestmark = [
@@ -106,6 +108,7 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     assert [q["id"].split("-")[0] for q in person.asked] == ["plan", "gate", "coding"]
     answers = tomllib.loads((root / "regen/runs/study/decisions.toml").read_text())
     assert [d["answer"] for d in answers["decision"]] == ["gap", "generator"]
+    assert [d["followed"] for d in answers["decision"]] == [True, True]
     assert git(root, "status", "--porcelain") == ""
     assert run_checks(load_spec(root)) == []
     assert git(root, "branch", "--show-current").strip() == "babregen/study"
@@ -209,3 +212,108 @@ def test_the_whole_case_is_written_and_the_question_asked_again(
     assert "What failed" in case and "Why did this rebuild" in case
     assert "The whole case is in regen/runs/study/case.txt." in person.lines
     assert git(root, "status", "--porcelain") == ""
+
+
+def answers(root):
+    return tomllib.loads((root / "regen/runs/study/decisions.toml").read_text())
+
+
+def questions(person):
+    return [q for q in person.asked if q["id"].startswith(("gate", "coding"))]
+
+
+def test_every_advice_is_there_before_the_first_question(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1")
+    assert walk(root, person) == "gate"
+    (first,) = questions(person)
+    assert len(model.advised) == 2 and len(answers(root)["advice"]) == 2
+    assert [a["n"] for a in answers(root)["advice"]] == [1, 1]
+    assert first["advice"]["answer"] == "gap" and first["advice"]["seed"] == 1
+    assert "material" not in first
+    assert git(root, "status", "--porcelain") == ""
+    assert (root / "regen/runs/study/advice.jsonl").is_file()
+    said = "\n".join(person.lines)
+    assert "Advice 2 of 2: the failed rebuild of core.calc." in said
+    (root / "regen/runs/study/advice.jsonl").write_text("{}\n")
+    assert study_changes(root, "regen/runs/study") == []
+    assert walk(root, Person()) == "gate" and len(model.advised) == 2
+
+
+def test_a_stopped_walk_asks_for_no_advice_that_it_has(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    model.advice = [advice_reply("gap"), 500]
+    person = Person(plan="1", gate="gap")
+    assert walk(root, person) == "fault"
+    assert "the model server does not answer" in person.lines[-1]
+    assert [a["id"].split("-")[0] for a in answers(root)["advice"]] == ["gate"]
+    model.advice = [advice_reply("generator")]
+    model.advised.clear()
+    assert walk(root, Person(gate="gap", coding="records")) == "done"
+    assert len(model.advised) == 1
+    assert [d["followed"] for d in answers(root)["decision"]] == [True, False]
+
+
+def test_an_unusable_reply_is_asked_once_more_and_then_recorded(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=1)
+    model.modules = [BAD_CALC]
+    model.advice = ["no", "no", "no", advice_reply("generator")]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    assert [body["seed"] for body in model.advised] == [1, 2, 1, 2]
+    gate, coding = answers(root)["advice"]
+    assert (gate["answer"], gate["seed"]) == ("", 2)
+    assert gate["problem"] == "the reply holds no JSON object"
+    assert (coding["answer"], coding["seed"]) == ("generator", 2)
+    first, second = questions(person)
+    assert first["advice"] is None and first["evidence"]
+    assert second["advice"]["answer"] == "generator"
+    assert "followed" not in answers(root)["decision"][0]
+
+
+def test_the_advice_comes_from_the_default_model_whatever_rebuilt(tmp_path, model):
+    root = project(tmp_path / "demo")
+    write_ui(
+        root,
+        UiConfig(
+            protocol="study-protocol",
+            study="study",
+            plan=StudyPlan(
+                units=(UNIT,),
+                limits=Limits(failures=1, runs=1),
+                generator=Generator(model=SMALL),
+            ),
+        ),
+    )
+    model.modules = [BAD_CALC]
+    person = Person(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done", person.lines[-3:]
+    assert set(model.built) == {SMALL}
+    assert {body["model"] for body in model.advised} == {KEY}
+    assert answers(root)["advice"][0]["model"] == KEY + "@bf16"
+
+
+def test_a_change_asked_singly_shows_the_advice_of_its_place(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+
+    class Singly(Person):
+        def ask(self, decision):
+            answer = super().ask(decision)
+            several = decision["id"].startswith("gate") and len(decision["names"]) > 1
+            return Answer("one by one") if several else answer
+
+    person = Singly(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    assert len(model.advised) == 2  # no advice for the single changes
+    singles = [q for q in questions(person) if "group" in q]
+    assert [q["advice"]["group"] for q in singles] == [2, 2]
+    given = answers(root)["decision"]
+    assert [d["answer"] for d in given][:1] == ["one by one"]
+    assert [d.get("followed") for d in given] == [None, None, None, True]

@@ -1,0 +1,30 @@
+# decide.advice.request { #babregen.decide.advice.request }
+
+```python
+decide.advice.request(item)
+```
+
+The system and the user message of the request for one question.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                                                               | Default    |
+|--------|--------------------------------------------------------------------------|---------------------------------------------------------------------------|------------|
+| item   | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The question, as `babregen.decide.items` gives it, with its ``material``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                           | Description                                                                                                                                                                                                      |
+|--------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), [str](`str`)\] | tuple[str, str]: The system message (the common text, the role and the form of the reply) and the user message (the records, the modules and the changes or the failed evaluations, every line with its number). |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.advice import request
+
+material = {"records": "## Intent\n", "module": ("calc.py", "X = 1\n"),
+            "changes": [{"id": "M001", "diff": "-X = 1\n+X = 2"}]}
+system, user = request({"place": "gate", "material": material})
+print(user)
+```

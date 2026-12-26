@@ -45,6 +45,26 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "TALK-3"
+scope = "Terminal"
+invariant = """
+The question comes first, then the advice of the model in at most five lines with the number of
+the choice that it names, or the sentence that there is no usable advice, then the evidence and
+the choices. An advice for all changes of a place says so."""
+reason = """
+The advice is a proposal to test against the lines below it, so it stands above them and names
+the key to press."""
+evaluations = [
+    "test_the_advice_names_the_number_of_its_choice",
+    "test_a_question_without_usable_advice_says_so",
+]
+decisions = ["one-advice-counted"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

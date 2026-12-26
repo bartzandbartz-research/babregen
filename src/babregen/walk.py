@@ -6,7 +6,8 @@
 `walk` asks `babregen.state.position` where the study stands, does the next thing and asks
 again, until a person is needed or nothing is left. It loads the model, proposes a study,
 freezes it, scores the controls, plants the faults, rebuilds under the stopping rule, scores
-every module again, commits the results and asks the open questions. What it shows and asks
+every module again, commits the results, lets the model give one advice for each open
+question and asks the questions. What it shows and asks
 goes through a `View`; `babregen.talk` is the view of the terminal. Every step leaves its
 result in files, so a walk that was stopped goes on where the files stand.
 """
@@ -23,7 +24,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import count
@@ -32,17 +33,22 @@ from typing import Protocol
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import (
+    ADVICE_TIMEOUT,
+    ADVICE_TOKENS,
     DEFAULT_TIMEOUT,
     ConfigurationError,
     ExternalToolError,
     read_toml,
 )
 from babregen.commands.add_deviation import append
+from babregen.decide import advice as advising
 from babregen.decide.answers import FILE as ANSWERS
-from babregen.decide.answers import add_decision
+from babregen.decide.answers import LOG, add_advice, add_decision
 from babregen.decide.answers import read as read_answers
+from babregen.decide.items import advised
 from babregen.decide.words import ONE_BY_ONE
 from babregen.drivers import lms
+from babregen.drivers.chat import Session, SessionAborted
 from babregen.drivers.local import rebuild
 from babregen.freeze import freeze, propose
 from babregen.judge import base_commit, rescore, score, utc_now
@@ -67,6 +73,10 @@ from babregen.studyplan import Control, StudyPlan, write_ui
 __all__ = ["Answer", "View", "walk"]
 
 _LOCK = "regen/runs/walk.lock"
+
+# What ends a request for advice and still means that the server is there: the reply is
+# not usable. Every other abort stops the walk.
+_BAD_REPLY = ("timeout", "context", "bad_json", "http_400")
 
 
 @dataclass(frozen=True)
@@ -182,11 +192,12 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
                 seconds.setdefault(str(run.get("unit")), []).append(took)
     hours, arms = plan.limits.hours, len(plan.arms)
     if not seconds:
+        most = min(int(hours * 60 / (3 * arms)), plan.limits.runs)
         return (
             f"How many seeds fit into {_count(hours, 'hour')} I cannot say yet: no rebuild of "
             "this project has been timed. One rebuild took 3 to 30 minutes with this "
-            f"model, so expect between {int(hours * 60 / (30 * arms))} and "
-            f"{min(int(hours * 60 / (3 * arms)), plan.limits.runs)} seeds for each unit."
+            f"model, so expect between {min(int(hours * 60 / (30 * arms)), most)} and "
+            f"{most} seeds for each unit."
         )
     every = [s for listed in seconds.values() for s in listed]
     mean = sum(every) / len(every)
@@ -215,7 +226,9 @@ class _Walk:
         self.root = root
         self.view = view
         self.found = Position("setup", "", root)
-        self.loaded: lms.Loaded | None = None
+        self.loaded: lms.Loaded | None = None  # the model that was made ready last
+        self.models: dict[str, lms.Loaded] = {}
+        self.agreed: set[str] = set()
         self.stopped = ""
         self.chosen: tuple[str, ...] = ()
         self.awake: subprocess.Popen[bytes] | None = None
@@ -263,21 +276,16 @@ class _Walk:
 
     # -- the model ---------------------------------------------------------------
 
-    def model(self, plan: StudyPlan | None) -> lms.Loaded | None:
-        """The loaded model that the plan names, or None if a question stays open."""
-        if self.loaded is not None:
+    def _ready(self, known: lms.Known) -> lms.Loaded | None:
+        """The model `known`, loaded and checked, or None if a question stays open."""
+        if known.name in self.models:
+            self.loaded = self.models[known.name]
             return self.loaded
-        named = plan.generator.model if plan and plan.generator else ""
-        known = next(
-            (m for m in lms.KNOWN.values() if named.startswith(m.prefix)),
-            lms.KNOWN[lms.DEFAULT_MODEL],
-        )
         self.tell(
             f"Getting the model {known.name} ready in LM Studio. The first time, this "
             "takes a few minutes.",
             place="model",
         )
-        agreed: set[str] = set()
 
         def say(line: str) -> None:  # only the steps that take time are shown
             if " is ready" not in line:
@@ -285,7 +293,7 @@ class _Walk:
                 self.tell(said[0].upper() + said[1:], place="model")
 
         while isinstance(
-            found := lms.ready(known, agreed=agreed, say=say), lms.Question
+            found := lms.ready(known, agreed=self.agreed, say=say), lms.Question
         ):
             answer = self.ask(
                 _question(
@@ -298,17 +306,79 @@ class _Walk:
             if answer is None or answer.choice != "1":
                 self.stopped = "model"
                 return None
-            agreed.add(found.key)
+            self.agreed.add(found.key)
+        self.loaded = self.models[known.name] = found
+        self.tell(f"Model loaded: {found.model.name}.", place="model")
+        return found
+
+    def model(self, plan: StudyPlan | None) -> lms.Loaded | None:
+        """The model that rebuilds, as the plan names it, or None if a question is open."""
+        named = plan.generator.model if plan and plan.generator else ""
+        known = next(
+            (m for m in lms.KNOWN.values() if named.startswith(m.prefix)),
+            lms.KNOWN[lms.DEFAULT_MODEL],
+        )
+        found = self._ready(known)
         made = plan.generator if plan else None
-        if made and made.model_sha256 and made.model_sha256 != found.sha256:
+        if found and made and made.model_sha256 and made.model_sha256 != found.sha256:
             raise ConfigurationError(
                 f"the study was frozen with the model file {made.model_sha256[:12]}..., "
                 f"and LM Studio now gives {found.sha256[:12]}...; load the model of the "
                 "protocol, or start a new study"
             )
-        self.loaded = found
-        self.tell(f"Model loaded: {found.model.name}.", place="model")
         return found
+
+    def adviser(self) -> lms.Loaded | None:
+        """The model that advises: the default one, whatever model rebuilt."""
+        return self._ready(lms.KNOWN[lms.DEFAULT_MODEL])
+
+    def give_advice(self, item: dict, loaded: lms.Loaded, n: int, seed: int) -> None:
+        """Ask the model about the question `item` and write down what it says. A reply
+        that cannot be used is asked once more with the next seed."""
+        ui = self.found.ui
+        assert ui is not None and ui.plan is not None
+        study = self.root / ui.study_dir
+        made = ui.plan.generator
+        generator = loaded.generator(
+            temperature=made and made.temperature,
+            top_p=made and made.top_p,
+            top_k=made and made.top_k,
+            max_tokens=ADVICE_TOKENS,
+            session_timeout=ADVICE_TIMEOUT,
+        ).filled()
+        system, user = advising.request(item)
+        session = Session(
+            generator,
+            study / LOG,
+            system=system,
+            endpoint=loaded.endpoint,
+            say=lambda line: None,
+        )
+        started = time.monotonic()
+        for tried in (seed, seed + 1):
+            try:
+                found = advising.read(session("advice", user, tried), item)
+            except SessionAborted as exc:
+                if exc.kind not in _BAD_REPLY:
+                    raise ExternalToolError(
+                        f"the model server does not answer: {exc}"
+                    ) from exc
+                found = advising.Advice(problem=str(exc))
+            if not found.problem:
+                break
+        record = session.records[-1] if session.records else {}
+        add_advice(
+            study,
+            str(item["id"]),
+            found,
+            n=n,
+            seed=tried,
+            model=loaded.variant,
+            prompt_sha256=str(record.get("prompt_sha256", "")),
+            tokens=int(record.get("completion_tokens", 0)),  # type: ignore[call-overload]
+            reasoning_tokens=int(record.get("reasoning_tokens", 0)),  # type: ignore[call-overload]
+            seconds=time.monotonic() - started,
+        )
 
     # -- the places --------------------------------------------------------------
 
@@ -367,7 +437,9 @@ class _Walk:
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             "Keep this machine on and this terminal open.\n"
             "Afterwards I ask you about changes of the code that the evaluations did "
-            "not notice, and about failed rebuilds, one case of each kind.\n"
+            "not notice, and about failed rebuilds, one case of each kind. Before I ask, the "
+            "model reads each case and gives its advice, which takes about 1 to 3 minutes "
+            "a case on top of the hours.\n"
             f"If you start, I write the plan and the protocol record {proposed.protocol}, "
             f"put your name ({name}) on it as the approver and commit both"
             + (
@@ -582,7 +654,8 @@ class _Walk:
         self.found = position(root)
         if status == 2:
             reason = read_toml(out / "run.toml").get("abort_reason", "")
-            self.loaded = None  # the model is checked again before the next try
+            self.loaded = None
+            self.models.clear()  # the model is checked again before the next try
             self.tell(f"{label}: the run was aborted and is not counted. {reason}")
             return True
         assert self.found.facts is not None
@@ -615,6 +688,30 @@ class _Walk:
         self.tell(f"The results are committed ({ui.study_dir}). Nothing is pushed.")
         return True
 
+    def advice(self) -> bool:
+        ui = self.found.ui
+        assert ui is not None
+        item: dict = self.found.items[0]  # type: ignore[assignment]
+        done = len(read_answers(self.root / ui.study_dir).advice)
+        total = done + len(self.found.items)
+        loaded = self.adviser()
+        if loaded is None:
+            return False
+        self.keep_awake()
+        self.once(
+            "advice",
+            "Before I ask you, the model reads each case and gives its advice. This takes "
+            "about 1 to 3 minutes a case, and you need not wait at the screen.",
+        )
+        kind = "changes of" if item["place"] == "gate" else "failed rebuild of"
+        self.tell(f"Advice {done + 1} of {total}: the {kind} {_short(item['unit'])}.")
+        self.give_advice(item, loaded, n=1, seed=1)
+        if len(self.found.items) == 1:
+            self.commit_answers(
+                "the advice of the model", "The advice is written down and committed."
+            )
+        return True
+
     def gate(self) -> bool:
         self.once(
             "gate",
@@ -629,27 +726,19 @@ class _Walk:
     def question(self) -> bool:
         ui = self.found.ui
         assert ui is not None
-        item = self.found.items[0]
+        item: dict = self.found.items[0]  # type: ignore[assignment]
         study = self.root / ui.study_dir
+        stored = read_answers(study)
         done = sum(
             b.get("place") == item["place"] and b.get("answer") != ONE_BY_ONE
-            for b in read_answers(study).decisions.values()
+            for b in stored.decisions.values()
         )
-        whole = {"key": "case", "label": "show the whole case in the editor"}
-        asked = item | {
+        asked = self._asked(item, stored.advice) | {
             "position": done + 1,
             "total": done + len(self.found.items),
-            "options": [*item["options"], whole | {"reason": False}],  # type: ignore[misc]
         }
         while (answer := self.ask(asked)) and answer.choice == "case":
-            case = self.root / ui.study_dir / "case.txt"  # git ignores it, see freeze
-            pieces = [
-                f"{p['title']} {p['file']}:\n{p['text']}"
-                for p in item["evidence"]  # type: ignore[attr-defined]
-            ]
-            text = "\n\n".join([*pieces, str(item["question"])])
-            case.write_text(text + "\n", encoding="utf-8")
-            self.open(case, f"The whole case is in {case.relative_to(self.root)}.")
+            self._case(item, asked)
         if answer is None:
             return False
         add_decision(
@@ -664,15 +753,71 @@ class _Walk:
             self.commit_answers()
         return True
 
-    def commit_answers(self) -> None:
+    def _asked(self, item: dict, advice: Mapping) -> dict[str, object]:
+        """The question `item` as it is asked: with its advice, and with the evidence
+        that the advice points at. A change that is asked singly shows the advice of its
+        place."""
+        group = item.get("group")
+        given = advice.get(item["id"])
+        shown = None
+        if given is None and group:
+            given = advice.get(group["id"])
+            shown = group["changes"]
+        usable = given if given and given.get("answer") else None
+        question = item["question"]
+        if usable and item["place"] == "coding" and len(item["members"]) > 1:
+            others = len(item["members"]) - 1
+            question += (
+                f"\nThe advice is about seed {item['seed']}. The other "
+                + (f"{others} runs fail" if others > 1 else "run fails")
+                + " the same tests, perhaps for another reason."
+            )
+        said = usable and {
+            key: usable.get(key, "")
+            for key in ("answer", "reason", "model", "seed", "seconds")
+        }
+        if said and shown:
+            said["group"] = shown
+        whole = {"key": "case", "label": "show the whole case in the editor"}
+        return {k: v for k, v in item.items() if k != "material"} | {
+            "question": question,
+            "advice": said,
+            "evidence": advised(item, usable) if usable else item["evidence"],
+            "options": [*item["options"], whole | {"reason": False}],
+        }
+
+    def _case(self, item: dict, asked: Mapping) -> None:
+        """Write the whole case into ``case.txt``, which git ignores (see freeze), and
+        open it."""
         ui = self.found.ui
         assert ui is not None
-        rel = f"{ui.study_dir}/{ANSWERS}"
-        if (self.root / rel).is_file() and not _git.is_committed_clean(self.root, rel):
-            _git.commit(
-                self.root, [rel], f"chore(study): the answers of a person, {ui.study}"
-            )
-            self.tell("Your answers are committed.")
+        case = self.root / ui.study_dir / "case.txt"
+        pieces = [f"{p['title']} {p['file']}:\n{p['text']}" for p in item["evidence"]]
+        if said := asked["advice"]:
+            pieces.append(f"Advice of the model: {said['answer']}. {said['reason']}")
+        if paths := item["material"].get("paths"):
+            pieces.append("The records and the rebuild:\n" + "\n".join(paths))
+        text = "\n\n".join([*pieces, str(asked["question"])])
+        case.write_text(text + "\n", encoding="utf-8")
+        self.open(case, f"The whole case is in {case.relative_to(self.root)}.")
+
+    def commit_answers(
+        self,
+        what: str = "the answers of a person",
+        said: str = "Your answers are committed.",
+    ) -> None:
+        """Commit the file of the answers and the log of the requests, if they changed."""
+        ui = self.found.ui
+        assert ui is not None
+        changed = [
+            rel
+            for rel in (f"{ui.study_dir}/{ANSWERS}", f"{ui.study_dir}/{LOG}")
+            if (self.root / rel).is_file()
+            and not _git.is_committed_clean(self.root, rel)
+        ]
+        if changed:
+            _git.commit(self.root, changed, f"chore(study): {what}, {ui.study}")
+            self.tell(said)
 
     def done(self) -> bool:
         ui = self.found.ui

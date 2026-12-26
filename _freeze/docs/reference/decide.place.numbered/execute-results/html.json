@@ -1,0 +1,12 @@
+{
+  "hash": "1dda99c7d1933e621860eee687e4846c",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.place.numbered\n---\n\n\n\n```python\ndecide.place.numbered(lines, marked, first, last)\n```\n\nThe lines `first` to `last` with their numbers, those of `marked` marked ``>``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                       | Description                                | Default    |\n|--------|------------------------------------------------------------|--------------------------------------------|------------|\n| lines  | [Sequence](`collections.abc.Sequence`)\\[[str](`str`)\\]     | The lines of a text, without their breaks. | _required_ |\n| marked | [Collection](`collections.abc.Collection`)\\[[int](`int`)\\] | The numbers of the lines to mark, from 1.  | _required_ |\n| first  | [int](`int`)                                               | The first line shown.                      | _required_ |\n| last   | [int](`int`)                                               | The last line shown.                       | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                  |\n|--------|--------------|----------------------------------------------|\n| str    | [str](`str`) | One line for each, as ``mark number  text``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3ddf81ea .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.place import numbered\n\nprint(numbered([\"def f():\", \"    return 1\"], [2], 1, 2))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n     1  def f():\n>    2      return 1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.place.numbered_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

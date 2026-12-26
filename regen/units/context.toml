@@ -396,3 +396,7 @@ note = "takes the names of the bundles from BUNDLES"
 ref = "src/babregen/studyplan.py"
 kind = "code"
 note = "checks the bundles of a plan"
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"

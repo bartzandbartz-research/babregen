@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import io
+
 import pytest
 from conftest import git_available
 from walk_project import (
@@ -20,10 +22,11 @@ from walk_project import (
     run,
 )
 
-from babregen import state
+from babregen import load_spec, state
 from babregen._tools import read_toml
-from babregen.decide import items
-from babregen.decide.items import gate_items
+from babregen.decide import items, words
+from babregen.decide.items import advised, gate_items
+from babregen.talk import Terminal
 
 pytestmark = [
     pytest.mark.regen,
@@ -55,7 +58,7 @@ def test_the_code_is_shown_around_the_changed_lines(tmp_path):
     rescored(root, "core.calc-full-seed2-try1")
     plan_runs = state.position(root)
     assert plan_runs.place == "rebuilds"
-    items = gate_items(root, {UNIT: read_toml(report)}, {})
+    items = gate_items(load_spec(root), {UNIT: read_toml(report)}, {})
     code = items[0]["evidence"][0]
     short = code["short"].splitlines()
     assert short[0].endswith("def add(a, b):") and short[1].strip() == "..."
@@ -85,7 +88,7 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
     rescored(root, name)
     commit_study(root)
     (item,) = state.position(root).items
-    assert "1 of 1 failed run (seed 1)." in item["question"]
+    assert "(seed 1; 1 of 1 failed run)" in item["question"]
     shown = {e["title"]: e for e in item["evidence"]}
     failures = shown["What failed"]["short"].splitlines()
     assert failures[-1] == "and 10 more failed evaluations" and len(failures) == 7
@@ -99,3 +102,69 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
 def test_a_change_is_shown_by_its_removed_and_added_lines():
     diff = "--- original\n+++ M001\n@@ -1,3 +1,3 @@\n a = 1\n\n-b = 2\n+b = 3\n c = 4"
     assert items._changed(diff) == "-b = 2\n+b = 3"
+
+
+def _case(place: str) -> dict:
+    """A question of the size of a real one: long texts, many changes and failures."""
+    numbered = "".join(f"line_{n} = {n}\n" for n in range(1, 301))
+    records = "## Intent\n\n### UPD-4\n\n" + numbered
+    change = {"line": 159, "original": "1", "mutated": "2", "diff": "-1\n+2"}
+    material = {"records": records, "module": ("update.py", numbered)}
+    if place == "gate":
+        material["changes"] = [change | {"id": f"M{n:03d}"} for n in range(11)]
+    else:
+        material["original"] = ("src/cmaregen/update.py", numbered)
+        material["failed"] = [(f"tests/t.py::test_{n}[1]", []) for n in range(3)]
+    terms = words.GATE if place == "gate" else words.CODING
+    options = [{"key": t.name, "label": t.choice, "hint": ""} for t in terms]
+    extra = 3 if place == "gate" else 2  # one by one, second answer, whole case
+    options += [{"key": f"x{n}", "label": "x", "hint": ""} for n in range(extra)]
+    question = "The evaluations of update did not notice these 11 changes of one place."
+    item = {"place": place, "material": material, "evidence": [], "options": options}
+    return item | {"question": question, "position": 4, "total": 4}
+
+
+def _lines(item: dict, ranges: dict) -> list[str]:
+    advice = {"answer": "gap" if item["place"] == "gate" else "generator"}
+    advice["reason"] = "The changes move the limit at which a switch turns. " * 4
+    out = io.StringIO()
+    view = Terminal(lambda prompt: "1", out, True)
+    view.ask(item | {"advice": advice, "evidence": advised(item, advice | ranges)})
+    return out.getvalue().strip().splitlines()
+
+
+@pytest.mark.parametrize("place", ["gate", "coding"])
+def test_a_question_with_advice_fits_on_one_screen(place, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "88")
+    short = {"module": [159, 160], "records": [3, 4]}
+    longest = {"module": [159, 164], "records": [10, 15]}
+    if place == "coding":
+        short["original"], longest["original"] = [171, 172], [171, 176]
+    assert len(_lines(_case(place), short)) <= 25
+    assert len(_lines(_case(place), longest)) <= 28
+
+
+def test_the_evidence_of_an_advice_shows_the_lines_it_names():
+    item = _case("coding")
+    shown = advised(
+        item,
+        {"module": [8, 13], "original": [1, 6], "records": [6, 11]},
+    )
+    assert [p["title"] for p in shown] == [
+        "The rebuild (update.py, first 2 of 6 lines)",
+        "The original, first 3 of 6 lines",
+        "The records (UPD-4, first 3 of 6 lines)",
+        "What failed",
+    ]
+    assert shown[0]["text"] == "     8  line_8 = 8\n     9  line_9 = 9"
+    assert shown[1]["file"] == "src/cmaregen/update.py"
+    assert shown[3]["text"] == "test_0 and 2 more"
+    changes = advised(_case("gate"), {"module": [159, 159]})
+    assert changes[0]["text"] == ">  159  line_159 = 159" and changes[0]["file"]
+    assert changes[1]["text"].splitlines() == [
+        "M000, line 159: 1 becomes 2",
+        "M001, line 159: 1 becomes 2",
+        "and 9 more",
+    ]
+    item = _case("gate") | {"evidence": ["the evidence of the item"]}
+    assert advised(item, {"answer": "gap"}) == ["the evidence of the item"]

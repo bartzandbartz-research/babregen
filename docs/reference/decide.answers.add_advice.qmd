@@ -1,0 +1,58 @@
+# decide.answers.add_advice { #babregen.decide.answers.add_advice }
+
+```python
+decide.answers.add_advice(
+    study,
+    ident,
+    advice,
+    *,
+    n,
+    seed,
+    model,
+    prompt_sha256,
+    tokens,
+    reasoning_tokens,
+    seconds,
+)
+```
+
+Append what the model advised on the question `ident`.
+
+A range that the reply did not name, or named wrongly, is not in the block.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name             | Type                                      | Description                                                                                                | Default    |
+|------------------|-------------------------------------------|------------------------------------------------------------------------------------------------------------|------------|
+| study            | [Path](`pathlib.Path`)                    | The study directory.                                                                                       | _required_ |
+| ident            | [str](`str`)                              | The id of the question.                                                                                    | _required_ |
+| advice           | [Advice](`babregen.decide.advice.Advice`) | The checked reply, as `babregen.decide.advice.read` gives it; without an answer if no reply could be used. | _required_ |
+| n                | [int](`int`)                              | 1 for the advice, 2 for a second answer.                                                                   | _required_ |
+| seed             | [int](`int`)                              | The seed of the request that gave the reply.                                                               | _required_ |
+| model            | [str](`str`)                              | The build of the model.                                                                                    | _required_ |
+| prompt_sha256    | [str](`str`)                              | The hash of the messages of the request.                                                                   | _required_ |
+| tokens           | [int](`int`)                              | The tokens of the reply, its reasoning included.                                                           | _required_ |
+| reasoning_tokens | [int](`int`)                              | Those of the reasoning.                                                                                    | _required_ |
+| seconds          | [float](`float`)                          | How long the request or requests took.                                                                     | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                              |
+|--------|--------------------------------------------|------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.advice import Advice
+from babregen.decide.answers import add_advice, read
+
+with TemporaryDirectory() as tmp:
+    add_advice(Path(tmp), "gate-calc-6", Advice("gap", "no test adds"), n=1,
+               seed=1, model="m@bf16", prompt_sha256="0" * 64, tokens=30,
+               reasoning_tokens=12, seconds=2.0)
+    print(read(Path(tmp)).advice["gate-calc-6"]["answer"])
+```

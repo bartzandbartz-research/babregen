@@ -21,9 +21,9 @@ One question for each kind of failure of a unit.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                       | Description                                     |
-|--------|--------------------------------------------|-------------------------------------------------|
-|        | [ConfigurationError](`ConfigurationError`) | If a run directory cannot be read or git fails. |
+| Name   | Type                                                       | Description                                     |
+|--------|------------------------------------------------------------|-------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a run directory cannot be read or git fails. |
 
 ## Examples {.doc-section .doc-section-examples}
 

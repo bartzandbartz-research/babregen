@@ -130,6 +130,7 @@ def run(
         put(
             root, f"regen/runs/study/{name}/calc-1.py", "def add(a, b):\n    return a\n"
         )
+        put(root, f"regen/runs/study/{name}/bundle.md", "## Intent\n\nAdd.\n")
         put(
             root,
             f"regen/runs/study/{name}/evaluations-1.txt",

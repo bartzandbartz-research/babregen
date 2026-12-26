@@ -49,8 +49,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # (the call without a command, which talk shows in the terminal) imports the drivers too; every other command is a module of `commands`, which each add one command and
 # need no change of cli;
 # decide (decision one-mechanism-for-judgements) reads run directories, builds the questions of
-# a study from the reports and the runs and keeps the answers; it imports no driver, so study can read it and still cannot
-# call a model.
+# a study from the reports and the runs, says what a model is asked about them and keeps the
+# advice and the answers; it imports no driver, so study can read it and still cannot call a model.
 # _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers, study
 # and studyfacts build on it.
 # study (ADR study-report) reads a study directory and builds the report of `babregen report`;
@@ -105,7 +105,7 @@ commands = ["_tools", "checks", "compact", "context", "decide", "events", "expla
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "judge", "spec", "studyplan"]
-decide = ["_git", "_tools", "judge", "spec"]
+decide = ["_git", "_tools", "context", "judge", "spec"]
 start = ["_tools", "checks", "scan", "spec"]
 observe = ["_pytest_runner", "_tools", "judge", "spec", "write"]
 studyplan = ["_tools", "context", "limits", "spec"]

@@ -43,7 +43,7 @@ scope = "study_changes, study_facts, find_results"
 invariant = """
 study_changes lists the files of the machine part that are new, changed or removed against
 HEAD: everything below the study directory but the figures, the answers in decisions.toml, the
-report REPORT.* and a run directory without a run.toml, and without a file that git ignores, a
+requests for advice in advice.jsonl, the report REPORT.* and a run directory without a run.toml, and without a file that git ignores, a
 symbolic link or anything below sealed/."""
 reason = """
 The machine part of a study is committed in one commit after the last run, so that a commit
@@ -153,3 +153,7 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
+kind = "test"

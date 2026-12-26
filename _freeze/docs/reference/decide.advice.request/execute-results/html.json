@@ -1,0 +1,12 @@
+{
+  "hash": "4faa24deb13da84b94d117add9d504cf",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.advice.request\n---\n\n\n\n```python\ndecide.advice.request(item)\n```\n\nThe system and the user message of the request for one question.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                     | Description                                                               | Default    |\n|--------|--------------------------------------------------------------------------|---------------------------------------------------------------------------|------------|\n| item   | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\] | The question, as `babregen.decide.items` gives it, with its ``material``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                           | Description                                                                                                                                                                                                      |\n|--------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), [str](`str`)\\] | tuple[str, str]: The system message (the common text, the role and the form of the reply) and the user message (the records, the modules and the changes or the failed evaluations, every line with its number). |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#bb5205f3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.advice import request\n\nmaterial = {\"records\": \"## Intent\\n\", \"module\": (\"calc.py\", \"X = 1\\n\"),\n            \"changes\": [{\"id\": \"M001\", \"diff\": \"-X = 1\\n+X = 2\"}]}\nsystem, user = request({\"place\": \"gate\", \"material\": material})\nprint(user)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n## The records\n\n     1  ## Intent\n\n## The module (calc.py)\n\n     1  X = 1\n\n## The changes\n\n### M001\n\n-X = 1\n+X = 2\n\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.advice.request_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

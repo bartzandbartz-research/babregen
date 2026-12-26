@@ -1,0 +1,30 @@
+# decide.place.numbered { #babregen.decide.place.numbered }
+
+```python
+decide.place.numbered(lines, marked, first, last)
+```
+
+The lines `first` to `last` with their numbers, those of `marked` marked ``>``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                       | Description                                | Default    |
+|--------|------------------------------------------------------------|--------------------------------------------|------------|
+| lines  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]     | The lines of a text, without their breaks. | _required_ |
+| marked | [Collection](`collections.abc.Collection`)\[[int](`int`)\] | The numbers of the lines to mark, from 1.  | _required_ |
+| first  | [int](`int`)                                               | The first line shown.                      | _required_ |
+| last   | [int](`int`)                                               | The last line shown.                       | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                  |
+|--------|--------------|----------------------------------------------|
+| str    | [str](`str`) | One line for each, as ``mark number  text``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.place import numbered
+
+print(numbered(["def f():", "    return 1"], [2], 1, 2))
+```

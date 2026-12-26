@@ -38,6 +38,8 @@ def _make_executable(directory, name):
 
 def test_the_public_names_are_pinned():
     assert sorted(_tools.__all__) == [
+        "ADVICE_TIMEOUT",
+        "ADVICE_TOKENS",
         "CONTEXT_LENGTH",
         "ConfigurationError",
         "DEFAULT_TIMEOUT",

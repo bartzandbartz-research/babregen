@@ -10,8 +10,11 @@ depends_on = [
     "babregen._git",
     "babregen._tools",
     "babregen.commands.add_deviation",
+    "babregen.decide.advice",
     "babregen.decide.answers",
+    "babregen.decide.items",
     "babregen.decide.words",
+    "babregen.drivers.chat",
     "babregen.drivers.lms",
     "babregen.drivers.local",
     "babregen.freeze",
@@ -79,11 +82,34 @@ decisions = ["walk-to-the-next-decision"]
 id = "WALK-4"
 scope = "walk"
 invariant = """
-The text of the plan says in one sentence what a seed is, and writes one hour in the singular."""
+The text of the plan says in one sentence what a seed is, writes one hour in the singular, and
+says that the advice of the model takes time on top of the hours."""
 reason = """
 The person approves the plan from this text and need not know the method."""
 evaluations = ["test_the_plan_explains_the_seed_and_counts_one_hour"]
 decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-5"
+scope = "walk"
+invariant = """
+After the results are committed and before the first question, the default model gives one
+advice for each open question, also when another model rebuilt, and the advice is written down
+and committed. A question that has an advice is not asked about again, so a stopped walk goes
+on with the next one. A reply that cannot be used is asked once more with the next seed and
+then recorded without an answer. A server that does not answer stops the walk. A change that
+is asked singly shows the advice of its place and no advice of its own is computed."""
+reason = """
+The person was away during the rebuilds anyway and need not wait at each question. A failed
+request can never endanger the machine results, which are committed first."""
+evaluations = [
+    "test_every_advice_is_there_before_the_first_question",
+    "test_a_stopped_walk_asks_for_no_advice_that_it_has",
+    "test_an_unusable_reply_is_asked_once_more_and_then_recorded",
+    "test_the_advice_comes_from_the_default_model_whatever_rebuilt",
+    "test_a_change_asked_singly_shows_the_advice_of_its_place",
+]
+decisions = ["one-advice-counted"]
 
 [[consumers]]
 ref = "src/babregen/cli.py"

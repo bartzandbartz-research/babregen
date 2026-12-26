@@ -1,0 +1,28 @@
+# decide.items.advised { #babregen.decide.items.advised }
+
+```python
+decide.items.advised(item, advice)
+```
+
+The short evidence of a question whose advice names lines.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                                                                                                                            | Default    |
+|--------|--------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|------------|
+| item   | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The question, as `gate_items` or `coding_items` gives it.                                                                              | _required_ |
+| advice | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The advice, with the line ranges ``module``, ``original`` and ``records`` that passed their check, each a pair of first and last line. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                 | Description                                                                                                                                                                                       |
+|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The code, the changes of a gate or the failed evaluations of a coding, and the records, cut to a few lines; the evidence of the item itself if the advice names no line. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.items import advised
+
+print(advised({"evidence": []}, {"answer": "gap", "reason": "..."}))
+```

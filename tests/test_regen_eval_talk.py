@@ -84,7 +84,7 @@ def test_evidence_is_cut_to_the_width_of_the_terminal(monkeypatch):
     view.ask(QUESTION | {"evidence": shown})
     said = out.getvalue()
     assert "    x = " + "1" * 21 + "…\n" in said and "the whole function" not in said
-    records = said.split("Records:\n")[1].split("What is it?")[0].splitlines()
+    records = said.split("Records:\n")[1].split("\n\n")[0].splitlines()
     assert len(records) == 2 and records[1].endswith("…")
     assert all(len(line) <= 30 for line in records)
 
@@ -94,3 +94,27 @@ def test_an_option_that_needs_no_reason_is_not_asked_why():
     options = [*QUESTION["options"][:1], {"key": "case", "label": "x", "reason": False}]
     answer = view.ask(QUESTION | {"needs_reason": True, "options": options})
     assert (answer.choice, answer.reason) == ("case", "")
+
+
+def test_the_advice_names_the_number_of_its_choice():
+    view, out = terminal("1")
+    advice = {"answer": "equivalent", "reason": "Both ways give one result."}
+    shown = QUESTION["evidence"] + [
+        {"title": "What failed", "text": "t", "inline": True}
+    ]
+    view.ask(
+        QUESTION | {"advice": advice, "evidence": shown, "position": 4, "total": 4}
+    )
+    said = out.getvalue()
+    assert "Question 4 of 4. What is it?\n\nAdvice: 2, equivalent. Both" in said
+    assert "\nWhat failed: t\n" in said
+    assert said.index("Advice:") < said.index("return a + b") < said.index("  1  gap")
+    view, out = terminal("1")
+    view.ask(QUESTION | {"advice": advice | {"group": 11}})
+    assert "Advice for the 11 changes of this place together: 2," in out.getvalue()
+
+
+def test_a_question_without_usable_advice_says_so():
+    view, out = terminal("1")
+    view.ask(QUESTION | {"advice": None})
+    assert "The model gave no usable advice for this case." in out.getvalue()

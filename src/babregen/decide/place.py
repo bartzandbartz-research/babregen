@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Collection, Sequence
 
-__all__ = ["excerpt", "place", "split_lines"]
+__all__ = ["excerpt", "numbered", "place", "split_lines"]
 
 
 def split_lines(text: str) -> list[str]:
@@ -64,10 +64,27 @@ def _definition(body: Sequence[ast.stmt], line: int) -> tuple[str, int, int] | N
     return None
 
 
-def _numbered(
+def numbered(
     lines: Sequence[str], marked: Collection[int], first: int, last: int
 ) -> str:
-    """The lines `first` to `last` with their numbers, those of `marked` marked ``>``."""
+    """The lines `first` to `last` with their numbers, those of `marked` marked ``>``.
+
+    Args:
+        lines: The lines of a text, without their breaks.
+        marked: The numbers of the lines to mark, from 1.
+        first: The first line shown.
+        last: The last line shown.
+
+    Returns:
+        str: One line for each, as ``mark number  text``.
+
+    Examples:
+        ```{python}
+        from babregen.decide.place import numbered
+
+        print(numbered(["def f():", "    return 1"], [2], 1, 2))
+        ```
+    """
     return "\n".join(
         f"{'>' if n in marked else ' '} {n:4d}  {lines[n - 1].rstrip()}"
         for n in range(first, last + 1)
@@ -102,7 +119,7 @@ def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
         span[1:] if span else (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
     )
     first, last = min(first, low), max(last, high)
-    return first, _numbered(lines, marked, first, last)
+    return first, numbered(lines, marked, first, last)
 
 
 def _inner(node: ast.AST) -> list[ast.AST]:

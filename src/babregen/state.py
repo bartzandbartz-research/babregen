@@ -60,6 +60,7 @@ PLACES = (
     "rebuilds",
     "rescore",
     "archive",
+    "advice",
     "gate",
     "coding",
     "done",
@@ -128,7 +129,7 @@ def _items(
             if record.get("accepted") is False
         ]
     return (
-        ("gate", gate_items(spec.root, reports, answers)),
+        ("gate", gate_items(spec, reports, answers)),
         ("coding", coding_items(spec, failed)),
     )
 
@@ -249,9 +250,26 @@ def position(root: Path) -> Position:
         return at("rescore", "Next: score every final module again.", names=left)
     if changed := tuple(study_changes(root, ui.study_dir)):
         return at("archive", "Next: commit the results.", names=changed)
-    answers = read(study).decisions
-    for place, items in _items(spec, study, facts, plan, answers):
-        if waiting := tuple(i for i in items if i["id"] not in answers):
+    stored = read(study)
+    answers = stored.decisions
+    groups = [
+        (place, tuple(i for i in items if i["id"] not in answers))
+        for place, items in _items(spec, study, facts, plan, answers)
+    ]
+    # a change that is asked singly has the advice of its place
+    if unadvised := tuple(
+        i
+        for _, waiting in groups
+        for i in waiting
+        if "group" not in i and i["id"] not in stored.advice
+    ):
+        return at(
+            "advice",
+            f"Next: an advice of the model for {len(unadvised)} questions.",
+            items=unadvised,
+        )
+    for place, waiting in groups:
+        if waiting:
             return at(place, f"{len(waiting)} questions wait for you.", items=waiting)
     return at("done", "The study is complete.")
 

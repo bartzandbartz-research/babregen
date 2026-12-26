@@ -1,0 +1,30 @@
+# decide.advice.read { #babregen.decide.advice.read }
+
+```python
+decide.advice.read(reply, item)
+```
+
+The advice that the text `reply` of a model holds.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                     | Description                  | Default    |
+|--------|--------------------------------------------------------------------------|------------------------------|------------|
+| reply  | [str](`str`)                                                             | The text of the model.       | _required_ |
+| item   | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The question that was asked. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                      | Description                                                                                                                                                                                                                      |
+|--------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Advice | [Advice](`babregen.decide.advice.Advice`) | With `problem` and no answer if the text from the first ``{`` to the last ``}`` is no JSON object, ``answer`` is no word of the place or ``reason`` is no text. A line range that fails its check is left out; the advice stays. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.advice import read
+
+item = {"place": "gate", "material": {"records": "r", "module": ("m.py", "x = 1")}}
+print(read('{"answer": "gap", "reason": "no test", "module": [1, 9]}', item))
+print(read("I think it is a gap.", item).problem)
+```

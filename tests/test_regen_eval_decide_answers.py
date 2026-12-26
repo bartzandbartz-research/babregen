@@ -10,7 +10,8 @@ import tomllib
 import pytest
 
 from babregen._tools import ConfigurationError
-from babregen.decide.answers import FILE, Answers, add_decision, read
+from babregen.decide.advice import Advice
+from babregen.decide.answers import FILE, Answers, add_advice, add_decision, read
 
 pytestmark = pytest.mark.regen
 
@@ -85,3 +86,22 @@ def test_a_file_that_is_no_toml_is_refused_and_not_appended_to(tmp_path):
     with pytest.raises(ConfigurationError, match=FILE):
         decide(tmp_path)
     assert (tmp_path / FILE).read_text() == "this is [not toml\n"
+
+
+def test_an_advice_is_written_with_the_lines_it_names(tmp_path):
+    facts = {"n": 1, "seed": 2, "model": "m@bf16", "prompt_sha256": "ab" * 32}
+    facts |= {"tokens": 30, "reasoning_tokens": 12, "seconds": 94.24}
+    given = Advice("gap", 'no "test" adds', {"module": (168, 170), "records": (3, 3)})
+    add_advice(tmp_path, "gate-calc-6", given, **facts)
+    add_advice(tmp_path, "gate-calc-9", Advice(problem="no JSON"), **facts)
+    block = read(tmp_path).advice["gate-calc-6"]
+    assert block == {
+        "id": "gate-calc-6",
+        "answer": "gap",
+        "reason": 'no "test" adds',
+        "module": [168, 170],
+        "records": [3, 3],
+        "problem": "",
+    } | facts | {"seconds": 94.2}
+    unusable = read(tmp_path).advice["gate-calc-9"]
+    assert (unusable["answer"], unusable["problem"]) == ("", "no JSON")

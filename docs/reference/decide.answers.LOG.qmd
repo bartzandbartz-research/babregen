@@ -1,0 +1,5 @@
+# decide.answers.LOG { #babregen.decide.answers.LOG }
+
+`decide.answers.LOG`
+
+The name of the log of the requests for advice, beside `FILE`.

@@ -10,6 +10,8 @@ exceptions to exit code 2, and tests pin their messages, so the types and the te
 a contract."""
 pace = "slow"
 public = [
+    "ADVICE_TIMEOUT",
+    "ADVICE_TOKENS",
     "CONTEXT_LENGTH",
     "DEFAULT_TIMEOUT",
     "ENDPOINT",
@@ -104,11 +106,12 @@ decisions = ["tools-provenance"]
 
 [[intent]]
 id = "TLS-9"
-scope = "CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT, SUMMARY_TOKENS"
+scope = "ADVICE_TIMEOUT, ADVICE_TOKENS, CONTEXT_LENGTH, ENDPOINT, MAX_TOKENS, SESSION_TIMEOUT, SUMMARY_TOKENS"
 invariant = """
 CONTEXT_LENGTH is 131072, the context length that a model is loaded with. MAX_TOKENS is 65536,
 the output budget of a code session, and SESSION_TIMEOUT 3600, the seconds that its answer may
-take. ENDPOINT is http://127.0.0.1:1234, the model server of this machine. SUMMARY_TOKENS is
+take. ADVICE_TOKENS is 16384 and ADVICE_TIMEOUT 900, the budget and the seconds of one request
+for an advice. ENDPOINT is http://127.0.0.1:1234, the model server of this machine. SUMMARY_TOKENS is
 32768, the default of `report --summary-tokens` and of `summarise`."""
 reason = """
 A reasoning model spends most of a reply on reasoning, and a reply that the budget cuts off
@@ -371,3 +374,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_decide_answers.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"

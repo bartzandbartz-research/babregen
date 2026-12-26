@@ -276,15 +276,20 @@ A minimal consistent repository for tests, examples and tutorials.
 
 The one mechanism for the judgements of a person: the answers in `decisions.toml`,
 the words of the answers, the reader of a run directory, the place of a mutant and
-the questions of a study.
+the questions of a study, and what a model is asked before a person is.
 
 
 | | |
 | --- | --- |
+| [decide.advice.Advice](decide.advice.Advice.qmd#babregen.decide.advice.Advice) | The reply of a model to one question, checked. |
+| [decide.advice.request](decide.advice.request.qmd#babregen.decide.advice.request) | The system and the user message of the request for one question. |
+| [decide.advice.read](decide.advice.read.qmd#babregen.decide.advice.read) | The advice that the text `reply` of a model holds. |
 | [decide.answers.FILE](decide.answers.FILE.qmd#babregen.decide.answers.FILE) | The name of the file of the answers, directly below the study directory. |
 | [decide.answers.Answers](decide.answers.Answers.qmd#babregen.decide.answers.Answers) | What ``decisions.toml`` of a study holds. |
 | [decide.answers.read](decide.answers.read.qmd#babregen.decide.answers.read) | The answers of the study in the directory `study`. |
 | [decide.answers.add_decision](decide.answers.add_decision.qmd#babregen.decide.answers.add_decision) | Append the answer of a person to the question `item`. |
+| [decide.answers.add_advice](decide.answers.add_advice.qmd#babregen.decide.answers.add_advice) | Append what the model advised on the question `ident`. |
+| [decide.answers.LOG](decide.answers.LOG.qmd#babregen.decide.answers.LOG) | The name of the log of the requests for advice, beside `FILE`. |
 | [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary with its definition and a reading hint. |
 | [decide.words.names](decide.words.names.qmd#babregen.decide.words.names) | The words of a vocabulary. |
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
@@ -316,8 +321,10 @@ the questions of a study.
 | [decide.place.excerpt](decide.place.excerpt.qmd#babregen.decide.place.excerpt) | The definition that holds the lines `marked`, numbered, these lines marked ``>``. |
 | [decide.place.place](decide.place.place.qmd#babregen.decide.place.place) | The place of a line of a module: the lines of its statement and of its feeders. |
 | [decide.place.split_lines](decide.place.split_lines.qmd#babregen.decide.place.split_lines) | The lines of `text` as ``grep`` and an editor count them: split at ``\n`` only. |
+| [decide.place.numbered](decide.place.numbered.qmd#babregen.decide.place.numbered) | The lines `first` to `last` with their numbers, those of `marked` marked ``>``. |
 | [decide.items.gate_items](decide.items.gate_items.qmd#babregen.decide.items.gate_items) | One question for each place of a unit at which mutants survived. |
 | [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each kind of failure of a unit. |
+| [decide.items.advised](decide.items.advised.qmd#babregen.decide.items.advised) | The short evidence of a question whose advice names lines. |
 
 ## Study report
 

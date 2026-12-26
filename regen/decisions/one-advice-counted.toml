@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner reads
+# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "The model gives one advice before each question, and the tool counts how often it was followed"
+date = 2026-12-26
+status = "active"
+driver = """
+A person who is new to the method can hardly judge a change or a failed rebuild from the code
+alone, and waits at the screen if a model is asked only then. The planted proposals that once
+measured how often a person follows a proposal are gone with the review pages."""
+decision = """
+The one model gives one advice before each question, a second answer comes only on request, and
+the tool counts how often the advice was followed without claiming that it was right."""
+approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+evidence = [
+    "file:src/babregen/decide/advice.py",
+    "file:src/babregen/decide/answers.py",
+    "file:src/babregen/walk.py",
+]
+assumes = [
+    "the person tests the advice against the lines that it names and gives a reason",
+    "a model that reasons finds the cause of a failed rebuild often enough to help",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "ask the model at the question"
+rejected_because = "the person waits one to three minutes at each question"
+
+[[alternatives]]
+option = "always ask for two answers"
+rejected_because = "it takes twice the time and puts two texts before every question"
+
+[[alternatives]]
+option = "offer unknown to the model"
+rejected_because = "the person needs a proposal to test, and doubt can stand in the reason"

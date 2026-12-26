@@ -519,7 +519,8 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
     """The files of the machine part of the study that are not committed as they are.
 
     The machine part is everything below the study directory but what `NOT_MACHINE`
-    names (the figures of the report), the answers of a person, the report ``REPORT.*`` and a run
+    names (the figures of the report), the answers of a person and the advice of the model,
+    the report ``REPORT.*`` and a run
     directory that a stopped command left without a ``run.toml``, which is no result. A
     file counts if it is on disk and new or changed against ``HEAD``; a file that git
     ignores does not.
@@ -546,7 +547,8 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
         if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
             continue
         if len(parts) == 1 and (
-            parts[0].startswith("REPORT.") or parts[0] == "decisions.toml"
+            parts[0].startswith("REPORT.")
+            or parts[0] in ("decisions.toml", "advice.jsonl")
         ):
             continue  # written after the runs, and committed by themselves
         if (

@@ -12,18 +12,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from conftest import GOOD_CALC
-from test_regen_eval_drivers_lms import KEY, Machine
+from test_regen_eval_drivers_lms import KEY, SMALL, Machine
 
 from babregen.drivers import lms
 
 
+def advice_reply(answer: str, **lines: list[int]) -> str:
+    """The reply of a model that advises `answer` and names the ranges `lines`."""
+    return json.dumps({"answer": answer, "reason": f"A reason for {answer}."} | lines)
+
+
 class Studio:
-    """The modules that the model answers with, one after another; the last one stays."""
+    """The modules that the model answers with, one after another, and its replies to the
+    requests for advice; the last one stays. Without replies it advises `gap` at the gate
+    and `generator` for a failed rebuild."""
 
     def __init__(self) -> None:
         self.modules = [GOOD_CALC]
         self.status = 200
         self.generated = 0
+        self.advice: list[str | int] = []  # a number is an HTTP status
+        self.built: list[str] = []  # the model of each request for a module
+        self.advised: list[dict] = []  # the bodies of the requests for advice
 
 
 @contextlib.contextmanager
@@ -46,7 +56,7 @@ def studio(tmp_path: Path, monkeypatch):
 
         def do_GET(self):
             if self.path == "/v1/models":
-                self.send(200, {"data": [{"id": KEY}]})
+                self.send(200, {"data": [{"id": KEY}, {"id": SMALL}]})
                 return
             loaded = json.loads(state_file.read_text())["loaded"]
             self.send(
@@ -67,8 +77,21 @@ def studio(tmp_path: Path, monkeypatch):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             text, status = "391", 200
-            if body["messages"][0]["content"] != "Answer briefly.":
+            system = body["messages"][0]["content"]
+            if system.startswith("You advise"):
+                fake.advised.append(body)
+                if fake.advice:
+                    text = fake.advice[0]
+                    if len(fake.advice) > 1:
+                        fake.advice.pop(0)
+                    if isinstance(text, int):
+                        text, status = "", text
+                else:
+                    gate = "Decide what they are" in system
+                    text = advice_reply("gap" if gate else "generator", module=[1, 2])
+            elif system != "Answer briefly.":
                 fake.generated += 1
+                fake.built.append(body["model"])
                 module = fake.modules[0]
                 if len(fake.modules) > 1:
                     fake.modules.pop(0)

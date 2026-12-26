@@ -5,7 +5,8 @@
 
 The file lies directly below the study directory. It holds a ``[[decision]]`` block for
 each answer of a person and, once a model advises, an ``[[advice]]`` block for each advice.
-Blocks are only appended, so that what stands in the file stays as it was written.
+Blocks are only appended, so that what stands in the file stays as it was written. The
+requests to the model and its replies lie beside it in ``advice.jsonl``.
 """
 
 from __future__ import annotations
@@ -15,13 +16,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from babregen._tools import read_toml
+from babregen.decide.advice import Advice
 from babregen.decide.words import ONE_BY_ONE
 from babregen.spec import toml_string
 
-__all__ = ["FILE", "Answers", "add_decision", "read"]
+__all__ = ["FILE", "LOG", "Answers", "add_advice", "add_decision", "read"]
 
 FILE = "decisions.toml"
 """The name of the file of the answers, directly below the study directory."""
+
+LOG = "advice.jsonl"
+"""The name of the log of the requests for advice, beside `FILE`."""
 
 
 @dataclass(frozen=True)
@@ -124,6 +129,74 @@ def add_decision(
         block["followed"] = answer == proposed
     block |= {"decided_by": decided_by, "decided_at": decided_at}
     _append(study, "decision", block)
+
+
+def add_advice(
+    study: Path,
+    ident: str,
+    advice: Advice,
+    *,
+    n: int,
+    seed: int,
+    model: str,
+    prompt_sha256: str,
+    tokens: int,
+    reasoning_tokens: int,
+    seconds: float,
+) -> None:
+    """Append what the model advised on the question `ident`.
+
+    A range that the reply did not name, or named wrongly, is not in the block.
+
+    Args:
+        study: The study directory.
+        ident: The id of the question.
+        advice: The checked reply, as `babregen.decide.advice.read` gives it; without an
+            answer if no reply could be used.
+        n: 1 for the advice, 2 for a second answer.
+        seed: The seed of the request that gave the reply.
+        model: The build of the model.
+        prompt_sha256: The hash of the messages of the request.
+        tokens: The tokens of the reply, its reasoning included.
+        reasoning_tokens: Those of the reasoning.
+        seconds: How long the request or requests took.
+
+    Raises:
+        ConfigurationError: If the file is there and cannot be read.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.decide.advice import Advice
+        from babregen.decide.answers import add_advice, read
+
+        with TemporaryDirectory() as tmp:
+            add_advice(Path(tmp), "gate-calc-6", Advice("gap", "no test adds"), n=1,
+                       seed=1, model="m@bf16", prompt_sha256="0" * 64, tokens=30,
+                       reasoning_tokens=12, seconds=2.0)
+            print(read(Path(tmp)).advice["gate-calc-6"]["answer"])
+        ```
+    """
+    read(study)  # a file that cannot be read is not appended to
+    block: dict[str, object] = {
+        "id": ident,
+        "n": n,
+        "answer": advice.answer,
+        "reason": advice.reason,
+    }
+    block |= advice.ranges
+    block |= {
+        "problem": advice.problem,
+        "seed": seed,
+        "model": model,
+        "prompt_sha256": prompt_sha256,
+        "tokens": tokens,
+        "reasoning_tokens": reasoning_tokens,
+        "seconds": round(seconds, 1),
+    }
+    _append(study, "advice", block)
 
 
 def _value(value: object) -> str:

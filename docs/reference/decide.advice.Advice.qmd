@@ -1,0 +1,24 @@
+# decide.advice.Advice { #babregen.decide.advice.Advice }
+
+```python
+decide.advice.Advice(answer='', reason='', ranges=dict(), problem='')
+```
+
+The reply of a model to one question, checked.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                                                 | Description                                                                                                                                                                                 |
+|---------|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| answer  | [str](`str`)                                                                                         | A word of the place, or ``""`` if the reply cannot be used.                                                                                                                                 |
+| reason  | [str](`str`)                                                                                         | Why, on one line.                                                                                                                                                                           |
+| ranges  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [tuple](`tuple`)\[[int](`int`), [int](`int`)\]\] | The first and last line that the reply names in the module, the original module and the records, under ``module``, ``original`` and ``records``; a range that fails its check is not there. |
+| problem | [str](`str`)                                                                                         | Why the reply cannot be used; ``""`` if it can.                                                                                                                                             |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.advice import Advice
+
+print(Advice("gap", "no test calls it with zero").answer)
+```

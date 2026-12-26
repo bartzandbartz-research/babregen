@@ -6,11 +6,12 @@
 
 summary = """
 The only reader and writer of decisions.toml, the answers of a study: what a person answered on
-a question, and the advice that a model gave before."""
+a question, and the advice that a model gave before. LOG names the log of those requests."""
 pace = "slow"
-public = ["FILE", "Answers", "add_decision", "read"]
+public = ["FILE", "LOG", "Answers", "add_advice", "add_decision", "read"]
 depends_on = [
     "babregen._tools",
+    "babregen.decide.advice",
     "babregen.decide.words",
     "babregen.spec",
 ]
@@ -40,6 +41,20 @@ evaluations = [
     "test_a_file_that_is_no_toml_is_refused_and_not_appended_to",
 ]
 decisions = ["one-mechanism-for-judgements"]
+
+[[intent]]
+id = "ANS-2"
+scope = "add_advice, LOG"
+invariant = """
+add_advice appends one [[advice]] block with id, n, answer, reason, the line ranges that the
+reply named rightly (module, original, records), problem, seed, model, prompt_sha256, tokens,
+reasoning_tokens and seconds. An advice without an answer is written too, with its problem. The
+requests and replies lie beside the file in advice.jsonl."""
+reason = """
+The file is the cache of the walk: a question that has a block is not asked again, also when no
+reply could be used. The record says which model said it and what it cost."""
+evaluations = ["test_an_advice_is_written_with_the_lines_it_names"]
+decisions = ["one-advice-counted"]
 
 [[consumers]]
 ref = "src/babregen/state.py"

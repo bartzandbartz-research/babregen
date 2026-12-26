@@ -57,15 +57,17 @@ def test_the_place_follows_from_the_files_alone(tmp_path):
     assert place(root) == "archive"
     commit_study(root)
     found = state.position(root)
+    assert found.place == "advice"  # one for each question, before the first
+    assert [i["id"] for i in found.items] == [f"gate-{UNIT}-2", f"coding-{UNIT}-2"]
+    advice = "".join(f'[[advice]]\nid = "{i["id"]}"\nn = 1\n' for i in found.items)
+    put(root, "regen/runs/study/decisions.toml", f"format = 1\n{advice}")
+    found = state.position(root)
     assert found.place == "gate"
     assert [i["id"] for i in found.items] == [f"gate-{UNIT}-2"]
-    said = " ".join(o["hint"] for o in found.items[0]["options"])
+    said = " ".join(o["label"] for o in found.items[0]["options"])
     assert "no record states" in said and "mutant" not in said
-    put(
-        root,
-        "regen/runs/study/decisions.toml",
-        f'format = 1\n[[decision]]\nid = "gate-{UNIT}-2"\nanswer = "gap"\n',
-    )
+    with (root / "regen/runs/study/decisions.toml").open("a") as file:
+        file.write(f'[[decision]]\nid = "gate-{UNIT}-2"\nanswer = "gap"\n')
     found = state.position(root)
     assert found.place == "coding"
     assert [i["id"] for i in found.items] == [f"coding-{UNIT}-2"]
@@ -119,7 +121,7 @@ def test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked(tmp_
     commit_study(root)
     (item,) = state.position(root).items
     assert item["members"] == names[:2]
-    assert "2 of 2 failed runs (seeds 1, 2)" in item["question"]
+    assert "(seed 1; 2 of 2 failed runs)" in item["question"]
     shown = {e["title"]: e["text"] for e in item["evidence"]}
     assert "test_add" in shown["What failed"]
     assert "add(a, b) == a + b" in shown["What the records demand"]

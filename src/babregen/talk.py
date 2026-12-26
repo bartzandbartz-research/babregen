@@ -47,6 +47,24 @@ def _wrapped(text: str, indent: str = "") -> str:
     return "\n".join(filled)
 
 
+def _advice(advice: dict | None, options: list[dict]) -> str:
+    """The advice of the model as one short paragraph, with the number of its choice."""
+    if not advice:
+        return "The model gave no usable advice for this case."
+    number, label = next(
+        (n, option["label"])
+        for n, option in enumerate(options, 1)
+        if option["key"] == advice["answer"]
+    )
+    whom = (
+        f"Advice for the {advice['group']} changes of this place together"
+        if advice.get("group")
+        else "Advice"
+    )
+    said = f"{whom}: {number}, {label}. {advice['reason']}"
+    return textwrap.fill(said, _WIDTH, max_lines=5, placeholder=" …")
+
+
 def _progress(running: dict) -> str:
     if running["what"] == "mutation":
         return f"  {running['done']} faults tried."
@@ -137,11 +155,20 @@ class Terminal:
         self.running = None
         options: list[dict] = decision["options"]  # type: ignore[assignment]
         total = int(decision.get("total", 1))  # type: ignore[call-overload]
+        number = f"Question {decision['position']} of {total}. " if total > 1 else ""
         self._print()
-        if total > 1:
-            self._print(f"Question {decision['position']} of {total}.")
+        self._print(_wrapped(number + str(decision["question"])))
+        if "advice" in decision:
+            self._print()
+            self._print(_advice(decision["advice"], options))  # type: ignore[arg-type]
         width = shutil.get_terminal_size().columns - 4
+        if decision.get("evidence"):
+            self._print()
         for piece in decision.get("evidence", []):  # type: ignore[attr-defined]
+            if piece.get("inline"):
+                line = f"{piece['title']}: {piece['text']}"
+                self._print(line if len(line) <= width else line[: width - 1] + "…")
+                continue
             where = f" ({piece['file']})" if piece.get("file") else ""
             self._print(f"{piece['title']}{where}:")
             for line in str(piece.get("short", piece["text"])).split("\n"):
@@ -152,7 +179,6 @@ class Terminal:
                     rows = [line if len(line) <= width else line[: width - 1] + "…"]
                 for row in rows:
                     self._print(f"    {row}")
-        self._print(_wrapped(str(decision["question"])))
         self._print()
         for number, option in enumerate(options, 1):
             hint = f": {option['hint']}" if option.get("hint") else ""
