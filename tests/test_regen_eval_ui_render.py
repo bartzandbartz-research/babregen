@@ -168,3 +168,15 @@ def test_a_part_of_a_function_unfolds_to_the_whole():
     assert "<details><summary>All of it</summary>" in html and "def f():" in html
     html = panel_html({"decision": {"evidence": [part | {"short": part["text"]}]}}, 0.0)
     assert "<details>" not in html
+
+
+def test_a_line_says_what_the_buttons_of_the_editor_do():
+    code = piece("code", "  1  x", path="calc.py")
+    html = panel_html({"decision": {"evidence": [code]}}, 0.0)
+    assert html.index("opens that file at its line") < html.index("<button")
+    assert "side by side" not in html
+    diff = piece("diff", "-a", path="run/calc-1.py", against="calc.py")
+    html = panel_html({"decision": {"evidence": [code], "whole": [diff]}}, 0.0)
+    assert "side by side" in html
+    html = panel_html({"decision": {"evidence": [piece("text", "x")]}}, 0.0)
+    assert "VS Code" not in html

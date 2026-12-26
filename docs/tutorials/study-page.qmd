@@ -68,6 +68,9 @@ few minutes.
 
 ## Open a file in VS Code
 
+A line above the code says what the two buttons do. In the terminal a line below each piece of
+code gives the command instead.
+
 Each piece of code in the panel that has a file has the button *Open in VS Code*. It opens
 the file at the line. *Compare in VS Code* shows a rebuild beside the original. Both need
 the command `code` (in VS Code: *Shell Command: Install 'code' command in PATH*). Without it

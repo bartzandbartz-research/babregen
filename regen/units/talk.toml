@@ -87,6 +87,17 @@ The terminal and the page call a person by the same rule."""
 evaluations = ["test_a_question_that_waits_has_a_call_that_the_answer_takes_back"]
 decisions = ["one-page-is-a-second-view"]
 
+[[intent]]
+id = "TALK-6"
+scope = "Terminal"
+invariant = """
+Below a piece of evidence with a file stands the command that opens it at its line in VS Code,
+and where the rebuild and the original can be compared, the command that does it."""
+reason = """
+The terminal has no button, and a person must not guess how to see more of a file."""
+evaluations = ["test_a_piece_with_a_file_says_how_to_open_it"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

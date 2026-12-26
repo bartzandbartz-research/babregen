@@ -176,3 +176,21 @@ def test_w_prints_the_whole_of_what_the_screen_shows_in_part():
     view, out = terminal("w", "1")
     view.ask(QUESTION)
     assert "Type w" not in out.getvalue() and "Type a number" in out.getvalue()
+
+
+def test_a_piece_with_a_file_says_how_to_open_it():
+    part = {"title": "The code", "text": "x", "path": "calc.py", "line": 3}
+    diff = {
+        "title": "Diff",
+        "text": "-a",
+        "path": "run/calc-1.py",
+        "against": "calc.py",
+    }
+    view, out = terminal("1")
+    view.ask(QUESTION | {"evidence": [part], "whole": [diff]})
+    said = out.getvalue()
+    assert "command code needed): code --goto calc.py:3\n" in said
+    assert "code --diff calc.py run/calc-1.py\n" in said
+    view, out = terminal("1")
+    view.ask(QUESTION)
+    assert "code --" not in out.getvalue()

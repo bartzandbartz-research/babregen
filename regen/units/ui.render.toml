@@ -60,13 +60,15 @@ scope = "ask_html"
 invariant = """
 
 The hint of a choice stands in its button, below its words. A piece that shows a part of a
-function or of the records unfolds to the whole."""
+function or of the records unfolds to the whole. Above pieces with a button one line says what
+each button of the editor does and that VS Code is needed."""
 reason = """
 
 The meaning of a choice must stand where it is pressed."""
 evaluations = [
     "test_a_choice_shows_its_hint_below_its_words",
     "test_a_part_of_a_function_unfolds_to_the_whole",
+    "test_a_line_says_what_the_buttons_of_the_editor_do",
 ]
 decisions = ["walk-to-the-next-decision"]
 

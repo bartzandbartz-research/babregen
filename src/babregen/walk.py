@@ -73,6 +73,10 @@ from babregen.studyfacts import (
 from babregen.studyplan import Control, StudyPlan, write_ui
 
 __all__ = [
+    "COMPARE_LINE",
+    "COMPARE_SAID",
+    "OPEN_LINE",
+    "OPEN_SAID",
     "SHOW_WHOLE",
     "SQUARES_SAID",
     "Answer",
@@ -461,6 +465,14 @@ SQUARES_SAID = (
     "rebuild fails and 1 that all fail; the dot is the share that these runs give, the "
     "thick part its range."
 )
+
+OPEN_SAID = (
+    '"Open in VS Code" opens that file at its line in VS Code, which must be installed '
+    'with its command "code".'
+)
+COMPARE_SAID = '"Compare in VS Code" opens the original and the rebuild side by side.'
+OPEN_LINE = "Open it in VS Code (command code needed): code --goto {}"
+COMPARE_LINE = "Compare both in VS Code (command code needed): code --diff {} {}"
 
 # What a person is told on a machine that cannot hold the model that advises.
 NO_ADVICE = (

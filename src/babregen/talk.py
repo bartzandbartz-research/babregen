@@ -21,6 +21,8 @@ from typing import TextIO
 
 from babregen.desk import call_later, open_in_code
 from babregen.walk import (
+    COMPARE_LINE,
+    OPEN_LINE,
     SHOW_WHOLE,
     Answer,
     advice_said,
@@ -177,6 +179,12 @@ class Terminal:
                     rows = [line if len(line) <= width else line[: width - 1] + "…"]
                 for row in rows:
                     self._print(f"    {row}")
+            if path := piece.get("path"):
+                at = f":{piece['line']}" if piece.get("line") else ""
+                self._print("    " + OPEN_LINE.format(f"{path}{at}"))
+        for piece in decision.get("whole", []):  # type: ignore[attr-defined]
+            if piece.get("against") and piece.get("path"):
+                self._print(COMPARE_LINE.format(piece["against"], piece["path"]))
         self._choices(options)
         if _whole(decision):
             self._print(SHOW_WHOLE)

@@ -13,6 +13,8 @@ from collections.abc import Mapping, Sequence
 from html import escape
 
 from babregen.walk import (
+    COMPARE_SAID,
+    OPEN_SAID,
     SQUARES_SAID,
     advice_said,
     progress_said,
@@ -100,8 +102,13 @@ def _evidence(decision: Mapping) -> str:
         for n, p in enumerate(decision["evidence"])
     ]
     whole = decision.get("whole", [])
-    if any(p.get("against") and p.get("path") for p in whole):
+    compare = any(p.get("against") and p.get("path") for p in whole)
+    if compare:
         shown.append(_button("Compare in VS Code", compare=1))
+    said = [OPEN_SAID] if any(p.get("path") for p in decision["evidence"]) else []
+    said += [COMPARE_SAID] if compare else []
+    if said:  # above the pieces, so that it is read before a button is pressed
+        shown.insert(0, _p(" ".join(said), "key"))
     if whole:
         full = "".join(_piece(p, str(p["text"])) for p in whole)
         shown.append(f"<details><summary>The whole case</summary>{full}</details>")

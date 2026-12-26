@@ -243,6 +243,10 @@ asks the question again. git ignores the file.
 After each answer one sentence says what the answer is noted as, and how to change it: delete
 its block in `decisions.toml`, and `babregen` asks the question again.
 
+Below each piece of the case that has a file, a line gives the command that opens it in VS
+Code (`code --goto`), and where the rebuild can be compared with the original, the command
+for that (`code --diff`).
+
 The answers and the advice are kept in `decisions.toml` in the directory of the study, the
 requests to the model and its replies in `advice.jsonl`. Both are committed with the study.
 
