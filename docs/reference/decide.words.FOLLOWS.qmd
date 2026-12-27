@@ -1,0 +1,5 @@
+# decide.words.FOLLOWS { #babregen.decide.words.FOLLOWS }
+
+`decide.words.FOLLOWS`
+
+What follows from each verdict on a failed rebuild.

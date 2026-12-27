@@ -168,7 +168,7 @@ def test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked(tmp_
     shown = {e["title"]: e["text"] for e in item["evidence"]}
     assert "test_add" in shown["What failed"]
     assert shown["The records"].startswith("## Intent")
-    assert "+    return a" in shown["The rebuild against the original"]
+    assert "return a" in shown["The whole rebuild"]
 
 
 def test_the_document_holds_the_fields_and_is_never_read_for_the_place(tmp_path):

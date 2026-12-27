@@ -1,0 +1,29 @@
+# walk.thinks_said { #babregen.walk.thinks_said }
+
+```python
+walk.thinks_said(decision)
+```
+
+The advice on a failed rebuild in one line: the verdict and at most two sentences
+of the reason, and what a second answer adds to it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                 | Description                                                                                 | Default    |
+|----------|--------------------------------------|---------------------------------------------------------------------------------------------|------------|
+| decision | [Mapping](`collections.abc.Mapping`) | The question, with ``advice`` and, if the model was asked twice, ``second`` and ``differ``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                        |
+|--------|--------------|----------------------------------------------------|
+| str    | [str](`str`) | The line, ``""`` for a question without an advice. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import thinks_said
+
+advice = {"answer": "model-gap", "reason": "It is. It was. It will."}
+print(thinks_said({"advice": advice}))
+```

@@ -106,9 +106,18 @@ pre {
 .del, del { background: var(--del); }
 .hunk { color: var(--quiet); }
 
-summary { cursor: pointer; margin: 1rem 0; }
-details.group, details.row, details.group > summary, details.row > summary { margin: 0.25rem 0; }
-details.group > :not(summary), details.row > :not(summary) { margin-left: 1rem; }
+summary { cursor: pointer; margin: 0.6rem 0; }
+details.group, details.group > summary { margin: 0.25rem 0; }
+details.group > :not(summary) { margin-left: 1rem; }
+main:has(.focus) { grid-template-columns: 1fr; }
+main:has(.focus) #panel { display: none; }
+main:has(.focus) #talk { flex: 1 1 3rem; }
+main:has(.focus) #ask { flex: 0 1 auto; max-height: 90%; }
+.focus, main:has(.focus) #talk > * { max-width: 80rem; }
+main:has(.focus) p { margin: 0.4rem 0; }
+.focus > .number, .focus > .question, .focus > .question p { display: inline; margin-right: 0.6rem; }
+.links input.why { width: 24rem; margin: 0 1rem 0 0; }
+.links button, .focus > button { border: 0; padding: 0 1rem 0 0; color: var(--accent); }
 .count { color: var(--quiet); font-size: 0.85em; }
 .marked { background: var(--mark); border-radius: 4px; padding: 0 0.3em; font-size: 0.85em; }
 .plain { display: block; margin-left: 1rem; font: 13px/1.45 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }

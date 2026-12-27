@@ -4,7 +4,7 @@
 decide.items.advised(item, advice)
 ```
 
-The evidence of a question whose advice names lines.
+The evidence of a question with what its advice points at.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -15,9 +15,9 @@ The evidence of a question whose advice names lines.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                 | Description                                                                                                                                                                                                               |
-|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The code, the changes of a gate or the failed evaluations of a coding, and the records, each passage with `AROUND` lines around it; the evidence of the item itself if the advice names no line. |
+| Name   | Type                                                                 | Description                                                                                                                                                                                                                             |
+|--------|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: Of a gate the code with the named lines marked and `AROUND` lines around them, and the records with the named sections open. Of a coding the evidence of the item: an advice marks nothing in the three facts. |
 
 ## Examples {.doc-section .doc-section-examples}
 

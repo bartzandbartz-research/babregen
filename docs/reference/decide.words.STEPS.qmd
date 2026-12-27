@@ -1,0 +1,6 @@
+# decide.words.STEPS { #babregen.decide.words.STEPS }
+
+`decide.words.STEPS`
+
+The yes or no questions about a failed rebuild, one after another: the question, the
+verdict of "yes" (``""`` leads to the next question) and the verdict of "no".

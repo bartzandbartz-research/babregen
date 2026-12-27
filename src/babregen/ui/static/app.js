@@ -38,9 +38,10 @@ async function answer(choice, reason, picked) {
 
 part("ask").addEventListener("click", (event) => {
   if (event.target.closest("button[data-hush]")) send("hush", {});
-  const button = event.target.closest("button[data-choice], button[data-several], button[data-change]");
+  const button = event.target.closest("button[data-choice], button[data-several], button[data-change], button[data-next]");
   if (!button) return;
-  if (button.dataset.change) {
+  if (button.dataset.next) part("ask").querySelectorAll(".step").forEach((s) => (s.hidden = !s.hidden));
+  else if (button.dataset.change) {
     answer("change", "", [button.dataset.change]);
   } else if (button.dataset.several) {
     const picked = [...part("ask").querySelectorAll("input:checked")].map((b) => b.value);
@@ -52,7 +53,7 @@ part("ask").addEventListener("click", (event) => {
     form.hidden = false;
     form.reason.focus();
   } else {
-    answer(button.dataset.choice, "", []);
+    answer(button.dataset.choice, part("ask").querySelector(".why")?.value || "", []);
   }
 });
 
@@ -90,7 +91,8 @@ events.addEventListener("state", (event) => {
   for (const [name, content] of Object.entries(html)) {
     part(name).innerHTML = content;
   }
-  if ("talk" in html) part("talk").scrollTop = part("talk").scrollHeight;
+  const talk = part("talk"), said = talk.lastElementChild; // the start of a tall last block
+  if (("talk" in html || "ask" in html) && said) talk.scrollTop = Math.min(talk.scrollHeight, said.offsetTop - talk.offsetTop);
   const last = "ask" in html && part("ask").querySelector(".thinking, .qa:last-of-type");
   if (last) last.scrollIntoView({ block: "nearest" });
   const project = state.project && machine ? `${state.project} on ${machine}` : state.project;

@@ -20,10 +20,12 @@ __all__ = [
     "CASE_HINT",
     "CATEGORIES",
     "CODING",
+    "FOLLOWS",
     "GATE",
     "LABELS",
     "ONE_BY_ONE",
     "ONE_BY_ONE_HINT",
+    "STEPS",
     "UNDECIDED",
     "VERDICTS",
     "Term",
@@ -66,32 +68,35 @@ CATEGORIES: tuple[Term, ...] = (
     Term(
         "record-gap",
         "Record gap",
-        "The specification is missing. Compare the failed evaluations (tests) with the "
-        "records (the files in regen/ that say what the code must do): the records are "
-        "silent or unclear there, and a careful reader could have written this rebuild "
-        f"(the module that the model wrote from them). {_AFTER} a sentence for the "
-        "records, and you accept it or not.",
-        "A test expects a tuple, and no record says which type the function returns.",
+        "The records do not say clearly what the test expected.",
     ),
     Term(
-        "model-gap",
-        "Model gap",
-        "The model did not do what is written. Compare the rebuild with the records: "
-        "they say it clearly, and the rebuild does not do it. babregen leaves the "
-        "records as they are.",
-        "A record says that the weights sum to 1, and the rebuild returns weights that "
-        "sum to 2.",
+        "model-gap", "Model gap", "The records say it, and the rebuild did not do it."
     ),
     Term(
         "overstrict-evaluation",
         "Overstrict evaluation",
-        "A test asks for too much. Compare the failed evaluations with the records: an "
-        f"evaluation demands something that no record states. {_AFTER} a sentence that "
-        "states the demand, or you loosen the test yourself.",
-        "A test expects one exact error message, and no record states its words.",
+        "The rebuild did what the records say, and the test expects more.",
     ),
 )
 """The verdicts on a failed rebuild: what an advice can say."""
+
+STEPS: tuple[tuple[str, str, str], ...] = (
+    ("Do the records say clearly what the test expected?", "", "record-gap"),
+    ("Did the rebuild do what the records say?", "overstrict-evaluation", "model-gap"),
+)
+"""The yes or no questions about a failed rebuild, one after another: the question, the
+verdict of "yes" (``""`` leads to the next question) and the verdict of "no"."""
+
+FOLLOWS = {
+    "record-gap": "babregen can suggest a sentence for your records, which you accept "
+    "or not.",
+    "model-gap": "your records stay as they are.",
+    "overstrict-evaluation": "babregen can suggest a sentence for your records, or you "
+    "loosen the test.",
+    UNDECIDED: "babregen does not ask again.",
+}
+"""What follows from each verdict on a failed rebuild."""
 
 _CANNOT = "babregen keeps your answer and does not ask again."
 
@@ -100,8 +105,7 @@ CODING: tuple[Term, ...] = (
     Term(
         UNDECIDED,
         "Cannot decide",
-        "The records, the evaluations and the rebuild do not settle it, or the failed "
-        f"runs of this kind have different causes. {_CANNOT}",
+        f"You cannot tell. {_CANNOT}",
     ),
 )
 """What a coder can answer for a failed rebuild: a verdict, or ``undecided``."""

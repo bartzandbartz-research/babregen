@@ -4,7 +4,7 @@
 ui.render.talk_html(lines, find={}.get)
 ```
 
-The conversation so far, one block for each thing that was said.
+The conversation so far; in the second part of the judgements mostly folded.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

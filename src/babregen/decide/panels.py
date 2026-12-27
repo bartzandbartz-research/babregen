@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The two panels of a judgement that are lists which fold: what failed in a rebuild, and
-the records that a model was given.
+"""The panels of a judgement: a failed rebuild in three facts, and the lists that fold,
+what failed and the records that a model was given.
 
 Each is one piece of evidence with a `short` and a full `text` for the terminal, and with
-the groups or sections that the page folds. Both use no model.
+the parts, groups or sections that the page shows. None uses a model.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from babregen.decide import runs
 from babregen.decide.place import AROUND, numbered, split_lines
 from babregen.spec import RegenSpec
 
-__all__ = ["failed_ids", "name_groups", "records_panel", "what_failed"]
+__all__ = ["facts", "failed_ids", "records_panel", "what_failed"]
 
 _LABELS = {"Provenance": "Decisions"}
 _NUMBER = re.compile(r"-?\d+\.\d+(?:e[-+]?\d+)?")
@@ -50,6 +50,8 @@ def _plain(crash: Sequence[str], module: str) -> str:
         return f"no error: {raised[1].split('.')[-1]} was expected"
     if found := re.match(rf"{re.escape(module)}:(\d+): (.*)", first):
         return f"error in the rebuild: {found[2]} (line {found[1]})"
+    if kind := re.search(r"<class '(\w+)'> is (\w+)\b", said):
+        return f"wrong type: {kind[2]} was expected, got {kind[1]}"
     values = None
     if close := re.search(r"where False = \w*close\((.*)\)\s*$", text, re.MULTILINE):
         values = _arguments(close[1])[:2]
@@ -59,6 +61,8 @@ def _plain(crash: Sequence[str], module: str) -> str:
         values = [equal[1], equal[2]]
     if values and len(values) == 2:
         said = f"wrong value: expected {values[1]}, got {values[0]}"
+    elif said.startswith("assert False"):
+        said = "a check of the test is false, at its marked line"
     said = _NUMBER.sub(lambda m: f"{float(m[0]):.6g}", " ".join(said.split()))
     return said if len(said) <= 160 else said[:157] + "..."
 
@@ -131,21 +135,18 @@ def _bare(name: str, line: str = "", pytest: str = "") -> dict:
     return row | dict.fromkeys(("test", "code", "rebuild"), "")
 
 
-def what_failed(
-    spec: RegenSpec, unit: str, run: runs.Run, named: Collection[str] = ()
-) -> dict[str, object]:
+def what_failed(spec: RegenSpec, unit: str, run: runs.Run) -> dict[str, object]:
     """The failed evaluations of a run, grouped by the intent item that names them.
 
     Args:
         spec: The records of the project.
         unit: The unit.
         run: The failed run.
-        named: The ids of the intent items that the advice names.
 
     Returns:
         dict[str, object]: The piece of kind ``failed``: ``said`` in one sentence, the
             ``groups`` in the order of the records, each with ``id``, ``sentence``,
-            ``named``, ``open`` and ``rows``, and the same as ``short`` and ``text``.
+            ``open`` and ``rows``, and the same as ``short`` and ``text``.
 
     Raises:
         ConfigurationError: If the run directory cannot be read.
@@ -186,7 +187,6 @@ def what_failed(
                 {
                     "id": item.id,
                     "sentence": " ".join(item.invariant.split()),
-                    "named": item.id in named,
                     "rows": mine,
                 }
             )
@@ -195,7 +195,6 @@ def what_failed(
             {
                 "id": "",
                 "sentence": "Evaluations that belong to no intent item",
-                "named": False,
                 "rows": rest,
             }
         )
@@ -212,11 +211,10 @@ def what_failed(
 
 def _failed_piece(said: str, groups: list[dict]) -> dict[str, object]:
     """The piece of the failed evaluations, with what the terminal prints of it."""
-    short, whole = [said, _START], [said]
+    short, whole = [said], [said]
     for group in groups:
-        mark = " (the advice names it)" if group["named"] else ""
         count = _many(len(group["rows"]), "evaluation")
-        head = f"{group['id']} {group['sentence']} {count} failed{mark}.".strip()
+        head = f"{group['id']} {group['sentence']} {count} failed.".strip()
         short.append(head)
         whole.append(head)
         for row in group["rows"]:
@@ -228,9 +226,9 @@ def _failed_piece(said: str, groups: list[dict]) -> dict[str, object]:
             whole += [f"      rebuild: {row['rebuild']}"] if row["rebuild"] else []
     return {
         "title": "What failed",
+        "more": True,
         "kind": "failed",
         "said": said,
-        "start": _START,
         "groups": groups,
         "path": "",
         "file": "",
@@ -242,26 +240,231 @@ def _failed_piece(said: str, groups: list[dict]) -> dict[str, object]:
     }
 
 
-def name_groups(piece: Mapping, ids: Collection[str]) -> dict[str, object]:
-    """The piece of `what_failed` with the groups of the intent items `ids` marked as the
-    ones that the advice names.
+def _defs(source: str) -> dict[str, ast.stmt]:
+    """The functions, classes and methods of a text by their names; none if it is no
+    Python."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return {}
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return {n.name: n for n in ast.walk(tree) if isinstance(n, kinds)}
+
+
+def _called(test: ast.AST, line: int, helpers: Mapping, known: Mapping) -> str:
+    """The function of the rebuild that a test calls last before its failing `line`,
+    in its own body or in a helper of its file."""
+    before = [s for s in ast.walk(test) if isinstance(s, ast.stmt) and s.lineno <= line]
+    for statement in sorted(before, key=lambda s: -s.lineno):
+        calls = [
+            c.func.id if isinstance(c.func, ast.Name) else getattr(c.func, "attr", "")
+            for c in ast.walk(statement)
+            if isinstance(c, ast.Call)
+        ]
+        if found := next((name for name in calls if name in known), ""):
+            return found
+        for name in calls:
+            helper = helpers.get(name)
+            if helper is not None and helper is not test:
+                end = helper.end_lineno or helper.lineno
+                if found := _called(helper, end, {}, known):
+                    return found
+    return ""
+
+
+def _checked(test: ast.AST, line: int) -> tuple[str, list[str]]:
+    """What the failing assertion at `line` looks at, its left side, as written and as
+    the names in it; ``""`` if no assertion stands there."""
+    held = [
+        n
+        for n in ast.walk(test)
+        if isinstance(n, ast.Assert) and n.lineno <= line <= (n.end_lineno or n.lineno)
+    ]
+    if not held:
+        return "", []
+    node: ast.AST = held[0].test
+    while isinstance(node, ast.BoolOp | ast.Compare | ast.Call):
+        if isinstance(node, ast.BoolOp):
+            node = node.values[0]
+        elif isinstance(node, ast.Compare):
+            node = node.left
+        elif node.args and re.search(r"(close|all|any)$", ast.unparse(node.func)):
+            node = node.args[0]
+        else:
+            break
+    looked = held[0].test if isinstance(node, ast.GeneratorExp) else node
+    names = [
+        x.attr if isinstance(x, ast.Attribute) else x.id
+        for x in ast.walk(node)
+        if isinstance(x, ast.Attribute | ast.Name)
+    ]
+    return ast.unparse(looked), names
+
+
+def _passage(
+    rows: Sequence[str], node: ast.stmt, marked: Collection[int], most: int = 18
+) -> str:
+    """The head of a definition without its docstring and, of its body, the lines around
+    the first marked one, or its first lines."""
+    body = node.body  # type: ignore[attr-defined]
+    documented = ast.get_docstring(node) is not None  # type: ignore[arg-type]
+    start = (body[0].end_lineno or 0) + 1 if documented else body[0].lineno
+    end = node.end_lineno or node.lineno
+    first = max(start, min(marked) - 3) if marked else start
+    last = min(end, first + most - 1)
+    head = numbered(rows, marked, node.lineno, max(body[0].lineno - 1, node.lineno))
+    gap = ["        ..."] if first > body[0].lineno else []
+    return "\n".join([head, *gap, numbered(rows, marked, first, last)])
+
+
+def _part(title: str, path: str, line: int, code: str) -> dict[str, object]:
+    """A passage behind the three facts, with the link to its line."""
+    piece = {"title": title, "kind": "code", "text": code, "short": code, "more": True}
+    return piece | {"path": path, "file": path, "line": line}
+
+
+def _said(name: str, line: str, expr: str, code: str) -> tuple[str, str]:
+    """What a test expected and what the rebuild did, each in one line: from the name of
+    the test, the plain line of the failure, what the assertion looks at and the line of
+    code that it happened at."""
+    expected = name.removeprefix("test_").replace("_", " ")
+    look = f"`{expr}`" if expr else "the value"
+    if found := re.fullmatch(r"wrong value: expected (.*), got (.*)", line):
+        return f"{expected}: {look} is {found[1]}", f"{look} was {found[2]}"
+    if found := re.fullmatch(r"wrong type: (\w+) was expected, got (\w+)", line):
+        got = f"{'an' if found[2][0] in 'aeiou' else 'a'} {found[2]}"
+        return f"{expected}: {look} is a {found[1]}", f"{look} was {got}"
+    if found := re.match(r"no error: (\w+) was", line):
+        return f"{expected}: a {found[1]}", "no error was raised"
+    if found := re.match(r"error in the rebuild: (.*) \(line \d+\)", line):
+        return expected, f"stopped with {found[1]}" + (code and f", at `{code}`")
+    if line.startswith("a check of the test is false"):
+        return f"{expected}: {look} passes its check", "that check was false"
+    return expected, line or "failed"
+
+
+def facts(
+    spec: RegenSpec,
+    unit: str,
+    run: runs.Run,
+    failed: Mapping,
+    records: Mapping,
+) -> list[dict[str, object]]:
+    """The question about a failed rebuild in three facts, from the check that fails
+    first: what the test expected, what the rebuild did and what the records say; and the
+    passages of the test and of the rebuild behind them.
 
     Args:
-        piece: The piece.
-        ids: The ids that the advice names.
+        spec: The records of the project.
+        unit: The unit.
+        run: The failed run.
+        failed: The piece of `what_failed`.
+        records: The piece of `records_panel` of the bundle.
 
     Returns:
-        dict[str, object]: A new piece.
+        list[dict[str, object]]: The piece of kind ``facts``, with ``rows`` of a label, a
+            sentence, the place of a link and its words, and the passages of the test and
+            of the rebuild.
+
+    Raises:
+        ConfigurationError: If the run directory cannot be read.
 
     Examples:
         ```{python}
-        from babregen.decide.panels import name_groups
+        from babregen.decide.panels import facts
 
-        print(name_groups({"said": "1 check failed.", "groups": []}, [])["text"])
+        print(facts.__name__)  # it reads the run of a study
         ```
     """
-    groups = [g | {"named": g["id"] in ids} for g in piece["groups"]]
-    return _failed_piece(str(piece["said"]), groups)
+    failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
+    rows = {r["name"]: r for g in failed["groups"] for r in g["rows"]}
+    names = [f.nodeid.split("[")[0].split("::")[-1] for f in failures]
+    errors = [  # an error explains more than a wrong value
+        n for n in names if str(rows.get(n, {}).get("line")).startswith("error in the")
+    ]
+    name = (errors or names or [""])[0]
+    row = rows.get(name, {"line": "", "cases": [], "test": ""})
+    marked = re.search(r"^>\s+(\d+)", str(row.get("code", "")), re.MULTILINE)
+    path = str(row["test"]).rsplit(":", 1)[0]
+    final = run.final
+    candidate = runs.candidate_file(run, final.n) if final else None
+    parts: list[dict] = []
+    expr, words, code, at = "", [*row["cases"]], "", ""
+    line, tests, test = 0, {}, None
+    if marked and path:
+        line = int(marked[1])
+        source = (spec.root / path).read_text("utf-8")
+        tests, lines = _defs(source), split_lines(source)
+        test = tests[name]
+        head = numbered(lines, (), test.lineno, test.lineno)
+        low = max(test.lineno + 1, line - 5)
+        gap = "\n        ..." if low > test.lineno + 1 else ""
+        high = min(test.end_lineno or line, line + 3)
+        shown = f"{head}{gap}\n{numbered(lines, [line], low, high)}"
+        label = f"The test {name}; > marks the line that fails"
+        parts.append(_part(label, path, line, shown))
+        expr, checked = _checked(test, line)
+        words += checked
+    if candidate:
+        text = candidate.read_text("utf-8")
+        known, lines = _defs(text), split_lines(text)
+        place = str(row.get("rebuild", ""))
+        error = int(place.rsplit(":", 1)[1]) if place else 0
+        node = None
+        if error:
+            held = [
+                n for n in known.values() if n.lineno <= error <= (n.end_lineno or 0)
+            ]
+            node = max(held, key=lambda n: n.lineno, default=None)
+            code = lines[error - 1].strip()
+        elif test is not None:
+            node = known.get(_called(test, line, tests, known))
+        if node:
+            raised = re.search(r"no error: (\w+) was", str(row["line"]))
+            forms = [rf"\b{re.escape(w)}\s*=(?!=)" for w in words]
+            forms += [rf"raise {raised[1]}\b"] if raised else []
+            marks = [error] if error else []
+            for form in forms if not error else ():
+                marks = (
+                    marks
+                    or [
+                        n
+                        for n in range(node.lineno, (node.end_lineno or 0) + 1)
+                        if re.search(form, lines[n - 1])
+                    ][:1]
+                )
+            why = "around the line of the error" if error else "which the test calls"
+            where = candidate.relative_to(spec.root).as_posix()
+            at = f"{where}:{error or (marks or [node.lineno])[0]}"
+            label = f"The rebuild: {node.name}, {why}"
+            number = int(at.rsplit(":", 1)[1])
+            parts.append(_part(label, where, number, _passage(lines, node, marks)))
+    expected, did = _said(name, str(row["line"]), expr, code)
+    if more := len(failures) - 1:
+        did += f" ({_many(more, 'more check')} failed too)"
+    owner = next((i for i in spec.units[unit].intent if name in i.evaluations), None)
+    entries = [e for s in records["sections"] for e in s.get("entries", ())]
+    said, item = "No intent item says anything about this.", ""
+    if owner:
+        said = f"{owner.id}: {' '.join(owner.invariant.split())}"
+        item = next((e["at"] for e in entries if e["name"] == owner.id), "")
+    told = [
+        [
+            "The test expected",
+            expected,
+            f"{path}:{line}" if line else str(row["test"]),
+            name,
+        ],
+        ["The rebuild did", did, at, f"line {at.rsplit(':', 1)[-1]}" if at else ""],
+        ["The records say", said, item, "open the item" if item else ""],
+    ]
+    shown = "\n".join(
+        f"{label}: {text}" + (f" (code --goto {place})" if place else "")
+        for label, text, place, _ in told
+    )
+    base = {"path": "", "file": "", "line": 0, "wrap": 6, "rows": told}
+    piece = base | {"title": "Three facts", "kind": "facts"}
+    return [piece | {"short": shown, "text": shown}, *parts]
 
 
 def failed_ids(spec: RegenSpec, unit: str, run: runs.Run) -> list[str]:
@@ -288,9 +491,6 @@ def failed_ids(spec: RegenSpec, unit: str, run: runs.Run) -> list[str]:
     failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
     names = {_PARAMETER.sub("", f.nodeid).rsplit("::", 1)[-1] for f in failures}
     return [i.id for i in spec.units[unit].intent if names & set(i.evaluations)]
-
-
-_START = "Start with the first group. Later failures often follow from an earlier one."
 
 
 def _sections(rows: Sequence[str]) -> list[tuple[int, str, int, int]]:
@@ -327,7 +527,7 @@ def records_panel(
         path: The file that an item is opened in, relative to the root.
         lines: The line of each intent item in that file, by its id.
         named: The first and last line of the bundle that the advice names.
-        failed: The ids of the intent items whose evaluations failed.
+        failed: The ids of the intent items whose evaluations failed; they are marked.
 
     Returns:
         dict[str, object]: The piece of kind ``bundle`` with ``sections``: ``name``,
@@ -384,7 +584,6 @@ def records_panel(
         for ident, first, last in intent:
             entry = part(ident, first + 1, last) | {"window": ""}
             if ident in failed:
-                entry["open"] = True
                 entry["mark"] = ", ".join(
                     filter(None, [entry["mark"], "its evaluations failed"])
                 )

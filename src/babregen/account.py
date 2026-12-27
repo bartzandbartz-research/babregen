@@ -771,13 +771,16 @@ def closing(n: Mapping) -> str:
             "type c at a question) to be asked once more"
         ),
     }
-    entries = [
-        f"- {words.LABELS[e['answer']]}, {e['unit']}, {e['about']}: "
-        + do[e["answer"]].format(**e)
-        + "."
-        + (f" Suggestion: {e['suggestion']}." if e["suggestion"] else "")
-        for e in n["todo"]
-    ]
+    same: dict[tuple[str, str, str], list[dict]] = {}
+    for e in n["todo"]:  # one entry for all that ask for the same thing
+        said = do[e["answer"]].format(**e)
+        same.setdefault((e["answer"], said, e["suggestion"]), []).append(e)
+    entries = []
+    for (answer, said, suggestion), alike in same.items():
+        cases = "; ".join(f"{e['unit']}, {e['about']}" for e in alike)
+        count = f"{len(alike)} cases: " if len(alike) > 1 else ""
+        more = f" Suggestion: {suggestion}." if suggestion else ""
+        entries.append(f"- {words.LABELS[answer]}, {count}{cases}: {said}.{more}")
     follow = n.get("follow", {})
     if offer := follow.get("offer"):
         entries.append(

@@ -7,7 +7,17 @@ from __future__ import annotations
 
 import pytest
 from conftest import git_available
-from walk_project import UNIT, controls, mutation, planned, project, put, rescored, run
+from walk_project import (
+    UNIT,
+    controls,
+    git,
+    mutation,
+    planned,
+    project,
+    put,
+    rescored,
+    run,
+)
 
 from babregen import load_spec
 from babregen.decide import panels, runs
@@ -67,13 +77,11 @@ def test_failures_are_grouped_by_intent_item_with_one_plain_line_each(tmp_path):
     assert piece["said"].startswith("3 checks of 2 evaluations failed.")
     named, rest = piece["groups"]
     assert (named["id"], rest["id"]) == (first.id, "")
-    assert named["open"] and not rest["open"] and not named["named"]
+    assert named["open"] and not rest["open"]
     (row,) = named["rows"]
     assert row["cases"] == ["1", "2"] and row["line"] == "one"
     assert row["test"].startswith("tests/test_regen_eval_calc.py:")
     assert "def test_add" in row["code"]
-    marked = panels.name_groups(piece, [first.id])
-    assert marked["groups"][0]["named"] and "(the advice names it)" in marked["short"]
 
 
 def test_the_records_are_the_whole_bundle_as_sections():
@@ -99,8 +107,90 @@ def test_the_records_are_the_whole_bundle_as_sections():
     ]
     one, two = sections["Intent"]["entries"]
     assert one["fields"] == [["invariant", "Adds."]] and one["at"] == "r.md:5"
-    assert not one["open"] and two["open"] and two["mark"] == "its evaluations failed"
+    assert not one["open"] and not two["open"]
+    assert two["mark"] == "its evaluations failed"
     contract = sections["Public contract"]
     assert contract["mark"] == "named by the advice" and contract["open"]
     assert ">   17  def add(a, b): ..." in contract["window"]
     assert piece["text"] == bundle
+
+
+_TESTS = (
+    "from samplepkg.core.calc import add\n\n\n"
+    "def test_add():\n    assert add(1, 2) == 3\n\n\n"
+    "def test_other():\n    assert add(0, 0) == 0\n"
+)
+
+
+@pytest.mark.skipif(not git_available(), reason="git is not installed")
+@pytest.mark.parametrize(
+    ("first", "crash", "expected", "did"),
+    [
+        (
+            "test_add",
+            "tests/test_regen_eval_calc.py:5: assert -1 == 3",
+            "add: `add(1, 2)` is 3",
+            "`add(1, 2)` was -1",
+        ),
+        (
+            "test_add",
+            "src/samplepkg/core/calc.py:2: TypeError: no",
+            "add",
+            "stopped with TypeError: no, at `return a - b`",
+        ),
+    ],
+)
+def test_the_first_failure_is_told_in_three_facts_with_its_two_passages(
+    tmp_path, first, crash, expected, did
+):
+    root = project(tmp_path / "demo")
+    put(root, "tests/test_regen_eval_calc.py", _TESTS)
+    git(root, "commit", "-q", "-am", "tests")
+    planned(root, failures=1)
+    controls(root)
+    mutation(root)
+    name = run(root, 1, False)
+    printed = "tests/test_regen_eval_calc.py:5: in test_add\n"
+    failed = f"FAILED tests/test_regen_eval_calc.py::{first}\n    {crash}\n"
+    failed += "FAILED tests/test_regen_eval_calc.py::test_other\n    two\n"
+    put(
+        root,
+        f"regen/runs/study/{name}/evaluations-1.txt",
+        f"___ test_add ___\n{printed}{crash}\n=== end ===\n"
+        f"babregen: failing evaluations\n{failed}",
+    )
+    put(
+        root, f"regen/runs/study/{name}/calc-1.py", "def add(a, b):\n    return a - b\n"
+    )
+    rescored(root, name)
+    spec = load_spec(root)
+    case = runs.read_run(root / "regen/runs/study" / name)
+    listed = panels.what_failed(spec, UNIT, case)
+    records = {"sections": [], "path": "r.md"}
+    facts, test, rebuild = panels.facts(spec, UNIT, case, listed, records)
+    told = {label: text for label, text, *_ in facts["rows"]}
+    assert told["The test expected"] == expected
+    assert told["The rebuild did"] == f"{did} (1 more check failed too)"
+    item = spec.units[UNIT].intent[0]
+    said = f"{item.id}: {' '.join(item.invariant.split())}"
+    assert told["The records say"] == said
+    assert test["more"] and ">    5      assert add(1, 2) == 3" in test["text"]
+    assert "return a - b" in rebuild["text"] and rebuild["path"].endswith("calc-1.py")
+
+
+@pytest.mark.skipif(not git_available(), reason="git is not installed")
+def test_a_failure_without_an_item_or_a_line_still_gives_three_facts(tmp_path):
+    root = project(tmp_path / "demo")
+    planned(root, failures=1)
+    controls(root)
+    mutation(root)
+    name = run(root, 1, False, failing="tests/test_regen_eval_calc.py::test_lost_one")
+    rescored(root, name)
+    spec = load_spec(root)
+    case = runs.read_run(root / "regen/runs/study" / name)
+    listed = panels.what_failed(spec, UNIT, case)
+    (facts,) = panels.facts(spec, UNIT, case, listed, {"sections": [], "path": "r"})
+    told = {label: text for label, text, *_ in facts["rows"]}
+    assert told["The test expected"].startswith("lost one")
+    assert told["The rebuild did"]
+    assert told["The records say"] == "No intent item says anything about this."

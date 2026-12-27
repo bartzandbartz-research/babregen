@@ -126,6 +126,23 @@ evaluations = [
 ]
 decisions = ["one-advice-counted"]
 
+[[intent]]
+id = "TALK-11"
+scope = "Terminal"
+invariant = """
+
+A failed rebuild is printed as three facts, the advice in one line and one yes or no question,
+with the choice that the person cannot tell; the second question follows a yes to the first. A
+reason may be left empty. The passages, what failed, the records and the rebuild are printed
+only at w."""
+reason = """
+
+The terminal asks what the page asks."""
+evaluations = [
+    "test_a_failed_rebuild_is_three_facts_and_one_yes_or_no_question_at_a_time",
+]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

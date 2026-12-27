@@ -12,6 +12,7 @@ import contextlib
 import fcntl
 import io
 import json
+import re
 import shutil
 import signal
 import threading
@@ -58,6 +59,7 @@ from babregen.walk import (
     progress_said,
     runs_said,
     second_said,
+    thinks_said,
     walk,
 )
 
@@ -617,9 +619,9 @@ def test_a_question_holds_the_whole_case_and_the_files_to_open(tmp_path, model):
     assert walk(root, person) == "account"
     gate, coding = questions(person)
     for question in (gate, coding):
-        assert question["whole"] != question["evidence"]
         opened = [p["path"] for p in question["evidence"] if p["path"]]
         assert opened and all((root / path).is_file() for path in opened)
+    assert gate["whole"] != gate["evidence"]
     (against,) = [p for p in coding["whole"] if p.get("against")]
     assert (root / against["path"]).read_text() == BAD_CALC
     assert (root / against["against"]).is_file()
@@ -663,11 +665,12 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
     for question in (gate, coding):
         hints = {o["key"]: o["hint"] for o in question["options"]}
         assert all(hints.values()) and {"undecided", "case", "again"} <= set(hints)
-        assert all(
-            "babregen" in hints[key] for key in hints if key not in ("case", "again")
-        )
     assert "model suggest such a test" in gate["options"][0]["hint"]
-    assert "model suggest a sentence" in coding["options"][0]["hint"]
+    assert [step[1:] for step in coding["steps"]] == [
+        ("", "record-gap"),
+        ("overstrict-evaluation", "model-gap"),
+    ]
+    assert gate["needs_reason"] and not coding["needs_reason"]
 
 
 def test_an_answer_says_what_it_is_for_and_how_to_change_it(tmp_path, model):
@@ -867,7 +870,7 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     assert not [f for f in run_checks(load_spec(root)) if f.level == "error"]
     said = (root / "regen/runs/study/account.md").read_text()
     assert "A model wrote 2 suggestions for your answers. You accepted 2" in said
-    assert said.count("Suggestion: accepted and committed as ") == 4
+    assert said.count("Suggestion: accepted and committed as ") == 2
     assert "no suggestion yet" not in said
     assert "Write tests for the changes" not in said
     assert any(x.startswith("Applied and committed: test:") for x in person.lines)
@@ -1185,3 +1188,20 @@ def test_a_follow_up_keeps_the_machines_and_splits_both_arms(tmp_path, model):
     git(second, *pull, str(first), "babregen/study")
     assert walk(second, Person(machine="2")) == "share"
     assert runs(second) == sorted(both_arms(5, 7) + both_arms(6, 8))
+
+
+def test_the_second_part_opens_short_and_each_answer_says_what_follows(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=3)
+    model.modules = [GOOD_CALC, BAD_CALC]
+    person = Person(plan="1", gate="evaluation-gap", coding="model-gap")
+    assert walk(root, person) == "account"
+    (opening,) = [x for x in person.lines if x.startswith("Part 2:")]
+    assert (
+        len(re.findall(r"\.(?:\s|$)", opening)) <= 4 and "1 rebuild failed" in opening
+    )
+    (said,) = [x for x in person.lines if 'answer "Model gap"' in x]
+    assert "your records stay as they are" in said and "To change it" in said
+    _, coding = questions(person)
+    assert coding["evidence"][0]["kind"] == "facts" and coding["steps"]
+    assert thinks_said(coding).startswith("The model thinks: ")

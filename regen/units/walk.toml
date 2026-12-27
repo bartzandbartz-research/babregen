@@ -25,6 +25,7 @@ public = [
     "progress_said",
     "runs_said",
     "second_said",
+    "thinks_said",
     "walk",
 ]
 depends_on = [
@@ -230,14 +231,13 @@ decisions = ["walk-to-the-next-decision"]
 id = "WALK-11"
 scope = "walk"
 invariant = """
-
 The choices of a question of the gate are Evaluation gap, Record gap, Harmless change and
 Cannot decide, those of a coding Record gap, Model gap, Overstrict evaluation and Cannot decide;
 the same labels stand in the advice, the account and the documentation. Each has a hint that says
-what the choice means, which of the code, the records and the evaluations to compare and what
-babregen does with it, and the three verdicts have one example. It explains a word that the
-question does not show. The choices for a second answer and for the whole case have a hint
-too."""
+what the choice means; a hint of the gate also says which of the code, the records and the
+evaluations to compare and what babregen does with it, with one example for a verdict. A coding
+is asked by yes or no questions that lead to these verdicts, with the choice that the person
+cannot tell."""
 reason = """
 
 A person who is new to the method cannot choose between words that are not explained where
@@ -372,6 +372,23 @@ evaluations = [
     "test_a_follow_up_keeps_the_machines_and_splits_both_arms",
 ]
 decisions = ["a-follow-up-compares-two-versions-of-the-records"]
+
+[[intent]]
+id = "WALK-25"
+scope = "walk, thinks_said"
+invariant = """
+
+Before the first failed rebuild at most four sentences say what a rebuild is, how many questions
+come and what a person finds out. A failed rebuild is asked without a required reason. After the
+answer one sentence names the verdict, what follows from it and how to change it. The advice on a
+rebuild is one line with the verdict and at most two sentences of its reason."""
+reason = """
+
+A person who cannot tell what is asked cannot judge, however much is shown."""
+evaluations = [
+    "test_the_second_part_opens_short_and_each_answer_says_what_follows",
+]
+decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]
 ref = "src/babregen/ui/page.py"

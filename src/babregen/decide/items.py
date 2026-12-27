@@ -16,8 +16,6 @@ it names. A piece that shows a part of a text holds the whole under ``text``, an
 from __future__ import annotations
 
 import ast
-import difflib
-import re
 import textwrap
 from collections.abc import Mapping, Sequence
 from itertools import pairwise
@@ -56,7 +54,8 @@ def _item(
             {"key": t.name, "label": t.choice, "hint": t.hint, "example": t.example}
             for t in terms
         ],
-        "needs_reason": True,
+        "needs_reason": place != "coding",
+        "steps": words.STEPS if place == "coding" else (),
         "material": material,
     }
 
@@ -329,35 +328,27 @@ def gate_items(
 def _evidence(
     spec: RegenSpec, unit: str, run: runs.Run, about: dict, records: str
 ) -> list[dict[str, object]]:
-    """What failed, the records that the model got and the rebuild against the original."""
-    shown = [
-        panels.what_failed(spec, unit, run),
-        panels.records_panel(records, **about),
-    ]
+    """A failed rebuild in three facts, and behind them, as more evidence, the passages
+    of test and rebuild, what failed, the records that the model got and the whole
+    rebuild."""
+    failed = panels.what_failed(spec, unit, run)
+    bundle = panels.records_panel(records, **about)
+    shown = panels.facts(spec, unit, run, failed, bundle)
+    shown += [failed, bundle | {"more": True}]
     final = run.final
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
-        before = runs.file_at(spec.root, run.base, spec.units[unit].path)
-        texts = [before.splitlines(), candidate.read_text("utf-8").splitlines()]
-        near = [[x.rstrip() for x in text if x.strip()] for text in texts]
-        full, few = (
-            list(
-                difflib.unified_diff(a, b, "original", "rebuild", lineterm="", n=AROUND)
-            )
-            for a, b in (texts, near)
-        )
-        few = ["@@" if x.startswith("@@") else x for x in few]  # no true numbers
-        if len(few) > 60:
-            few[60:] = [f"... {len(few) - 60} more lines"]
+        path = str(candidate.relative_to(spec.root))
+        text = candidate.read_text("utf-8")
         shown.append(
             _shown(
-                "The rebuild against the original",
-                "diff",
-                "\n".join(full),
-                path=str(candidate.relative_to(spec.root)),
+                "The whole rebuild",
+                "code",
+                numbered(split_lines(text), (), 1, len(split_lines(text))),
+                path,
                 against=spec.units[unit].path,
-                short="\n".join(few)
-                or "Only blank lines and spaces at line ends differ.",
+                more=True,
+                unfold="The whole rebuild",
             )
         )
     return shown
@@ -386,7 +377,7 @@ def _material(spec: RegenSpec, unit: str, run: runs.Run) -> dict[str, object]:
 def advised(
     item: Mapping[str, object], advice: Mapping[str, object]
 ) -> list[dict[str, object]]:
-    """The evidence of a question whose advice names lines.
+    """The evidence of a question with what its advice points at.
 
     Args:
         item: The question, as `gate_items` or `coding_items` gives it.
@@ -394,9 +385,9 @@ def advised(
             ``records`` that passed their check, each a pair of first and last line.
 
     Returns:
-        list[dict[str, object]]: The code, the changes of a gate or the failed
-            evaluations of a coding, and the records, each passage with `AROUND` lines
-            around it; the evidence of the item itself if the advice names no line.
+        list[dict[str, object]]: Of a gate the code with the named lines marked and
+            `AROUND` lines around them, and the records with the named sections open. Of
+            a coding the evidence of the item: an advice marks nothing in the three facts.
 
     Examples:
         ```{python}
@@ -406,67 +397,22 @@ def advised(
         print(advised(item, {"reason": "..."}))
         ```
     """
-    ranges = {k: advice[k] for k in ("module", "original", "records") if k in advice}
-    if "module" not in ranges:  # an original alone gives nothing to compare with
-        ranges.pop("original", None)
-    material: dict = item["material"]  # type: ignore[assignment]
-    gate = item["place"] == "gate"
-    changes = material.get("changes", [])
-
-    def named(key: str) -> range:
-        first, last = ranges[key]  # type: ignore[misc]
-        return range(int(first), int(last) + 1)
-
-    def code(key: str, title: str, file: str, path: str) -> dict:
-        source, lines = material[key][1], named(key)
-        try:
-            start, whole = excerpt(source, lines)
-            few = _window(source, start, whole, set(lines))
-        except SyntaxError:  # a rebuild that is no Python is shown as text
-            rows = split_lines(source)
-            low = max(lines[0] - AROUND, 1)
-            whole = numbered(rows, lines, 1, len(rows))
-            few = numbered(rows, lines, low, min(lines[-1] + AROUND, len(rows)))
-        more = {"path": path, "short": few, "unfold": "The whole function"}
-        return _shown(
-            words.marks(title, "named"), "code", whole, file, lines[0], **more
-        )
-
     kept: list[dict] = list(item["evidence"])  # type: ignore[call-overload]
-    said = str(advice.get("reason", ""))
+    if item["place"] != "gate":
+        return kept
+    ranges = {k: advice[k] for k in ("module", "records") if k in advice}
+    material: dict = item["material"]  # type: ignore[assignment]
     about = material.get("about", {})
-    ids = [
-        i
-        for i in about.get("lines", {})
-        if re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", said)
-    ]
     for at, piece in enumerate(kept):
         if piece.get("kind") == "bundle":
             lines = ranges.get("records")
             kept[at] = panels.records_panel(material["records"], named=lines, **about)
-            hit = [s for s in kept[at]["sections"] if s["name"] == "Intent"]
-            ids += [
-                e["name"]
-                for s in hit
-                for e in s["entries"]
-                if "named by the advice" in e["mark"]
-            ]
-    kept = [
-        panels.name_groups(p, ids) if p.get("kind") == "failed" else p for p in kept
-    ]
     if "module" not in ranges:
         return kept
-    if gate:
-        name, source = material["module"]
-        lines = named("module")
-        return _code(source, name, changes, lines) + kept[1 + (len(kept) > 2) :]
-    name = material["module"][0]
-    path = (list(material.get("paths", ()))[1:] or [""])[0]
-    shown = [code("module", f"The rebuild ({name})", "", path)]
-    if "original" in ranges:
-        name = material["original"][0]
-        shown.append(code("original", "The original", name, name))
-    return [p for p in kept if p["title"] != "The rebuild against the original"] + shown
+    name, source = material["module"]
+    first, last = ranges["module"]  # type: ignore[misc]
+    lines = range(int(first), int(last) + 1)
+    return _code(source, name, material["changes"], lines) + kept[1 + (len(kept) > 2) :]
 
 
 def failure_kinds(

@@ -26,6 +26,7 @@ from babregen.walk import (
     progress_said,
     runs_said,
     second_said,
+    thinks_said,
 )
 
 __all__ = ["ask_html", "panel_html", "talk_html"]
@@ -44,7 +45,7 @@ def _button(label: str, **data: object) -> str:
 
 
 def talk_html(lines: Sequence[str], find: Find = {}.get) -> str:
-    """The conversation so far, one block for each thing that was said.
+    """The conversation so far; in the second part of the judgements mostly folded.
 
     Args:
         lines: The sentences in their order.
@@ -60,7 +61,13 @@ def talk_html(lines: Sequence[str], find: Find = {}.get) -> str:
         print(talk_html(["Model loaded: <m>."]))
         ```
     """
-    return "".join(f'<div class="said">{rich(line, find)}</div>' for line in lines)
+    blocks = [f'<div class="said">{rich(line, find)}</div>' for line in lines]
+    part = next((n for n, x in enumerate(lines) if x.startswith("Part 2:")), None)
+    if part is None:
+        return "".join(blocks)
+    cut = len(lines) - 1 if any("Your answer:" in x for x in lines[part:]) else part
+    said = f"{sum('Your answer:' in x for x in lines[:cut])} answers are stored. Your answers so far"
+    return _fold(said, "".join(blocks[:cut]), False) + "".join(blocks[cut:])
 
 
 def _row(kind: str, line: str) -> str:
@@ -86,36 +93,16 @@ def _mark(said: object) -> str:
     return f' <span class="marked">{escape(str(said))}</span>' if said else ""
 
 
-def _failed(piece: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
-    """The failed evaluations, grouped by intent item; each row opens its details."""
-    groups = []
-    for group in piece["groups"]:
-        rows = []
-        for one in group["rows"]:
-            cases = ", ".join(one["cases"])
-            cases = f", {len(one['cases'])} cases: {cases}" if cases else ""
-            summary = (
-                f"{link(one['name'], one['test'])}{escape(cases)}"
-                f'<span class="plain">{escape(one["line"])}</span>'
-            )
-            links = [
-                link(f"the {what} at line {at.rsplit(':', 1)[1]}", at)
-                for what, at in (("test", one["test"]), ("rebuild", one["rebuild"]))
-                if at
-            ]
-            body = f"<p>Open {' or '.join(links)}.</p>" if links else ""
-            body += _body("code", one["code"], find, ids, tip) if one["code"] else ""
-            body += _body("", one["pytest"], find, ids, tip)
-            rows.append(_fold(summary, body, False, "row"))
-        head = inline(f"{group['id']} {group['sentence']}", find, ids, tip)
-        count = len(group["rows"])
-        head += f' <span class="count">{count} evaluation{"s" if count > 1 else ""} failed</span>'
-        head += _mark("the advice names it" if group["named"] else "")
-        groups.append(_fold(head, "".join(rows), group["open"]))
-    return (
-        f'<section class="piece"><h3>What failed</h3>{_p(piece["said"])}'
-        f"{_p(piece['start'], 'key')}{''.join(groups)}</section>"
-    )
+def _failed(piece: Mapping, find: Find) -> str:
+    """The failed evaluations, one line each."""
+    rows = {one["name"]: one for group in piece["groups"] for one in group["rows"]}
+    shown = ""
+    for one in rows.values():
+        cases = ", ".join(one["cases"])
+        cases = f", {len(one['cases'])} cases: {cases}" if cases else ""
+        line = f'<span class="plain">{escape(one["line"])}</span>'
+        shown += f"<p>{link(one['name'], one['test'])}{escape(cases)}{line}</p>"
+    return f'<section class="piece"><h3>What failed</h3>{_p(piece["said"])}{shown}</section>'
 
 
 def _bundle(piece: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
@@ -166,17 +153,16 @@ def _piece(
     tip: str = "",
 ) -> str:
     """One piece of evidence; its file is a link that opens it at its line."""
-    if piece.get("kind") in ("failed", "bundle"):
-        draw = _failed if piece["kind"] == "failed" else _bundle
-        return draw(piece, find, ids, tip)
+    if piece.get("kind") == "failed":
+        return _failed(piece, find)
+    if piece.get("kind") == "bundle":
+        return _bundle(piece, find, ids, tip)
     if piece.get("kind") == "words":
         text = inline(text, find, ids, tip)
         for mark, tag in ((r"\[-(.*?)-\]", "del"), (r"[{][+](.*?)[+][}]", "ins")):
             text = re.sub(mark, rf"<{tag}>\1</{tag}>", text)
         return f'<section class="piece"><h3>{escape(piece["title"])}</h3><p>{text}</p></section>'
     title = inline(str(piece["title"]), find)
-    if piece.get("inline"):
-        return f"<p><b>{title}:</b> {inline(text, find, ids, tip)}</p>"
     if path := str(piece.get("path") or ""):
         at = f"{path}:{piece['line']}" if piece.get("line") else path
         named = link(str(piece.get("file") or path), at)
@@ -273,7 +259,7 @@ def panel_html(state: Mapping, now: float, find: Find = {}.get) -> str:
     """
     decision = state.get("decision") or {}
     if decision.get("evidence"):
-        return _evidence(decision, find)
+        return "" if decision.get("steps") else _evidence(decision, find)
     if plan := decision.get("plan"):
         rows = "".join(
             f"<tr><th>{escape(name)}</th><td>{escape(value)}</td></tr>"
@@ -341,6 +327,35 @@ def _window(window: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
     return f'<div class="window">{"".join(shown)}{_p(TRUST_SAID, "key trust")}</div>'
 
 
+def _focus(decision: Mapping, find: Find) -> str:
+    """A failed rebuild: three facts, one question at a time, and the rest folded."""
+    ids, tip = _ids(decision)
+    facts, *more = decision["evidence"]
+    rows = "".join(
+        f"<dt>{label}</dt><dd>{inline(text, find, ids, tip)} {at and link(words, at)}</dd>"
+        for label, text, at, words in facts["rows"]
+    )
+    steps = ""
+    for number, (question, yes, no) in enumerate(decision["steps"]):
+        first = {"choice": yes} if yes else {"next": 1}
+        buttons = f"{_button('Yes', **first)} {_button('No', choice=no)} "
+        buttons += _button("I cannot tell", choice="undecided")
+        steps += f'<div class="step"{" hidden" if number else ""}><p class="question">{question}</p>{buttons}</div>'
+    links = "".join(
+        _button(escape(o["label"]), choice=o["key"])
+        for o in decision["options"]
+        if o["key"] in ("again", "case")
+    )
+    evidence = "".join(_piece(p, p["text"], find, ids, tip) for p in more)
+    evidence += _button("Compare in VS Code", compare=1) + _p(OPEN_SAID, "key")
+    why = '<input class="why" aria-label="Why" placeholder="Why? (you need not say)">'
+    advice = inline(thinks_said(decision), find, ids, tip)
+    return (
+        f'<dl>{rows}</dl><p class="advice">{advice}</p>{steps}'
+        f'<p class="links">{why} {links}</p>{_fold("Show the evidence", evidence, False)}'
+    )
+
+
 def ask_html(
     state: Mapping, turn: int, now: float, elsewhere: int = 0, find: Find = {}.get
 ) -> str:
@@ -381,10 +396,11 @@ def ask_html(
     def said_as(text: str, kind: str) -> str:
         return f'<div class="{kind}">{rich(text, find, ids, tip)}</div>'
 
-    shown.append(said_as(decision["question"], "question"))
-    if "advice" in decision:
+    focus = bool(decision.get("steps"))
+    shown.append(said_as(str(decision["question"]).split("\n")[0], "question"))
+    if "advice" in decision and not focus:
         shown.append(said_as(advice_said(decision["advice"]), "advice"))
-    if second := decision.get("second"):
+    if (second := decision.get("second")) and not focus:
         said = second_said(second, decision.get("differ"))
         shown.append(said_as(said, "advice"))
     if elsewhere:
@@ -395,22 +411,26 @@ def ask_html(
             )
         )
     else:
-        choices = _choices(decision, find)
+        choices = _focus(decision, find) if focus else _choices(decision, find)
         shown.append(f"<fieldset disabled>{choices}</fieldset>" if asking else choices)
         if asking:
             said = escape(progress_said(running, now))
             shown.append(f'<p class="thinking">{said} {_button("Stop", hush=1)}</p>')
         if "window" in decision:
             box = _window(decision["window"], find, ids, tip)
+            if focus:
+                box = _fold("Ask the model", box, decision["window"]["said"])
             shown.append(f"<fieldset disabled>{box}</fieldset>" if asking else box)
         if given := decision.get("answered"):
-            buttons = "".join(
+            buttons = [
                 _button(f"Change this answer: {escape(a['said'])}", change=a["id"])
                 for a in given
-            )
-            shown.append(_fold("Your answers so far", buttons, False))
+            ]
+            shown += buttons[-1:] if focus else []
+            shown.append(_fold("Your answers so far", "".join(buttons), False))
         shown.append('<p class="problem" role="alert"></p>')
     return (
-        f'<section data-turn="{turn}" data-id="{escape(decision["id"])}">'
+        f'<section data-turn="{turn}" data-id="{escape(decision["id"])}"'
+        f'{' class="focus"' if focus else ""}>'
         f"{''.join(shown)}</section>"
     )

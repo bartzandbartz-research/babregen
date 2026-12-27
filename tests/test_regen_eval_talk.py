@@ -9,6 +9,7 @@ import io
 
 import pytest
 
+from babregen.decide import words
 from babregen.talk import Terminal
 
 pytestmark = pytest.mark.regen
@@ -140,15 +141,9 @@ def test_an_option_that_needs_no_reason_is_not_asked_why():
 def test_the_advice_names_the_label_of_its_verdict():
     view, out = terminal("1")
     advice = {"answer": "harmless", "reason": "Both ways give one result."}
-    shown = QUESTION["evidence"] + [
-        {"title": "What failed", "text": "t", "inline": True}
-    ]
-    view.ask(
-        QUESTION | {"advice": advice, "evidence": shown, "position": 4, "total": 4}
-    )
+    view.ask(QUESTION | {"advice": advice, "position": 4, "total": 4})
     said = out.getvalue()
     assert "Question 4 of 4. What is it?\n\nAdvice: Harmless change. Both" in said
-    assert "\nWhat failed: t\n" in said
     assert (
         said.index("Advice:")
         < said.index("return a + b")
@@ -250,3 +245,30 @@ def test_c_takes_an_earlier_answer_back():
     assert (answer.choice, answer.picked) == ("change", ("gate-calc-6",))
     assert "Type c and press return" in out.getvalue()
     assert "1  the changes M002 of calc" in out.getvalue()
+
+
+def test_a_failed_rebuild_is_three_facts_and_one_yes_or_no_question_at_a_time():
+    facts = "The test expected: a sum\nThe rebuild did: a product"
+    asked = QUESTION | {
+        "steps": words.STEPS,
+        "needs_reason": False,
+        "advice": {"answer": "model-gap", "reason": "One. Two. Three."},
+        "evidence": [
+            {"title": "Three facts", "kind": "facts", "short": facts, "text": facts},
+            {"title": "Behind", "short": "hidden", "text": "hidden", "more": True},
+        ],
+        "options": [{"key": t.name, "label": t.choice} for t in words.CODING],
+    }
+    view, out = terminal("1", "2", "")
+    answer = view.ask(asked)
+    said = out.getvalue()
+    assert (answer.choice, answer.reason) == ("model-gap", "")
+    assert said.index("The test expected") < said.index("The model thinks: Model gap.")
+    assert "Two." in said and "Three." not in said and "hidden" not in said
+    first = said.index("Do the records say clearly what the test expected?")
+    assert said.index("Did the rebuild do what the records say?") > first
+    assert "  1  yes\n  2  no\n  3  I cannot tell" in said
+    assert "Overstrict evaluation" not in said
+    assert terminal("2", "")[0].ask(asked).choice == "record-gap"
+    assert terminal("1", "1", "why")[0].ask(asked).reason == "why"
+    assert terminal("3", "")[0].ask(asked).choice == "undecided"

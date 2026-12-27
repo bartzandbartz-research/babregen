@@ -27,8 +27,9 @@ gate_items gives one question for each place of a unit at which mutants survived
 of the place and each change, and one question for each change of a place that was answered one
 by one. coding_items gives one question for each of the three kinds of failure of a unit that have the
 most runs, the kind with the most first, shows the run with the
-smallest seed with what failed, the records and the difference to
-the original, and says how many runs the case stands for; the kinds are counted over all models,
+smallest seed in three facts, with
+behind them the passages of test and rebuild, what failed, the records and the whole rebuild, and
+says how many runs the case stands for; the kinds are counted over all models,
 and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run
 directories and no plan. An item holds under material the whole texts that a model reads: the
 records (for a coding the bundle that the run was given, which must be there), the module or
@@ -69,21 +70,18 @@ decisions = ["walk-to-the-next-decision"]
 id = "ITEM-1"
 scope = "advised"
 invariant = """
-advised shows the lines that an advice names, marked, with eight lines before and after them
-inside their function: the code of the module or of the rebuild, and for a coding the original,
-which is shown only beside the rebuild. Each of these pieces holds the whole function under
-text, and the title says what the mark means. In the records it marks and opens the sections and
-intent items that hold the named lines, and it marks the groups of failed evaluations whose
-intent item the advice names. A rebuild that is no Python is shown as text. An advice without a
-line range for the code leaves the code of the item."""
+
+At the gate advised shows the lines of the module that an advice names, marked, with eight lines
+before and after them inside their function, and marks and opens the sections and intent items of
+the records that hold the named lines. An advice without a line range for the code leaves the code
+of the item. It changes nothing of a question about a failed rebuild: the advice stands in one line
+beside the three facts."""
 reason = """
-A person who is new to the method cannot test an advice against three lines without what
-stands around them."""
+
+A person who is new to the method cannot test an advice against three lines without what stands
+around them; the three facts must not move with an advice."""
 evaluations = [
     "test_the_evidence_of_an_advice_shows_the_lines_it_names",
-    "test_a_passage_of_a_function_is_part_of_the_whole_function",
-    "test_the_original_is_shown_only_beside_the_rebuild",
-    "test_a_rebuild_that_is_no_python_is_shown_as_text",
 ]
 decisions = ["one-advice-counted"]
 

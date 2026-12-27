@@ -87,16 +87,17 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
     commit_study(root)
     (item,) = state.position(root).items
     assert "(seed 1; 1 of 1 failed run)" in item["question"]
-    failed, records, diff = item["evidence"]
+    facts, failed, records, whole = item["evidence"]
     assert failed["said"].startswith("13 checks of 1 evaluation failed.")
     (row,) = failed["groups"][0]["rows"]
     assert row["cases"] == [str(n) for n in range(13)] and failed["groups"][0]["open"]
     assert (
         failed["short"].count("test_add") == 1 and "13 cases: 0, 1" in failed["short"]
     )
-    assert records["kind"] == "bundle"
-    assert len(diff["short"].splitlines()) == 61 and "more lines" in diff["short"]
-    assert "-def add" not in diff["short"] and len(diff["text"]) > len(diff["short"])
+    assert facts["kind"] == "facts" and facts["rows"][0][1] == "add"
+    assert records["kind"] == "bundle" and records["more"] and failed["more"]
+    assert whole["title"] == "The whole rebuild" and whole["against"]
+    assert item["steps"] and not item["needs_reason"]
 
 
 def test_a_change_is_shown_at_its_place_in_the_code():
@@ -138,72 +139,20 @@ def _case(place: str) -> dict:
         "lines": lines,
     }
     evidence = [panels.records_panel(records, **material["about"])]
-    if place == "coding":
-        evidence.insert(0, {"title": "What failed"})
     return {"place": place, "material": material, "evidence": evidence}
 
 
 def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     item = _case("coding")
-    shown = advised(
-        item,
-        {"module": [100, 101], "original": [1, 6], "records": [106, 107]},
-    )
-    assert [p["title"] for p in shown] == [
-        "What failed",
-        "The records",
-        "The rebuild (update.py); > marks the lines that the advice names",
-        "The original; > marks the lines that the advice names",
-    ]
-    assert all(">  " in piece["short"] for piece in shown[2:])
-    rows = shown[2]["short"].splitlines()
-    assert rows[0].split()[0] == "92" and rows[-1].split()[0] == "109"
-    assert shown[2]["unfold"] == "The whole function"
-    (intent,) = [x for x in shown[1]["sections"] if x["name"] == "Intent"]
+    named = {"module": [100, 101], "records": [106, 107]}
+    assert advised(item, named) == item["evidence"]  # the three facts stay as they are
+    changes, *records = advised(_case("gate"), {"module": [159, 159]})
+    assert ">  159  line_159 = 159" in changes["text"] and changes["file"]
+    assert records[0]["title"] == "The changes"  # they have no place in this code
+    (bundle,) = advised(_case("gate"), {"records": [106, 107]})
+    (intent,) = [x for x in bundle["sections"] if x["name"] == "Intent"]
     (entry,) = intent["entries"]
     assert entry["mark"] == "named by the advice" and entry["open"]
     assert entry["at"] == "r.md:3"
-    assert shown[3]["file"] == "src/cmaregen/update.py"
-    changes = advised(_case("gate"), {"module": [159, 159]})
-    assert ">  159  line_159 = 159" in changes[0]["text"] and changes[0]["file"]
-    assert changes[1]["title"] == "The changes"  # they have no place in this code
     item = _case("gate")
     assert advised(item, {"answer": "evaluation-gap"}) == item["evidence"]
-
-
-def test_a_passage_of_a_function_is_part_of_the_whole_function():
-    item = _case("coding")
-    body = "".join(f"    x{n} = {n}\n" for n in range(60))
-    item["material"]["module"] = (
-        "update.py",
-        f"def f():\n{body}\n\ndef g():\n    pass\n",
-    )
-    piece = advised(item, {"module": [30, 31]})[2]
-    signature = f"def f(\n    a,\n    b,\n):\n{body}"
-    item["material"]["module"] = ("update.py", signature)
-    short = advised(item, {"module": [30, 31]})[2]["short"].splitlines()
-    assert [x[8:] for x in short[:4]] == [
-        "def f(",
-        "    a,",
-        "    b,",
-        "):",
-    ]
-    rows = piece["short"].splitlines()
-    assert rows[0].endswith("def f():") and rows[1].strip() == "..."
-    assert len(rows) == 2 + 8 + 2 + 8
-    assert len(piece["text"].splitlines()) == 61 and "def g" not in piece["text"]
-
-
-def test_a_rebuild_that_is_no_python_is_shown_as_text():
-    item = _case("coding")
-    item["material"]["module"] = ("update.py", "def f(:\n" + "x\n" * 30)
-    piece = advised(item, {"module": [15, 15]})[2]
-    assert len(piece["short"].splitlines()) == 17
-    assert len(piece["text"].splitlines()) == 31
-
-
-def test_the_original_is_shown_only_beside_the_rebuild():
-    item = _case("coding")
-    shown = advised(item, {"original": [1, 6], "records": [6, 11]})
-    assert [p["title"] for p in shown] == ["What failed", "The records"]
-    assert advised(item, {"original": [1, 6]}) == item["evidence"]

@@ -287,3 +287,11 @@ def test_a_follow_up_stands_in_the_list_of_things_to_do(tmp_path):
     assert "When the list is done" not in said
     ceiling = numbers(found.spec, found.ui, found.facts, ceiling="At the ceiling.")
     assert "At the ceiling." in closing(ceiling)
+
+
+def test_the_closing_statement_says_each_thing_to_do_once():
+    entry = {"answer": "undecided", "unit": "calc", "suggestion": ""}
+    todo = [entry | {"about": f"rebuild r{n}"} for n in (1, 2)]
+    said = closing({"study": "s", "units": [], "todo": todo, "judged": {}})
+    assert said.count("look again") == 1
+    assert "Cannot decide, 2 cases: calc, rebuild r1; calc, rebuild r2: look" in said

@@ -244,6 +244,8 @@ website:
                 file: docs/reference/walk.advice_said.qmd
               - text: "second_said"
                 file: docs/reference/walk.second_said.qmd
+              - text: "thinks_said"
+                file: docs/reference/walk.thinks_said.qmd
               - text: "runs_said"
                 file: docs/reference/walk.runs_said.qmd
               - text: "progress_said"
@@ -264,8 +266,8 @@ website:
                 file: docs/reference/decide.panels.records_panel.qmd
               - text: "what_failed"
                 file: docs/reference/decide.panels.what_failed.qmd
-              - text: "name_groups"
-                file: docs/reference/decide.panels.name_groups.qmd
+              - text: "facts"
+                file: docs/reference/decide.panels.facts.qmd
               - text: "failed_ids"
                 file: docs/reference/decide.panels.failed_ids.qmd
               - text: "answered"
@@ -576,6 +578,10 @@ website:
                     file: docs/reference/decide.words.CATEGORIES.qmd
                   - text: "CODING"
                     file: docs/reference/decide.words.CODING.qmd
+                  - text: "STEPS"
+                    file: docs/reference/decide.words.STEPS.qmd
+                  - text: "FOLLOWS"
+                    file: docs/reference/decide.words.FOLLOWS.qmd
                   - text: "VERDICTS"
                     file: docs/reference/decide.words.VERDICTS.qmd
                   - text: "GATE"
@@ -798,6 +804,7 @@ quartodoc:
         - desk.call_later
         - walk.advice_said
         - walk.second_said
+        - walk.thinks_said
         - walk.runs_said
         - walk.progress_said
         - ui.markup.inline
@@ -808,7 +815,7 @@ quartodoc:
         - ui.markup.Find
         - decide.panels.records_panel
         - decide.panels.what_failed
-        - decide.panels.name_groups
+        - decide.panels.facts
         - decide.panels.failed_ids
         - walk.answered
         - walk.change
@@ -1006,6 +1013,8 @@ quartodoc:
         - decide.words.ONE_BY_ONE
         - decide.words.CATEGORIES
         - decide.words.CODING
+        - decide.words.STEPS
+        - decide.words.FOLLOWS
         - decide.words.VERDICTS
         - decide.words.GATE
         - decide.runs.SUMMARY

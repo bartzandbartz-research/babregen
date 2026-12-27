@@ -2,25 +2,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The two lists of a judgement that fold: what failed in a rebuild, grouped by intent item, and
-the records that a model was given."""
+The panels of a judgement: a failed rebuild in three facts, and the lists that fold, what failed
+in it and the records that a model was given."""
 pace = "slow"
-public = ["failed_ids", "name_groups", "records_panel", "what_failed"]
+public = ["facts", "failed_ids", "records_panel", "what_failed"]
 depends_on = ["babregen.decide.place", "babregen.decide.runs", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_decide_panels.py"]
 unit_tests = []
 
 [[intent]]
 id = "PANEL-1"
-scope = "what_failed, failed_ids, name_groups"
+scope = "what_failed, failed_ids"
 invariant = """
+
 The failed evaluations are grouped by the intent item that names them, in the order of the
-records, those of no item last. Each stands once, its parameter cases folded, with one plain
-line that says how it failed: the expected and the returned value, the error that was expected
-and not raised, or the error in the rebuild with its line. Its test, the failing line, the
-output of pytest and the line of the rebuild are its details. The first group is open, and a
-group that the advice names is marked."""
+records, those of no item last. Each stands once in a group, its parameter cases folded, with one
+plain line that says how it failed: the expected and the returned value, the type, the error that
+was expected and not raised, or the error in the rebuild with its line."""
 reason = """
+
 A list of test names says nothing about why they failed, and a person who is new to the method
 cannot read the output of pytest to find out."""
 evaluations = [
@@ -33,13 +33,41 @@ decisions = ["walk-to-the-next-decision"]
 id = "PANEL-2"
 scope = "records_panel"
 invariant = """
+
 The records are all the sections of the bundle that the model was given, each with its number
-of lines. Each intent item is its own entry with its fields and the place that opens it. A
-section or item that the advice names is open and marked, and an item whose evaluations failed
-says so. A heading inside fenced code starts no section."""
+of lines. Each intent item is its own entry with its fields and the place that opens it. Only a
+section or item that an advice of the gate names is open. An item whose evaluations failed says
+so and stays closed. A heading inside fenced code starts no section."""
 reason = """
-A person cannot judge the records from the passage that a model picked out of them."""
-evaluations = ["test_the_records_are_the_whole_bundle_as_sections"]
+
+A person cannot judge the records from the passage that a model picked out of them, and records
+that open by themselves bury the question."""
+evaluations = [
+    "test_the_records_are_the_whole_bundle_as_sections",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "PANEL-3"
+scope = "facts"
+invariant = """
+
+A failed rebuild is told in three facts from one evaluation: the first that stopped with an error
+in the rebuild, and without one the first that failed. What the test expected is its name in words
+with the value, type or error that it looks for; what the rebuild did is that value, or the error
+with the line of code where it happened, and the number of further failed checks; what the records
+say is the whole invariant of the first intent item that names the evaluation, or that no item
+says anything about it. The test name, the line of the rebuild and the item are links, and the
+lines around them are passages behind the facts."""
+reason = """
+
+In a walked study a person answered every failed rebuild with cannot decide: lists and code
+windows did not say where to look. An error is told first, since wrong values beside it often
+say less."""
+evaluations = [
+    "test_the_first_failure_is_told_in_three_facts_with_its_two_passages",
+    "test_a_failure_without_an_item_or_a_line_still_gives_three_facts",
+]
 decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]

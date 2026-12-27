@@ -22,6 +22,7 @@ import fcntl
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,7 @@ from babregen.decide.runs import candidate_file
 from babregen.decide.words import (
     AGAIN_HINT,
     CASE_HINT,
+    FOLLOWS,
     LABELS,
     ONE_BY_ONE,
 )
@@ -133,6 +135,7 @@ __all__ = [
     "progress_said",
     "runs_said",
     "second_said",
+    "thinks_said",
     "walk",
 ]
 
@@ -387,6 +390,40 @@ def advice_said(advice: Mapping | None) -> str:
     return (
         f"{whom}: {LABELS.get(advice['answer'], advice['answer'])}. {advice['reason']}"
     )
+
+
+def thinks_said(decision: Mapping) -> str:
+    """The advice on a failed rebuild in one line: the verdict and at most two sentences
+    of the reason, and what a second answer adds to it.
+
+    Args:
+        decision: The question, with ``advice`` and, if the model was asked twice,
+            ``second`` and ``differ``.
+
+    Returns:
+        str: The line, ``""`` for a question without an advice.
+
+    Examples:
+        ```{python}
+        from babregen.walk import thinks_said
+
+        advice = {"answer": "model-gap", "reason": "It is. It was. It will."}
+        print(thinks_said({"advice": advice}))
+        ```
+    """
+    if "advice" not in decision:
+        return ""
+    if not (advice := decision["advice"]):
+        return "The model gave no usable advice for this case."
+    reason = " ".join(re.split(r"(?<=[.!?]) +", str(advice["reason"]))[:2])
+    said = (
+        f"The model thinks: {LABELS.get(advice['answer'], advice['answer'])}. {reason}"
+    )
+    if second := decision.get("second"):
+        differ = decision.get("differ")
+        other = differ and LABELS.get(second["answer"], second["answer"])
+        said += " Asked again, it says " + (f"{other}." if other else "the same.")
+    return said
 
 
 def second_said(second: Mapping, differ: bool | None) -> str:
@@ -1530,6 +1567,24 @@ class _Walk:
         ]
         return "\n".join(lines)
 
+    def _second_opening(self) -> str:
+        """What a person reads before the first failed rebuild."""
+        ui, facts = self.found.ui, self.found.facts
+        assert ui is not None and facts is not None
+        made = counts(self.root, ui, facts)
+        failed = sum(o is False for u in made["units"] for o in u["outcomes"])  # type: ignore[attr-defined]
+        stored = read_answers(self.root / ui.study_dir).decisions.values()
+        total = len(self.found.items) + sum(b.get("place") == "coding" for b in stored)
+        rebuilds = (
+            f"Part 2: {_count(failed, 'rebuild')} failed your tests; a rebuild is a "
+            "module that the model wrote anew from your records alone."
+        )
+        fault = (
+            f"For one case of each kind of failure, {_count(total, 'question')}, you "
+            "find out whose fault it is: that of the records, the model or the test."
+        )
+        return f"{rebuilds}\n{fault}\nRead the three facts and answer yes or no."
+
     def gate(self) -> bool:
         if "opening" not in self.said:
             self.once("opening", self._opening())
@@ -1538,7 +1593,8 @@ class _Walk:
     def coding(self) -> bool:
         if "opening" not in self.said:
             self.once("opening", self._opening())
-        self.once("coding", "Now the failed rebuilds, one case of each frequent kind.")
+        if "coding" not in self.said:
+            self.once("coding", self._second_opening())
         return self.question()
 
     def question(self) -> bool:
@@ -1592,10 +1648,15 @@ class _Walk:
         self._decide(item, answer.choice, answer.reason)
         said = LABELS.get(answer.choice, "one by one")
         how = self.view.change.format(id=item["id"])
-        self.tell(
-            f'babregen stored your answer "{said}" in {ui.study_dir}/{ANSWERS}. To '
-            f"change it, {how}; babregen then asks you again."
-        )
+        if item["place"] == "coding":
+            where = f"{FOLLOWS[answer.choice]} To change it, {how}."
+        else:
+            where = (
+                f"in {ui.study_dir}/{ANSWERS}. To change it, {how}; babregen then asks "
+                "you again."
+            )
+        join = ": " if item["place"] == "coding" else " "
+        self.tell(f'babregen stored your answer "{said}"{join}{where}')
         if len(self.found.items) == 1 and answer.choice != ONE_BY_ONE:
             self.commit_answers()
         return True
@@ -1858,9 +1919,15 @@ class _Walk:
             f"say-{ident}",
             "improve",
             "Before the model writes a new sentence for the records of "
-            f"{short_name(unit)}, one thing is missing. Your reason "
-            f'"{decision["reason"]}" names no value and no name from the code, so the model '
-            "cannot know what the records should say. What should they say?",
+            f"{short_name(unit)}, one thing is missing. "
+            + (
+                f'Your reason "{decision["reason"]}" names no value and no name from the '
+                "code"
+                if decision["reason"]
+                else "You gave no reason"
+            )
+            + ", so the model cannot know what the records should say. What should they "
+            "say?",
             _numbered(
                 "write what the records should say",
                 "leave it to the model, which has your reason",

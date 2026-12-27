@@ -41,8 +41,8 @@ decisions = ["walk-to-the-next-decision"]
 id = "RENDER-3"
 scope = "ask_html"
 invariant = """
-The open question stands with the sentences of the terminal about advice and second answer, and
-with a numbered button for each choice. No choice is marked. A choice that needs a reason says so.
+The open question of the gate stands with the sentences of the terminal about advice and second
+answer, and with a numbered button for each choice. No choice is marked. A choice that needs a reason says so.
 The whole case is not offered as a choice, since the panel holds it, and stop is not, since the
 foot of the page has that button. A question that waits in another terminal has no button."""
 reason = """
@@ -88,14 +88,17 @@ decisions = ["walk-to-the-next-decision"]
 
 [[intent]]
 id = "RENDER-6"
-scope = "panel_html"
+scope = "panel_html, ask_html"
 invariant = """
-What failed is a list of groups that fold, one for each intent item, and each evaluation in it
-opens its details; the records are a list of their sections that fold. What the piece marks
-as open is open."""
+
+What failed is one line for each evaluation, and the records are a list of their sections that
+fold. None is open unless an advice of the gate names it."""
 reason = """
+
 A person looks at one failure and one sentence at a time."""
-evaluations = ["test_what_failed_and_the_records_fold_into_groups"]
+evaluations = [
+    "test_what_failed_is_one_line_each_and_no_record_is_open",
+]
 decisions = ["walk-to-the-next-decision"]
 
 [[intent]]
@@ -114,6 +117,26 @@ evaluations = [
     "test_the_window_shows_the_answers_their_trust_and_the_wait",
 ]
 decisions = ["one-advice-counted"]
+
+[[intent]]
+id = "RENDER-8"
+scope = "talk_html, panel_html, ask_html"
+invariant = """
+
+A failed rebuild stands alone on the page, without a panel: three facts with their links, the
+advice in one line, one yes or no question at a time with the choice that the person cannot tell,
+the further requests as links, and the evidence, the window for questions folded. A button takes
+the last answer back. In the second part of the judgements the conversation is folded but for its
+opening or its last sentence."""
+reason = """
+
+The default view must fit on one screen and lead to the question; in a walked study a page with
+groups and open records did not."""
+evaluations = [
+    "test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence",
+    "test_the_second_part_folds_what_was_said_before",
+]
+decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]
 ref = "src/babregen/ui/server.py"

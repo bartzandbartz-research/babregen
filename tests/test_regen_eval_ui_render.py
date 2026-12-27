@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from babregen.decide import words
 from babregen.ui.render import ask_html, panel_html, talk_html
 
 pytestmark = pytest.mark.regen
@@ -192,24 +193,14 @@ def test_the_marks_of_a_text_are_rendered_and_names_are_links():
     assert "PAR-1 is the first intent item of the unit calc" in panel
 
 
-def test_what_failed_and_the_records_fold_into_groups():
+def test_what_failed_is_one_line_each_and_no_record_is_open():
     row = {
         "name": "test_add",
         "cases": ["1", "2"],
         "line": "wrong value: expected <2>, got 3",
         "test": "tests/t.py:5",
-        "code": "    5  def test_add():",
-        "pytest": "E assert 3 == 2",
-        "rebuild": "regen/runs/a/calc-1.py:4",
     }
-    group = {
-        "id": "CAL-1",
-        "sentence": "Adds.",
-        "named": True,
-        "open": True,
-        "rows": [row],
-    }
-    failed = {"title": "What failed", "kind": "failed", "said": "s", "start": "t"}
+    failed = {"title": "What failed", "kind": "failed", "said": "s"}
     records = {
         "title": "The records",
         "kind": "bundle",
@@ -227,16 +218,50 @@ def test_what_failed_and_the_records_fold_into_groups():
         ],
     }
     same = {"short": "s", "text": "s"}
-    made = question(evidence=[failed | same | {"groups": [group]}, records | same])
+    groups = [{"rows": [row]}, {"rows": [row]}]
+    made = question(evidence=[failed | same | {"groups": groups}, records | same])
     html = panel_html({"decision": made}, 0.0)
-    assert '<details class="group" open>' in html and '<details class="row">' in html
-    assert "the advice names it" in html and "2 cases: 1, 2" in html
-    assert "expected &lt;2&gt;" in html and 'data-at="regen/runs/a/calc-1.py:4"' in html
+    assert html.count("2 cases: 1, 2") == 1 and 'data-at="tests/t.py:5"' in html
+    assert "expected &lt;2&gt;" in html and "<details open" not in html
     assert (
         "Purpose" in html
         and "Adds <code>a</code>." in html
         and 'data-at="r.md"' in html
     )
+
+
+def test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence():
+    rows = [
+        ["The test expected", "a sum", "tests/t.py:5", "test_add"],
+        ["The records say", "CAL-1: Adds.", "r.md:3", "open the item"],
+    ]
+    facts = {"title": "Three facts", "kind": "facts", "rows": rows}
+    behind = {"title": "Behind", "kind": "code", "text": "x = 1", "more": True}
+    made = question(
+        evidence=[facts, behind],
+        steps=words.STEPS,
+        unit="pkg.calc",
+        ids=["CAL-1"],
+        advice={"answer": "model-gap", "reason": "One. Two. Three."},
+        answered=[{"id": "coding-x", "said": "calc: Model gap"}],
+    )
+    assert panel_html({"decision": made}, 0.0) == ""
+    html = ask_html({"decision": made}, 1, 0.0)
+    assert html.index("a sum") < html.index("The model thinks: Model gap.")
+    assert "Three." not in html and '<div class="step" hidden>' in html
+    for verdict in ("record-gap", "model-gap", "overstrict-evaluation", "undecided"):
+        assert f'data-choice="{verdict}"' in html
+    assert (
+        "<summary>Show the evidence</summary>" in html and "<details open" not in html
+    )
+    assert html.index("x = 1") > html.index("Show the evidence")
+    assert "Change this answer: calc: Model gap" in html
+
+
+def test_the_second_part_folds_what_was_said_before():
+    lines = ["Hello.", "Question 1 of 1. Your answer: Harmless change.", "Part 2: now."]
+    html = talk_html(lines)
+    assert "1 answers are stored" in html and html.endswith("Part 2: now.</p></div>")
 
 
 def test_the_window_shows_the_answers_their_trust_and_the_wait():

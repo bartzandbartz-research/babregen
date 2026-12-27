@@ -91,14 +91,19 @@ decisions = ["account-in-place-of-the-report"]
 id = "ACCOUNT-9"
 scope = "closing"
 invariant = """
-The closing statement says how many rebuilds were accepted, lists each answer that asks for a
-change with its place, the file to change and what became of its suggestion, counts the answers
-that ask for nothing, and says to run babregen again. It says that nothing is left only if the
-list is empty. The account, the walk and the page say the same statement."""
+
+The closing statement says how many rebuilds were accepted, lists what the answers ask to do with
+its place, the file to change and what became of its suggestion, one entry for all answers that
+ask for the same, counts the answers that ask for nothing, and says to run babregen again. It says
+that nothing is left only if the list is empty. The account, the walk and the page say the same
+statement."""
 reason = """
-A person who has judged a study must see what to do next in one place."""
+
+A person who has judged a study must see what to do next in one place, and the same sentence four
+times over hides it."""
 evaluations = [
     "test_the_account_has_the_numbers_of_the_files",
+    "test_the_closing_statement_says_each_thing_to_do_once",
 ]
 decisions = ["account-in-place-of-the-report"]
 

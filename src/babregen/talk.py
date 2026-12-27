@@ -32,6 +32,7 @@ from babregen.walk import (
     ids_said,
     progress_said,
     second_said,
+    thinks_said,
 )
 
 __all__ = ["Terminal"]
@@ -66,7 +67,8 @@ def _whole(decision: dict[str, object]) -> list[dict]:
     return [
         piece
         for piece in decision.get("evidence", [])  # type: ignore[attr-defined]
-        if piece.get("unfold") and piece.get("short") != piece["text"]
+        if piece.get("more")
+        or (piece.get("unfold") and piece.get("short") != piece["text"])
     ]
 
 
@@ -205,21 +207,23 @@ class Terminal:
         if status := decision.get("status"):
             self._print(f"-- {status} --")
         self._print(_wrapped(number + str(decision["question"])))
-        if "advice" in decision:
+        coding = bool(decision.get("steps"))
+        if "advice" in decision and not coding:
             self._print()
             self._print(_short(advice_said(decision["advice"]), 5))  # type: ignore[arg-type]
-        if second := decision.get("second"):
+        if (second := decision.get("second")) and not coding:
             said = second_said(second, decision.get("differ"))  # type: ignore[arg-type]
             self._print(_short(said, 6))
         width = shutil.get_terminal_size().columns - 4
         if decision.get("evidence"):
             self._print()
-        if said := ids_said(decision):
+        if (said := ids_said(decision)) and not decision.get("steps"):
             self._print(_wrapped(said))
         for piece in decision.get("evidence", []):  # type: ignore[attr-defined]
-            if piece.get("inline"):
-                line = f"{piece['title']}: {piece['text']}"
-                self._print(line if len(line) <= width else line[: width - 1] + "…")
+            if piece.get("more"):
+                continue
+            if piece.get("kind") == "facts":
+                self._print(_wrapped(piece["short"]))
                 continue
             where = f" ({piece['file']})" if piece.get("file") else ""
             self._print(f"{piece['title']}{where}:")
@@ -237,6 +241,12 @@ class Terminal:
         for piece in decision.get("whole", []):  # type: ignore[attr-defined]
             if piece.get("against") and piece.get("path"):
                 self._print(COMPARE_LINE.format(piece["against"], piece["path"]))
+        steps: list = decision.get("steps") or []  # type: ignore[assignment]
+        if steps:
+            if said := thinks_said(decision):
+                self._print()
+                self._print(_wrapped(said))
+            options = self._step(steps[0], options)
         self._choices(options)
         if _whole(decision):
             self._print(SHOW_WHOLE)
@@ -250,6 +260,18 @@ class Terminal:
                 self.trusted = True
                 self._print(_wrapped(TRUST_SAID))
         return self._wait(decision, options)
+
+    def _step(self, step: tuple, options: list[dict]) -> list[dict]:
+        """Ask one yes or no question: its choices in place of the verdicts."""
+        self._print()
+        self._print(_wrapped(step[0]))
+        return self._step_options(step, options)
+
+    def _step_options(self, step: tuple, options: list[dict]) -> list[dict]:
+        _, yes, no = step
+        verdicts = {yes or "next": "yes", no: "no", "undecided": "I cannot tell"}
+        extras = [o for o in options if o["key"] in ("again", "case") and not yes]
+        return [{"key": k, "label": v} for k, v in verdicts.items()] + extras
 
     def _wait(self, decision: dict[str, object], options: list[dict]) -> Answer | None:
         """Read the answer, and call the person if it takes long."""
@@ -279,6 +301,10 @@ class Terminal:
 
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))
+        steps: list = decision.get("steps") or []  # type: ignore[assignment]
+        offered, options = options, (
+            self._step_options(steps[0], options) if steps else options
+        )
         while True:
             line = self.read("> ").strip()
             asking = line.startswith("?") and "window" in decision
@@ -308,6 +334,14 @@ class Terminal:
                 break
             self._print("Type a number from the list above, then press return.")
         keys = tuple(dict.fromkeys(options[int(t) - 1]["key"] for t in typed))
+        if keys[0] == "next":
+            options = self._step(steps[1], offered)
+            self._choices(options)
+            steps = steps[1:]
+            return self._answer(decision | {"steps": steps}, offered)
+        if steps and keys[0] not in ("again", "case"):
+            why = self.read("Why? One line, or just press return: ").strip()
+            return Answer(keys[0], why, keys)
         answer = Answer(keys[0], "", keys)
         while check(
             decision, answer
