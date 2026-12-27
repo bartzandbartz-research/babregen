@@ -43,6 +43,7 @@ __all__ = ["Page", "detach", "run"]
 _SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGUSR1)
 _STOP = "stop"
 _DONE = "The study is complete"  # the status of the walk then
+_KEEPS = (_DONE, "The model is made ready", "The model writes suggestions")
 
 
 class Page:
@@ -158,10 +159,11 @@ class Page:
 
     def show(self, state: dict[str, object]) -> None:
         """Take the state and add its headline to the conversation if it is new."""
+        status = str(state.get("status", ""))
         with self._lock:
-            old = self._state.get("account") if state.get("status") == _DONE else None
+            old = self._state.get("account") if status.startswith(_KEEPS) else None
             self._state = dict(state) | {"account": state.get("account") or old}
-        self._stands(str(state.get("status", "")))
+        self._stands(status)
         if (state.get("running") or {}).get("what") != "question":  # type: ignore[attr-defined]
             self._say(str(state["headline"]), once=True)
 

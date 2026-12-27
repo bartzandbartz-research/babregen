@@ -466,7 +466,8 @@ commit and only if the check finds nothing new; the others change no file. Where
 model cannot be held, the walk suggests nothing and says so. The model is asked for a suggestion
 with short reasoning. The question about a suggestion shows, beside the suggestion, the answer of
 the person that it follows with its reason, the sentence of the records and, for a test, the
-code with the changes that no test noticed."""
+code with the changes that no test noticed. While a suggestion is written the progress says
+which one it is."""
 reason = """
 A person must see what would change before it changes, and take each change back on its own.
 With long reasoning one suggestion of a walked study took 13 minutes and was cut off at the

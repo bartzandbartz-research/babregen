@@ -2043,7 +2043,8 @@ class _Walk:
         self.tell(
             f"Suggestion {done + 1} of {done + len(items)}: {what} for "
             f"{short_name(str(decision['unit']))}.",
-            running={"what": "advice", "started": utc_now()},
+            running={"what": "advice", "started": utc_now()}
+            | {"doing": f"The model writes suggestion {done + 1}"},
         )
         answered = stored.decisions.get(f"say-{item['id']}", {})
         sessions: list[Session] = []

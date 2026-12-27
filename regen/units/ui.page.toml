@@ -41,7 +41,8 @@ invariant = """
 A closed tab changes nothing. Stop babregen and SIGHUP during a rebuild record it as
 interrupted. A second start while the program runs opens its page, and a start after its end
 takes the same port and token, asks the same question and asks the model for no advice that it
-has. When a study is complete the page shows one button Finish, says that it stops babregen and
+has. The account stays in the panel while the model is made ready and writes its suggestions.
+When a study is complete the page shows one button Finish, says that it stops babregen and
 how to come back, and keeps the button that stops babregen; at another end of the walk it
 offers to go on or to stop."""
 reason = """

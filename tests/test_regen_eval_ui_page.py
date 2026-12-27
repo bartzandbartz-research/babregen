@@ -251,6 +251,15 @@ def test_the_terminal_of_the_page_is_a_short_log(tmp_path):
     )
     view.show({"headline": "What is left.", "status": "The study is complete"})
     assert view.snapshot()[0]["account"] == {"text": "t"}
+    # the account stays beside the conversation while the suggestions are written
+    for status in ("The model is made ready", "The model writes suggestions: 1 of 4"):
+        view.show({"headline": status, "status": status})
+        assert view.snapshot()[0]["account"] == {"text": "t"}
+    view.show({"headline": "b", "status": "Rebuilds run"})
+    assert view.snapshot()[0]["account"] is None
+    view.show(
+        {"headline": "a", "status": "The study is complete", "account": {"text": "t"}}
+    )
     end = page._end("done")
     assert end["finish"] and [o["label"] for o in end["options"]] == ["Finish"]
     assert (

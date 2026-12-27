@@ -17,10 +17,8 @@
 * { box-sizing: border-box; }
 
 body {
-  margin: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
+  margin: 0; height: 100vh;
+  display: flex; flex-direction: column;
   background: var(--back);
   color: var(--text);
   font: 16px/1.5 system-ui, sans-serif;

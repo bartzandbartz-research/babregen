@@ -85,6 +85,7 @@ class Person:
         self.lines: list[str] = []
         self.asked: list[dict] = []
         self.opened: list = []
+        self.doing: list[str] = []  # what the progress line names, where it does
 
     def open(self, path, line=0):
         self.opened.append(path)
@@ -98,6 +99,8 @@ class Person:
     def show(self, state):
         said = state.get("account")
         self.lines.append(state["headline"] + (f"\n{said['text']}" if said else ""))
+        if doing := (state.get("running") or {}).get("doing"):
+            self.doing.append(doing)
 
     def ask(self, decision):
         self.asked.append(decision)
@@ -896,6 +899,8 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     assert not [f for f in run_checks(load_spec(root)) if f.level == "error"]
     said = (root / "regen/runs/study/account.md").read_text()
     assert "A model wrote 2 suggestions for your answers. You accepted 2" in said
+    wrote = [x for x in person.doing if x.startswith("The model writes suggestion")]
+    assert wrote == ["The model writes suggestion 1", "The model writes suggestion 2"]
     # a count of zero is left out
     assert "did not accept" not in said and "did not pass the check" not in said
     assert said.count("Suggestion: accepted and committed as ") == 2
