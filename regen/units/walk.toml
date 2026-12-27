@@ -390,6 +390,20 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "WALK-26"
+scope = "walk, ids_said"
+invariant = """
+The texts of the suggestions say what is true for them: a dropped suggestion says why, an answer
+about a suggestion offers no way back that the page and the terminal lack, the intent item that
+is explained is the one of the suggestion, and the time of suggestions comes from those of the
+study that were measured, else five minutes each."""
+reason = """
+With a real model the estimate was less than half of the measured time and the explained item
+was another one."""
+evaluations = ["test_a_suggestion_that_is_not_accepted_changes_no_file"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/ui/page.py"
 kind = "code"

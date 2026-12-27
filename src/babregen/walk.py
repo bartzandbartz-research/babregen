@@ -329,6 +329,12 @@ def change(root: Path, ident: str) -> None:
     remove_answer(root / load_ui(root).study_dir, ident)
 
 
+def _suggest_minutes(stored: Answers) -> int:
+    """The minutes that a suggestion took in this study, 5 before the first one."""
+    took = [float(b.get("seconds", 0)) for b in stored.suggested]  # type: ignore[arg-type]
+    return max(round(sum(took) / len(took) / 60), 1) if took else 5
+
+
 def _one_sentence(
     stored: Answers,
     decision: Mapping[str, object],
@@ -475,8 +481,9 @@ def ids_said(decision: Mapping) -> str:
     """
     if not (ids := decision.get("ids")):
         return ""
+    named = decision.get("explain")  # the item that a suggestion is for
     return (
-        f"{ids[0]} is the first intent item of the unit "
+        f"{named or ids[0]} is {'an' if named else 'the first'} intent item of the unit "
         f"{short_name(str(decision['unit']))}: one sentence of the records that says what "
         "the code must do."
     )
@@ -1872,7 +1879,8 @@ class _Walk:
         of = f"{count_} of your answers" if count_ > 1 else "one of your answers"
         options = _numbered(
             f"go on: let the model suggest a change for {of} (about "
-            f"{_count(count_ * _minutes(read_answers(study)), 'minute')}, you need not "
+            f"{_count(count_ * _suggest_minutes(read_answers(study)), 'minute')}, "
+            "you need not "
             "wait)",
             "open the account in the editor",
             "stop here",
@@ -2046,8 +2054,9 @@ class _Walk:
         )
         if block["problem"]:
             self.tell(
-                f"No suggestion for this answer passed my check ({block['problem']}), "
-                "so I do not ask you about one. The account lists it as open."
+                "No suggestion for this answer passed my check. The reason is: "
+                f"{block['problem']}. I do not ask you about one, and the account lists "
+                "it as open."
             )
         if len(items) == 1:
             self.commit_answers(
@@ -2066,7 +2075,7 @@ class _Walk:
         asked_of = [b for b in stored.latest if not b["problem"]]
         number = len(asked_of) - len(self.found.items) + 1
         self.status = f"Suggestions are judged: {number - 1} of {len(asked_of)}"
-        asked = self._suggested(block, number, len(asked_of), _minutes(stored))
+        asked = self._suggested(block, number, len(asked_of), _suggest_minutes(stored))
         while (answer := self.ask(asked)) and answer.choice == "case":
             pieces = [f"{p['title']}:\n{p['text']}" for p in asked["evidence"]]  # type: ignore[attr-defined]
             self._write_case(asked, pieces)
@@ -2080,17 +2089,13 @@ class _Walk:
             "members": [block["for"]],
         }
         kept = f"{ui.study_dir}/{ANSWERS}"
-        undo = (
-            f'to change your answer, delete the block with id "{block["id"]}" there, '
-            "and babregen asks you again."
-        )
         if answer.choice == "another":
             self._decide(item, "another", answer.reason)
             self.tell("The model writes another one.")
             return True
         if answer.choice == "leave":
             self._decide(item, "leave", answer.reason)
-            self.tell(f"Left out, and nothing was changed. Noted in {kept}; {undo}")
+            self.tell(f"Left out, and nothing was changed. Noted in {kept}.")
         else:
             self.commit_answers(said="")
             paths, problem = suggest.apply(spec, block)
@@ -2098,7 +2103,7 @@ class _Walk:
                 self._decide(item, "not applied", answer.reason)
                 self.tell(
                     f"I could not apply it: {problem}. Your files are as before. Noted "
-                    f"in {kept}; {undo}"
+                    f"in {kept}."
                 )
             else:
                 self._decide(item, "accept", answer.reason)
@@ -2192,6 +2197,7 @@ class _Walk:
         return _question(str(block["id"]), "suggestions", "\n".join(said), options) | {
             "unit": unit,
             "ids": [i.id for i in self.found.spec.units[unit].intent],  # type: ignore[union-attr]
+            "explain": intent,
             "needs_reason": True,
             "evidence": suggest.shown(block),
         }
