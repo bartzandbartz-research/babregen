@@ -1167,6 +1167,12 @@ class _Walk:
             ["Stopping rule", rule],
             ["Time limit", _count(limits.hours, "hour") + each],
         ]
+        if plan.follows:
+            twice = (
+                "each unit is rebuilt twice with each seed: from its records before "
+                f"your changes (study {plan.follows.study}) and from its records now"
+            )
+            table.insert(1, ["Compares", twice])
         if split:
             table.append(["Machines", f"{plan.machines}, this one is number 1"])
         if models:

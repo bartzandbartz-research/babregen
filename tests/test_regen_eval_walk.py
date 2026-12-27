@@ -1208,6 +1208,10 @@ def test_a_follow_up_keeps_the_machines_and_splits_both_arms(tmp_path, model):
     assert walk(first, person) == "share", person.lines[-3:]
     ui = load_ui(first)
     assert (ui.study, ui.plan.machines) == ("study-2", 2)
+    # the plan says what a follow-up study compares; that of a first study does not
+    (asked,) = [q for q in person.asked if q["id"] == "plan"]
+    assert dict(asked["plan"])["Compares"].startswith("each unit is rebuilt twice")
+    assert "(study study) and from its records now" in dict(asked["plan"])["Compares"]
 
     def runs(root):
         return sorted(p.name for p in (root / "regen/runs/study-2").glob("*-try*"))
