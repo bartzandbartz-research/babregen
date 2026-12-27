@@ -1874,13 +1874,18 @@ class _Walk:
         if follow.ui is None:
             return False
         options = _numbered("propose this study", "not now")
+        options[0]["hint"] = (
+            "It shows whether your accepted changes help: the model rebuilds the units "
+            "from the records before and after them. I show you its plan first, with "
+            "the units, the seeds and the time. Nothing runs before you agree to it."
+        )
         options[1]["hint"] = f"You can {self.view.go_on} later to be asked again."
         # the page offers Finish only where nothing is asked
         self.status = "A follow-up study is offered"
         # what the study is for stands in the closing statement above
         asked = _question(
             "follow", "done", "Shall I propose the follow-up study now?", options
-        )
+        ) | {"focus": True}
         answer = self.ask(asked)
         if answer is None or answer.choice != "1":
             self.status = "The study is complete"

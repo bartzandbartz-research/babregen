@@ -1154,6 +1154,9 @@ def test_a_run_from_the_old_records_is_judged_by_the_new_evaluations(tmp_path, m
     walk(root, person)
     (offer,) = [q for q in person.asked if q["id"] == "follow"]
     assert offer["question"] == "Shall I propose the follow-up study now?"
+    # the question is on top and says what the first answer starts
+    assert offer["focus"] is True
+    assert "Nothing runs before you agree to it." in offer["options"][0]["hint"]
     # the offer stands once, in the one closing statement
     (told,) = [x for x in person.lines if x.startswith("The study is complete: ")][:1]
     assert "- Follow-up study: You accepted 1 change." in told

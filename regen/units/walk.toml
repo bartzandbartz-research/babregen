@@ -363,8 +363,10 @@ id = "WALK-24"
 scope = "walk"
 invariant = """
 At the end of a study the walk offers the follow-up study that freeze.follow_up gives, and again
-at each start until it exists. What the study is for stands in the one closing statement, and the
-question only asks whether to propose it. That choice leads to the question about the plan. A
+at each start until it exists. What the study is for stands in the one closing statement. The
+question asks whether to propose it, stands on top, and says under its first answer what the
+study shows and that nothing runs before the plan is agreed. That choice leads to the question
+about the plan. A
 run of the bundle before is built from the commit of plan.follows."""
 reason = """
 The changes of a study show their worth only in a second study, and a person who does not know
