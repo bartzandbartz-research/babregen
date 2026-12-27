@@ -1,0 +1,12 @@
+{
+  "hash": "7cfb1245ca5fcd64a25fd137e137e3f2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.thinks_said\n---\n\n\n\n```python\nwalk.thinks_said(decision)\n```\n\nThe advice on a failed rebuild in one line: the verdict and at most two sentences\nof the reason, and what a second answer adds to it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                 | Description                                                                                 | Default    |\n|----------|--------------------------------------|---------------------------------------------------------------------------------------------|------------|\n| decision | [Mapping](`collections.abc.Mapping`) | The question, with ``advice`` and, if the model was asked twice, ``second`` and ``differ``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                        |\n|--------|--------------|----------------------------------------------------|\n| str    | [str](`str`) | The line, ``\"\"`` for a question without an advice. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#6bba667c .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import thinks_said\n\nadvice = {\"answer\": \"model-gap\", \"reason\": \"It is. It was. It will.\"}\nprint(thinks_said({\"advice\": advice}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nThe model thinks: Model gap. It is. It was.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.thinks_said_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
