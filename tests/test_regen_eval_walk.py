@@ -35,6 +35,7 @@ from walk_project import (
 )
 
 from babregen import load_spec, run_checks, state
+from babregen.decide import words
 from babregen.desk import stop_like_ctrl_c
 from babregen.drivers import lms
 from babregen.limits import Limits
@@ -667,11 +668,13 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
         hints = {o["key"]: o["hint"] for o in question["options"]}
         assert all(hints.values()) and {"undecided", "case", "again"} <= set(hints)
     assert "model suggest such a test" in gate["options"][0]["hint"]
-    answers = [dict(answers) for _, answers in coding["steps"]]
-    assert answers == [
-        {"Yes": "", "No": "record-gap"},
-        {"Yes": "overstrict-evaluation", "No": "model-gap"},
-    ]
+    asked, answers, guide = coding["steps"]
+    assert asked == "Which verdict fits?" and len(guide) == 3
+    assert [key for _, key in answers] == [t.name for t in words.CATEGORIES]
+    assert all(
+        label.startswith(f"{t.choice}: ")
+        for (label, _), t in zip(answers, words.CATEGORIES)
+    )
     assert gate["needs_reason"] and not coding["needs_reason"]
 
 

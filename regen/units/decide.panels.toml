@@ -54,8 +54,9 @@ invariant = """
 A failed rebuild is told in a few facts. Where the rebuilt module raised an error at a line that
 is no raise statement, they are the error with that line, the number of tests that it stopped,
 that a NameError, SyntaxError, ImportError, IndentationError or UnboundLocalError is a mistake in
-the code itself, and the ids of the intent items whose scope names the function of the line, if
-any; no test and no item of a test is told. Else they are what the test that failed first
+the code itself, and the ids of the intent items whose scope names the function of the line and
+whose invariant names a word of the line (all of that function if none does), if any; no test and
+no item of a test is told, and the passage of the rebuild stands before that of the test. Else they are what the test that failed first
 expected, what the rebuild did with the number of further failed checks, and the whole invariant
 of the first intent item that names that evaluation, or that no item says anything about it.
 Names, lines and items are links, and the lines around them are passages behind the facts."""

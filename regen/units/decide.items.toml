@@ -28,7 +28,9 @@ of the place and each change, and one question for each change of a place that w
 by one. coding_items gives one question for each of the three kinds of failure of a unit that have the
 most runs, the kind with the most first, shows the run with the
 smallest seed in a few facts, with
-behind them the passages of test and rebuild, what failed, the records and the whole rebuild, and
+behind them the passages of test and rebuild, the intent items closest to the failure (those
+that the facts name, else those whose evaluations failed), what failed, the records and the whole
+rebuild, and
 says how many runs the case stands for; the kinds are counted over all models,
 and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run
 directories and no plan. An item holds under material the whole texts that a model reads: the

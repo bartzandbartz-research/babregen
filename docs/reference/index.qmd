@@ -347,7 +347,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
 | [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The verdicts on a failed rebuild: what an advice can say. |
 | [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failed rebuild: a verdict, or ``undecided``. |
-| [decide.words.STEPS](decide.words.STEPS.qmd#babregen.decide.words.STEPS) | The questions about a failed rebuild, one after another, for a failed ``check`` and for |
+| [decide.words.STEPS](decide.words.STEPS.qmd#babregen.decide.words.STEPS) | The question about a failed rebuild, for a failed ``check`` and for a ``crash`` of the |
 | [decide.words.FOLLOWS](decide.words.FOLLOWS.qmd#babregen.decide.words.FOLLOWS) | What follows from each verdict on a failed rebuild. |
 | [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what an advice can say. |
 | [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``undecided``. |

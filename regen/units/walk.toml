@@ -236,8 +236,8 @@ Cannot decide, those of a coding Record gap, Model gap, Overstrict evaluation an
 the same labels stand in the advice, the account and the documentation. Each has a hint that says
 what the choice means; a hint of the gate also says which of the code, the records and the
 evaluations to compare and what babregen does with it, with one example for a verdict. A coding
-is asked by yes or no questions that lead to these verdicts, with the choice that the person
-cannot tell."""
+is asked in one question whose choices are these verdicts, with three lines that say where to
+look to decide."""
 reason = """
 
 A person who is new to the method cannot choose between words that are not explained where

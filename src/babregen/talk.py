@@ -246,7 +246,9 @@ class Terminal:
             if said := thinks_said(decision):
                 self._print()
                 self._print(_wrapped(said))
-            options = self._step(steps[0], options)
+            self._print()
+            self._print(_wrapped(steps[0]))
+            options = self._step_options(steps, options)
         self._choices(options)
         if _whole(decision):
             self._print(SHOW_WHOLE)
@@ -261,16 +263,11 @@ class Terminal:
                 self._print(_wrapped(TRUST_SAID))
         return self._wait(decision, options)
 
-    def _step(self, step: tuple, options: list[dict]) -> list[dict]:
-        """Ask one question about a failure: its answers in place of the verdicts."""
-        self._print()
-        self._print(_wrapped(step[0]))
-        return self._step_options(step, options)
-
     def _step_options(self, step: tuple, options: list[dict]) -> list[dict]:
-        verdicts = (*step[1], ("I cannot tell", "undecided"))
+        """The verdicts on a failure with what each means there."""
+        verdicts = (*step[1], ("Cannot decide", "undecided"))
         extras = [o for o in options if o["key"] in ("again", "case")]
-        return [{"key": k or "next", "label": v} for v, k in verdicts] + extras
+        return [{"key": k, "label": v} for v, k in verdicts] + extras
 
     def _wait(self, decision: dict[str, object], options: list[dict]) -> Answer | None:
         """Read the answer, and call the person if it takes long."""
@@ -301,9 +298,7 @@ class Terminal:
     def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
         multiple = bool(decision.get("multiple"))
         steps: list = decision.get("steps") or []  # type: ignore[assignment]
-        offered, options = options, (
-            self._step_options(steps[0], options) if steps else options
-        )
+        options = self._step_options(steps, options) if steps else options
         while True:
             line = self.read("> ").strip()
             asking = line.startswith("?") and "window" in decision
@@ -333,11 +328,6 @@ class Terminal:
                 break
             self._print("Type a number from the list above, then press return.")
         keys = tuple(dict.fromkeys(options[int(t) - 1]["key"] for t in typed))
-        if keys[0] == "next":
-            options = self._step(steps[1], offered)
-            self._choices(options)
-            steps = steps[1:]
-            return self._answer(decision | {"steps": steps}, offered)
         if steps and keys[0] not in ("again", "case"):
             why = self.read("Why? One line, or just press return: ").strip()
             return Answer(keys[0], why, keys)

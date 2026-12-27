@@ -2,6 +2,6 @@
 
 `decide.words.STEPS`
 
-The questions about a failed rebuild, one after another, for a failed ``check`` and for
-a ``crash`` of the rebuild: each with its answers and their verdicts (``""`` leads to the
-next question). "I cannot tell" is offered beside them.
+The question about a failed rebuild, for a failed ``check`` and for a ``crash`` of the
+rebuild: the three verdicts with what each means there, and where to look, in this
+order, to decide. "Cannot decide" is offered beside the verdicts.

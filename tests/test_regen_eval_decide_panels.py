@@ -107,7 +107,7 @@ def test_the_records_are_the_whole_bundle_as_sections():
     ]
     one, two = sections["Intent"]["entries"]
     assert one["fields"] == [["invariant", "Adds."]] and one["at"] == "r.md:5"
-    assert not one["open"] and not two["open"]
+    assert not one["open"] and two["open"]  # the item whose evaluations failed
     assert two["mark"] == "its evaluations failed"
     contract = sections["Public contract"]
     assert contract["mark"] == "named by the advice" and contract["open"]
@@ -167,7 +167,8 @@ def test_the_first_failure_is_told_in_three_facts_with_its_two_passages(
     case = runs.read_run(root / "regen/runs/study" / name)
     listed = panels.what_failed(spec, UNIT, case)
     records = {"sections": [], "path": "r.md"}
-    facts, test, rebuild = panels.facts(spec, UNIT, case, listed, records)
+    facts, *parts = panels.facts(spec, UNIT, case, listed, records)
+    test, rebuild = parts[:: -1 if facts["crash"] else 1]  # a crash: the rebuild first
     told = {label: text for label, text, *_ in facts["rows"]}
     item = spec.units[UNIT].intent[0]
     assert facts["crash"] == (not expected)
@@ -175,7 +176,7 @@ def test_the_first_failure_is_told_in_three_facts_with_its_two_passages(
         assert told["The rebuild stopped"] == "TypeError: no, at line 2: `return a - b`"
         assert told[""] == "So 1 test could not check anything."
         assert "The test expected" not in told
-        assert told["The records say"] == f"These items are about `add`: {item.id}."
+        assert told["The records say"] == f"The items closest to this line: {item.id}."
         assert " ".join(item.invariant.split()) not in facts["text"]
     else:
         assert told["The test expected"] == expected

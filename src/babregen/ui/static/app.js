@@ -38,10 +38,9 @@ async function answer(choice, reason, picked) {
 
 part("ask").addEventListener("click", (event) => {
   if (event.target.closest("button[data-hush]")) send("hush", {});
-  const button = event.target.closest("button[data-choice], button[data-several], button[data-change], button[data-next]");
+  const button = event.target.closest("button[data-choice], button[data-several], button[data-change]");
   if (!button) return;
-  if (button.dataset.next) part("ask").querySelectorAll(".step").forEach((s) => (s.hidden = !s.hidden));
-  else if (button.dataset.change) {
+  if (button.dataset.change) {
     answer("change", "", [button.dataset.change]);
   } else if (button.dataset.several) {
     const picked = [...part("ask").querySelectorAll("input:checked")].map((b) => b.value);

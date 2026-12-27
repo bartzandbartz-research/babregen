@@ -230,7 +230,7 @@ def test_what_failed_is_one_line_each_and_no_record_is_open():
     )
 
 
-def test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence():
+def test_a_failed_rebuild_shows_three_facts_one_question_and_the_evidence_beside():
     rows = [
         ["The test expected", "a sum", "tests/t.py:5", "test_add"],
         ["The records say", "CAL-1: Adds.", "r.md:3", "open the item"],
@@ -245,23 +245,30 @@ def test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence():
         advice={"answer": "model-gap", "reason": "One. Two. Three."},
         answered=[{"id": "coding-x", "said": "calc: Model gap"}],
     )
-    assert panel_html({"decision": made}, 0.0) == ""
+    beside = panel_html({"decision": made}, 0.0)
+    assert "x = 1" in beside and "a sum" not in beside
+    assert beside.index("Look here, in this order") < beside.index("x = 1")
+    assert "<li>The test: read its marked line." in beside
+    assert beside.index("x = 1") < beside.index("<summary>More: all failed checks")
     html = ask_html({"decision": made}, 1, 0.0)
+    assert "x = 1" not in html
     assert html.index("a sum") < html.index("The model thinks: Model gap.")
-    assert "Three." not in html and '<div class="step" hidden>' in html
-    for verdict in ("record-gap", "model-gap", "overstrict-evaluation", "undecided"):
-        assert f'data-choice="{verdict}"' in html
-    assert (
-        "<summary>Show the evidence</summary>" in html and "<details open" not in html
-    )
-    assert html.index("x = 1") > html.index("Show the evidence")
+    assert "Three." not in html and "data-next" not in html
+    for label, verdict in (
+        ("Record gap", "record-gap"),
+        ("Model gap", "model-gap"),
+        ("Overstrict evaluation", "overstrict-evaluation"),
+        ("Cannot decide", "undecided"),
+    ):
+        assert f'data-choice="{verdict}"><b>{label}</b>' in html
+    assert "<b>Model gap</b>: The records say it" in html
     assert "Change this answer: calc: Model gap" in html
 
 
 def test_the_second_part_folds_what_was_said_before():
     lines = ["Hello.", "Question 1 of 1. Your answer: Harmless change.", "Part 2: now."]
     html = talk_html(lines)
-    assert "1 answers are stored" in html and html.endswith("Part 2: now.</p></div>")
+    assert "What was said before" in html and html.endswith("Part 2: now.</p></div>")
 
 
 def test_the_window_shows_the_answers_their_trust_and_the_wait():
@@ -292,7 +299,7 @@ def test_the_window_shows_the_answers_their_trust_and_the_wait():
     assert "Ask the model" not in ask_html({"decision": question()}, 1, 0.0)
 
 
-def test_a_crash_has_one_question_and_no_yes_or_no():
+def test_a_crash_has_one_question_with_the_same_three_verdicts():
     rows = [
         ["The rebuild stopped", "NameError: i", "r.py:2", "open it"],
         ["", "So 2 tests.", "", ""],
@@ -300,11 +307,12 @@ def test_a_crash_has_one_question_and_no_yes_or_no():
     facts = {"title": "The facts", "kind": "facts", "rows": rows}
     made = question(evidence=[facts], steps=words.STEPS["crash"], unit="p.c", ids=[])
     html = ask_html({"decision": made}, 1, 0.0)
-    assert html.count('class="step"') == 1 and "data-next" not in html
+    assert "Which verdict fits this error?" in html
     for label, verdict in (
-        ("A mistake of the model", "model-gap"),
-        ("The records led to it", "record-gap"),
-        ("I cannot tell", "undecided"),
+        ("Model gap", "model-gap"),
+        ("Record gap", "record-gap"),
+        ("Overstrict evaluation", "overstrict-evaluation"),
+        ("Cannot decide", "undecided"),
     ):
-        assert f'data-choice="{verdict}">{label}<' in html
-    assert "overstrict-evaluation" not in html
+        assert f'data-choice="{verdict}"><b>{label}</b>' in html
+    assert "a programming mistake of the model" in html

@@ -81,30 +81,46 @@ CATEGORIES: tuple[Term, ...] = (
 )
 """The verdicts on a failed rebuild: what an advice can say."""
 
-STEPS: dict[str, tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = {
+_CRASH = (
+    ("Model gap", "The error is a programming mistake of the model.", "model-gap"),
+    ("Record gap", "The records led the model to the error.", "record-gap"),
+    (
+        "Overstrict evaluation",
+        "The test calls the rebuild in a way that the records do not allow.",
+        "overstrict-evaluation",
+    ),
+)
+STEPS: dict[str, tuple[str, tuple[tuple[str, str], ...], tuple[str, ...]]] = {
     "check": (
+        "Which verdict fits?",
+        tuple((f"{t.choice}: {t.hint}", t.name) for t in CATEGORIES),
         (
-            "Do the records say clearly what the test expected?",
-            (("Yes", ""), ("No", "record-gap")),
-        ),
-        (
-            "Did the rebuild do what the records say?",
-            (("Yes", "overstrict-evaluation"), ("No", "model-gap")),
+            "The test: read its marked line. This is what the test expects.",
+            "The rebuild: read its marked line. This is what the rebuild does.",
+            (
+                "The records: do they say clearly what the test expects? If not, it is "
+                "a Record gap. If they do, it is a Model gap. If the rebuild does what "
+                "they say and the test expects more, it is an Overstrict evaluation."
+            ),
         ),
     ),
     "crash": (
+        "Which verdict fits this error?",
+        tuple((f"{label}: {hint}", key) for label, hint, key in _CRASH),
         (
-            "Is this a programming mistake of the model, or did the records lead to it?",
+            "The rebuild: read its marked line. This is where it stopped.",
+            "The test: read its marked line. This call led to the error.",
             (
-                ("A mistake of the model", "model-gap"),
-                ("The records led to it", "record-gap"),
+                "The records: do they tell the model to write the line this way? Then "
+                "it is a Record gap. If not, it is a Model gap. If they do not allow "
+                "the call of the test, it is an Overstrict evaluation."
             ),
         ),
     ),
 }
-"""The questions about a failed rebuild, one after another, for a failed ``check`` and for
-a ``crash`` of the rebuild: each with its answers and their verdicts (``""`` leads to the
-next question). "I cannot tell" is offered beside them."""
+"""The question about a failed rebuild, for a failed ``check`` and for a ``crash`` of the
+rebuild: the three verdicts with what each means there, and where to look, in this
+order, to decide. "Cannot decide" is offered beside the verdicts."""
 
 FOLLOWS = {
     "record-gap": "babregen can suggest a sentence for your records, which you accept "

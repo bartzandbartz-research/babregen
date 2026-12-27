@@ -465,8 +465,9 @@ def facts(
         did += f" ({_many(more, 'more check')} failed too)"
     owner = next((i for i in spec.units[unit].intent if name in i.evaluations), None)
     entries = [e for s in records["sections"] for e in s.get("entries", ())]
-    said, item = "No intent item says anything about this.", ""
+    said, item, near = "No intent item says anything about this.", "", []
     if owner:
+        near = [owner.id]
         said = f"{owner.id}: {' '.join(owner.invariant.split())}"
         item = next((e["at"] for e in entries if e["name"] == owner.id), "")
     told = [
@@ -489,12 +490,16 @@ def facts(
         said = f"{message}, at line {number}: `{quoted}`"
         told = [["The rebuild stopped", said, at, "open it"], ["", so, "", ""]]
         held = node.name if candidate and node else ""
-        if about := [
-            i.id
+        about = [
+            i
             for i in spec.units[unit].intent
             if held and re.search(rf"\b{held}\b", i.scope)
-        ]:
-            said = f"These items are about `{held}`: {', '.join(about)}."
+        ]
+        names = set(re.findall(r"[A-Za-z_]\w{3,}", code))
+        close = [i for i in about if names & set(re.findall(r"\w+", i.invariant))]
+        near = [i.id for i in close or about]
+        if near:
+            said = f"The items closest to this line: {', '.join(near)}."
             told.append(["The records say", said, "", ""])
     shown = "\n".join(
         (f"{label}: {text}" if label else text)
@@ -503,7 +508,8 @@ def facts(
     )
     base = {"path": "", "file": "", "line": 0, "wrap": 6, "rows": told}
     piece = base | {"title": "The facts", "kind": "facts", "crash": bool(crashes)}
-    return [piece | {"short": shown, "text": shown}, *parts]
+    piece["items"] = near
+    return [piece | {"short": shown, "text": shown}, *parts[:: -1 if crashes else 1]]
 
 
 def failed_ids(spec: RegenSpec, unit: str, run: runs.Run) -> list[str]:
@@ -566,7 +572,8 @@ def records_panel(
         path: The file that an item is opened in, relative to the root.
         lines: The line of each intent item in that file, by its id.
         named: The first and last line of the bundle that the advice names.
-        failed: The ids of the intent items whose evaluations failed; they are marked.
+        failed: The ids of the intent items whose evaluations failed; they are marked
+            and open.
 
     Returns:
         dict[str, object]: The piece of kind ``bundle`` with ``sections``: ``name``,
@@ -623,6 +630,7 @@ def records_panel(
         for ident, first, last in intent:
             entry = part(ident, first + 1, last) | {"window": ""}
             if ident in failed:
+                entry["open"] = True
                 entry["mark"] = ", ".join(
                     filter(None, [entry["mark"], "its evaluations failed"])
                 )

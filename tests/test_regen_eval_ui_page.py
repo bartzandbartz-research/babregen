@@ -73,7 +73,7 @@ def test_the_page_and_the_terminal_are_one_walk(tmp_path, model, monkeypatch):
     assert drive(on_page, monkeypatch, answers) == 0
     in_terminal = study(tmp_path / "terminal")
     model.modules = [GOOD_CALC, BAD_CALC]
-    typed = iter(["1", "1", "no test adds", "1", "2", "it subtracts", "3"])
+    typed = iter(["1", "1", "no test adds", "2", "it subtracts", "3"])
     view = Terminal(lambda prompt: next(typed), io.StringIO(), True)
     assert walk(in_terminal, view) == "account"
     assert decisions(on_page) == decisions(in_terminal)

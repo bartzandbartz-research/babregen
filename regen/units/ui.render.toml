@@ -123,18 +123,22 @@ id = "RENDER-8"
 scope = "talk_html, panel_html, ask_html"
 invariant = """
 
-A failed rebuild stands alone on the page, without a panel: its facts with their links, the
-advice in one line, one question at a time with the choice that the person cannot tell,
-the further requests as links, and the evidence, the window for questions folded. A button takes
-the last answer back. In the second part of the judgements the conversation is folded but for its
-opening or its last sentence."""
+A failed rebuild has two columns, as a question of the gate has. Beside the conversation stand
+its facts with their links, the advice in one line, one question whose buttons are the three
+verdicts, each with what it means there, and Cannot decide, the further requests as links, and
+the window for questions folded. The panel says where to look, in three numbered lines that lead
+to the verdicts, and shows in that order the passages of rebuild and test and the intent items
+closest to the failure; what failed, all the records and the whole rebuild are in one fold. A
+button takes the last answer back. In the second part of the judgements the conversation is
+folded but for its opening or its last sentence."""
 reason = """
 
-The default view must fit on one screen and lead to the question; in a walked study a page with
-groups and open records did not."""
+The view must lead to the question and keep it in sight while the evidence is read; in walked
+studies a page with groups and open records did not, and one column with yes or no questions
+hid the verdicts and lost the question when the evidence was scrolled."""
 evaluations = [
-    "test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence",
-    "test_a_crash_has_one_question_and_no_yes_or_no",
+    "test_a_failed_rebuild_shows_three_facts_one_question_and_the_evidence_beside",
+    "test_a_crash_has_one_question_with_the_same_three_verdicts",
     "test_the_second_part_folds_what_was_said_before",
 ]
 decisions = ["walk-to-the-next-decision"]

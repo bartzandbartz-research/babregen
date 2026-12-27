@@ -66,7 +66,7 @@ def talk_html(lines: Sequence[str], find: Find = {}.get) -> str:
     if part is None:
         return "".join(blocks)
     cut = len(lines) - 1 if any("Your answer:" in x for x in lines[part:]) else part
-    said = f"{sum('Your answer:' in x for x in lines[:cut])} answers are stored. Your answers so far"
+    said = "What was said before"
     return _fold(said, "".join(blocks[:cut]), False) + "".join(blocks[cut:])
 
 
@@ -226,9 +226,7 @@ def _chart(state: Mapping) -> str:
             running["bundle"],
             running.get("model", ""),
         ) == (unit["unit"], unit["bundle"], model)
-        rows.append(
-            f"<h3>{escape(name)}</h3>" f"{row(unit, now)}{_p(unit['sentence'])}"
-        )
+        rows.append(f"<h3>{escape(name)}</h3>{row(unit, now)}{_p(unit['sentence'])}")
     if not rows:
         return ""
     about, *after = runs_said(units)
@@ -258,8 +256,18 @@ def panel_html(state: Mapping, now: float, find: Find = {}.get) -> str:
         ```
     """
     decision = state.get("decision") or {}
+    if decision.get("steps"):
+        ids, tip = _ids(decision)
+        guide = "".join(f"<li>{escape(line)}</li>" for line in decision["steps"][2])
+        shown = ["", _button("Compare in VS Code", compare=1) + _p(OPEN_SAID, "key")]
+        for p in decision["evidence"][:0:-1]:
+            behind = p.get("kind") == "failed" or bool(p.get("unfold"))
+            shown[behind] = _piece(p, p["text"], find, ids, tip) + shown[behind]
+        first, more = shown
+        more = _fold("More: all failed checks, all records, the rebuild", more, False)
+        return f"<h2>Look here, in this order</h2><ol>{guide}</ol>{first}{more}"
     if decision.get("evidence"):
-        return "" if decision.get("steps") else _evidence(decision, find)
+        return _evidence(decision, find)
     if plan := decision.get("plan"):
         rows = "".join(
             f"<tr><th>{escape(name)}</th><td>{escape(value)}</td></tr>"
@@ -328,31 +336,28 @@ def _window(window: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
 
 
 def _focus(decision: Mapping, find: Find) -> str:
-    """A failed rebuild: the facts, one question at a time, and the rest folded."""
-    (ids, tip), (facts, *more) = _ids(decision), decision["evidence"]
+    """A failed rebuild: the facts and one question at a time; the evidence is beside."""
+    (ids, tip), facts = _ids(decision), decision["evidence"][0]
     rows = "".join(
         f"<dt>{label}</dt><dd>{inline(text, find, ids, tip)} {at and link(words, at)}</dd>"
         for label, text, at, words in facts["rows"]
     )
-    steps = ""
-    for number, (question, answers) in enumerate(decision["steps"]):
-        buttons = " ".join(
-            _button(label, **({"choice": key} if key else {"next": 1}))
-            for label, key in (*answers, ("I cannot tell", "undecided"))
-        )
-        steps += f'<div class="step"{" hidden" if number else ""}><p class="question">{question}</p>{buttons}</div>'
+    question, answers, _ = decision["steps"]
+    buttons = "".join(
+        _button("<b>{}</b>{}{}".format(*escape(label).partition(":")), choice=key)
+        for label, key in (*answers, ("Cannot decide", "undecided"))
+    )
+    steps = f'<p class="question">{question}</p><div class="choices">{buttons}</div>'
     links = "".join(
         _button(escape(o["label"]), choice=o["key"])
         for o in decision["options"]
         if o["key"] in ("again", "case")
     )
-    evidence = "".join(_piece(p, p["text"], find, ids, tip) for p in more)
-    evidence += _button("Compare in VS Code", compare=1) + _p(OPEN_SAID, "key")
     advice = inline(thinks_said(decision), find, ids, tip)
     return (
         f'<dl>{rows}</dl><p class="advice">{advice}</p>{steps}<p class="links">'
         f'<input class="why" aria-label="Why" placeholder="Why? (you need not say)"> '
-        f'{links}</p>{_fold("Show the evidence", evidence, False)}'
+        f"{links}</p>"
     )
 
 
@@ -431,6 +436,6 @@ def ask_html(
         shown.append('<p class="problem" role="alert"></p>')
     return (
         f'<section data-turn="{turn}" data-id="{escape(decision["id"])}"'
-        f'{' class="focus"' if focus else ""}>'
+        f"{' class="focus"' if focus else ''}>"
         f"{''.join(shown)}</section>"
     )

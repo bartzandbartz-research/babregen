@@ -333,12 +333,29 @@ def _evidence(
     spec: RegenSpec, unit: str, run: runs.Run, about: dict, records: str
 ) -> list[dict[str, object]]:
     """A failed rebuild in a few facts, and behind them, as more evidence, the passages
-    of test and rebuild, what failed, the records that the model got and the whole
-    rebuild."""
+    of test and rebuild, the intent items whose tests failed, what failed, the records
+    that the model got and the whole rebuild."""
     failed = panels.what_failed(spec, unit, run)
     bundle = panels.records_panel(records, **about)
     shown = panels.facts(spec, unit, run, failed, bundle)
-    shown += [failed, bundle | {"more": True}]
+    near: list = shown[0]["items"]  # type: ignore[assignment]
+    items = [
+        s
+        | {
+            "entries": [
+                e | {"open": True}
+                for e in s["entries"]
+                if e["name"] in near or not near and e["open"]
+            ],
+            "open": True,
+        }
+        for s in bundle["sections"]  # type: ignore[attr-defined]
+        if s["name"] == "Intent"
+    ]
+    title = "The records: the intent items closest to this failure"
+    said = "The model got these items, and the rest of the records, for this rebuild."
+    close = bundle | {"title": title, "said": said, "sections": items, "unfold": ""}
+    shown += [close | {"more": True}, failed, bundle | {"more": True}]
     final = run.final
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
