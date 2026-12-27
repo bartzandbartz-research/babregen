@@ -327,6 +327,17 @@ def test_a_new_sentence_is_shown_with_what_changed_in_it():
     assert new["text"] == "It adds two {+integers.+}"
 
 
+def test_changes_that_gave_one_error_stand_in_one_line():
+    how = [
+        "M1: t.py:3: assert False",
+        "M2: t.py:3: assert False",
+        "M3: t.py:9: ValueError",
+    ]
+    block = {"kind": "evaluation", "file": "t.py", "text": "def test_a(): ...\n"}
+    tried = suggest.shown(block | {"how": how, "rebuilds": 0, "fails": 0})[1]["text"]
+    assert "  M1, M2: t.py:3: assert False\n  M3: t.py:9: ValueError" in tried
+
+
 def test_a_rebuild_from_the_records_before_is_not_scored_again(made):
     spec, study, _ = made
     put(

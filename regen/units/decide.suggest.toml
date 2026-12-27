@@ -109,10 +109,15 @@ id = "SUGGEST-9"
 scope = "shown"
 invariant = """
 A new sentence is shown under the old one. In the old one what goes is marked [-so-] and in
-the new one what comes {+so+}; the page strikes the one and colours the other."""
+the new one what comes {+so+}; the page strikes the one and colours the other. Under a new
+test, the changes of the code that gave one error stand in one line."""
 reason = """
-A person sees what changes without reading two long sentences word by word."""
-evaluations = ["test_a_new_sentence_is_shown_with_what_changed_in_it"]
+A person sees what changes without reading two long sentences word by word, and does not
+read one error eleven times."""
+evaluations = [
+    "test_a_new_sentence_is_shown_with_what_changed_in_it",
+    "test_changes_that_gave_one_error_stand_in_one_line",
+]
 decisions = ["suggestions-close-the-loop"]
 
 [[intent]]

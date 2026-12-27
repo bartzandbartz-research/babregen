@@ -710,6 +710,10 @@ def shown(block: Mapping[str, object]) -> list[dict[str, object]]:
             _piece("The new sentence", "words", " ".join(added), 40),
         ]
     rebuilds, fails = int(block["rebuilds"]), int(block["fails"])  # type: ignore[call-overload]
+    gave: dict[str, list[str]] = {}  # the changes that gave one error stand in one line
+    for how in block["how"]:  # type: ignore[attr-defined]
+        change, _, error = str(how).partition(": ")
+        gave.setdefault(error, []).append(change)
     lines = [
         "It passes on your module; I ran it twice.",
         f"It has {len(new.rstrip().splitlines())} lines.",
@@ -717,7 +721,7 @@ def shown(block: Mapping[str, object]) -> list[dict[str, object]]:
             "It notices these changes of the code, which your tests did not notice, "
             "each with the error that the change gave:"
         ),
-        *(f"  {how}" for how in block["how"]),  # type: ignore[attr-defined]
+        *(f"  {', '.join(changes)}: {error}" for error, changes in gave.items()),
     ]
     if rebuilds:
         lines.append(
