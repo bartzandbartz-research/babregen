@@ -399,7 +399,7 @@ def ask_html(
     def said_as(text: str, kind: str) -> str:
         return f'<div class="{kind}">{rich(text, find, ids, tip)}</div>'
 
-    focus = bool(decision.get("steps"))
+    focus = (steps := bool(decision.get("steps"))) or decision.get("focus")
     shown.append(said_as(str(decision["question"]).split("\n")[0], "question"))
     if "advice" in decision and not focus:
         shown.append(said_as(advice_said(decision["advice"]), "advice"))
@@ -414,7 +414,7 @@ def ask_html(
             )
         )
     else:
-        choices = _focus(decision, find) if focus else _choices(decision, find)
+        choices = _focus(decision, find) if steps else _choices(decision, find)
         shown.append(f"<fieldset disabled>{choices}</fieldset>" if asking else choices)
         if asking:
             said = escape(progress_said(running, now))
@@ -429,7 +429,7 @@ def ask_html(
                 _button(f"Change this answer: {escape(a['said'])}", change=a["id"])
                 for a in given
             ]
-            shown += buttons[-1:] if focus else []
+            shown += buttons[-1:] if steps else []
             shown.append(_fold("Your answers so far", "".join(buttons), False))
         shown.append('<p class="problem" role="alert"></p>')
     return (

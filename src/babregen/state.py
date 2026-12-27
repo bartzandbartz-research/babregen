@@ -333,7 +333,7 @@ def _suggesting(
         headline = f"Next: suggestions for {len(left)} of your answers."
         return ("improve" if GO in stored.decisions else "account"), headline, left
     waiting = tuple(
-        block
+        dict(block) | {"item": items.get(str(block["for"]), {})}
         for block in stored.latest
         if not block["problem"] and block["id"] not in stored.decisions
     )

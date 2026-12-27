@@ -861,6 +861,13 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     ]
     assert "It notices these changes" in first["evidence"][1]["text"]
     assert "ValueError" in first["evidence"][1]["text"]
+    # beside the test: the answer it follows, the sentence of the records, the change
+    answer, says, code = first["evidence"][2:5]
+    assert answer["title"] == "Your answer, which this suggestion follows"
+    assert answer["text"].startswith("Evaluation gap.")
+    assert says["title"] == "What the records say (C-1)" and says["text"]
+    assert code["kind"] in ("change", "code") and "LIMIT" in code["text"]
+    assert first["focus"] is True
     assert len(model.suggested) == 2
     # a suggestion is asked for with short thinking, so that the reply fits its budget
     assert all(r["reasoning_effort"] == "low" for r in model.suggested)
@@ -918,7 +925,7 @@ def test_a_suggestion_that_is_not_accepted_changes_no_file(tmp_path, model):
     person = Person(plan="1", gate="evaluation-gap", coding="model-gap", after="1")
     assert walk(root, person) == "suggestions"
     (go,) = [q for q in person.asked if q["id"] == "after-account"]
-    assert re.search(r"\(about \d*[05] minutes", go["options"][0]["label"])
+    assert "(about 6 minutes" in go["options"][0]["label"]  # 2 for each of 3
     base = git(root, "rev-parse", "HEAD").strip()
     person = Person(suggest="leave")
     walk(root, person)
@@ -1073,7 +1080,8 @@ def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
     assert others == set(blocks[-1]["also"])
     (asked,) = [q for q in person.asked if q["place"] == "suggestions"]
     assert asked["total"] == 1
-    old, new = asked["evidence"]
+    old, new, answer, says = asked["evidence"]
+    assert answer["text"].startswith("Record gap.") and says["text"]
     assert "[-" in old["text"] and "{+" in new["text"]
 
 

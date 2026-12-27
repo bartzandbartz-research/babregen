@@ -331,9 +331,10 @@ def change(root: Path, ident: str) -> None:
 
 
 def _suggest_minutes(stored: Answers) -> int:
-    """The minutes that a suggestion took in this study, 5 before the first one."""
+    """The minutes that a suggestion took in this study, 2 before the first one: four
+    suggestions of a walked study took 34 s, 29 s, 46 s and 4 min 7 s."""
     took = [float(b.get("seconds", 0)) for b in stored.suggested]  # type: ignore[arg-type]
-    return max(round(sum(took) / len(took) / 60), 1) if took else 5
+    return max(round(sum(took) / len(took) / 60), 1) if took else 2
 
 
 def _one_sentence(
@@ -729,11 +730,19 @@ TRUST_SAID = (
 )
 READ_SAID = "Read, not run. Open the lines it names."
 
-# The question of the page when the walk has stopped before the end of the study.
+# The question of the page when the walk has stopped: before the end of the study, and
+# at its end.
 WAITS_SAID = (
-    'babregen waits for you, and all that you did is stored. To end now, press "Stop '
-    'babregen" at the bottom right and close this page. To come back later, type '
-    "babregen page in the project. Or go on now."
+    (
+        'babregen waits for you, and all that you did is stored. To end now, press "Stop '
+        'babregen" at the bottom right and close this page. To come back later, type '
+        "babregen page in the project. Or go on now."
+    ),
+    (
+        "The study is complete, and all of it is stored. Finish stops babregen; then "
+        "close this page. To come back, for example for a follow-up study, type "
+        "babregen page in the project."
+    ),
 )
 
 # What a person is told on a machine that cannot hold the model that advises.
@@ -2212,8 +2221,31 @@ class _Walk:
             "ids": [i.id for i in self.found.spec.units[unit].intent],  # type: ignore[union-attr]
             "explain": intent,
             "needs_reason": True,
-            "evidence": suggest.shown(block),
+            "focus": True,  # the question on top and the evidence beside it
+            "evidence": [*suggest.shown(block), *self._behind(block)],
         }
+
+    def _behind(self, block: Mapping) -> list[dict[str, object]]:
+        """What a suggestion answers: the answer of the person, the sentence of the
+        records and, for a test, the changes of the code that no test noticed."""
+        ui, unit = self.found.ui, str(block["unit"])
+        assert ui is not None
+        given = read_answers(self.root / ui.study_dir).decisions.get(block["for"], {})
+        verdict = LABELS.get(str(given.get("answer")), str(given.get("answer")))
+        why = str(given.get("reason", "")).strip()
+        answer = f"{verdict}." + (f" Your reason: {why}" if why else "")
+        items = self.found.spec.units[unit].intent  # type: ignore[union-attr]
+        says = next((i.invariant for i in items if i.id == block["intent"]), "")
+        shown = [
+            {"title": "Your answer, which this suggestion follows", "kind": "text"}
+            | {"text": answer},
+            {"title": f"What the records say ({block['intent']})", "kind": "text"}
+            | {"text": " ".join(says.split())},
+        ]
+        if block["kind"] == "evaluation":
+            code = block.get("item", {}).get("evidence", [])
+            shown += [p for p in code if p.get("kind") in ("change", "code", "diff")]
+        return shown
 
     def fault(self) -> bool:
         found = self.found

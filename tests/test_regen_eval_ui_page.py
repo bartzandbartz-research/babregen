@@ -17,6 +17,7 @@ import signal
 import threading
 import time
 import tomllib
+from pathlib import Path
 
 import pytest
 from conftest import BAD_CALC, GOOD_CALC, git_available
@@ -252,6 +253,12 @@ def test_the_terminal_of_the_page_is_a_short_log(tmp_path):
     assert view.snapshot()[0]["account"] == {"text": "t"}
     end = page._end("done")
     assert end["finish"] and [o["label"] for o in end["options"]] == ["Finish"]
+    assert (
+        "Finish stops babregen; then close this page. To come back" in end["question"]
+    )
     html = ask_html({"decision": end}, 1, 0.0)
     assert 'data-choice="stop"' in html and "Finish" in html
     assert not page._end("account")["finish"]
+    # the button that stops babregen stays at its place on the last screen too
+    script = (Path(page.__file__).parent / "static/app.js").read_text()
+    assert 'part("stop").hidden' not in script

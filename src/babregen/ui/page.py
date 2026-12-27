@@ -294,7 +294,7 @@ def _end(place: str) -> dict[str, object]:
     return {
         "id": "end",
         "place": place,
-        "question": "The study is complete." if done else WAITS_SAID,
+        "question": WAITS_SAID[done],
         "options": [{"key": k, "label": labels[k]} for k in keys],
         "finish": done,
     }

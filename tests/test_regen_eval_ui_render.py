@@ -285,6 +285,13 @@ def test_the_second_part_folds_what_was_said_before():
     assert "What was said before" in html and html.endswith("Part 2: now.</p></div>")
 
 
+def test_a_suggestion_has_its_question_on_top_as_a_failed_rebuild_has():
+    asked = {"id": "suggest-a", "question": "Suggestion 1 of 2.", "options": []}
+    assert 'class="focus"' not in ask_html({"decision": asked}, 1, 0.0)
+    html = ask_html({"decision": asked | {"focus": True}}, 1, 0.0)
+    assert 'data-id="suggest-a" class="focus">' in html
+
+
 def test_the_window_shows_the_answers_their_trust_and_the_wait():
     window = {
         "said": [

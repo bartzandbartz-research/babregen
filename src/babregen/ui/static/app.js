@@ -98,7 +98,6 @@ events.addEventListener("state", (event) => {
   const name = project ? `${project} - babregen` : "babregen";
   part("name").textContent = name;
   part("status").textContent = state.status || "";
-  part("stop").hidden = Boolean(state.decision && state.decision.finish);
   document.title = (can_answer && state.decision ? "Needs you: " : "") + name;
 });
 events.onopen = () => {
