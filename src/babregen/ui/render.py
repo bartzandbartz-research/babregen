@@ -217,10 +217,10 @@ def _evidence(decision: Mapping, find: Find) -> str:
 def _chart(state: Mapping) -> str:
     units = state.get("results", {}).get("units", [])
     running = state.get("running") or {}
-    rows = []
+    rows, both = [], any(u["bundle"] == "before" for u in units)
     for unit in units:
         model = unit.get("model", "")
-        name = short_name(unit["unit"], unit["bundle"], model)
+        name = short_name(unit["unit"], unit["bundle"], model, both)
         now = running.get("what") == "rebuild" and (
             running["unit"],
             running["bundle"],

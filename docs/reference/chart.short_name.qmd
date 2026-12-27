@@ -1,18 +1,19 @@
 # chart.short_name { #babregen.chart.short_name }
 
 ```python
-chart.short_name(unit, bundle='full', model='')
+chart.short_name(unit, bundle='full', model='', both=False)
 ```
 
 The name of an arm as a person reads it.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type         | Description                                            | Default    |
-|--------|--------------|--------------------------------------------------------|------------|
-| unit   | [str](`str`) | The unit, with its package.                            | _required_ |
-| bundle | [str](`str`) | The bundle; it is named if it is not the full one.     | `'full'`   |
-| model  | [str](`str`) | The label of the model; empty in a study of one model. | `''`       |
+| Name   | Type           | Description                                                                                                     | Default    |
+|--------|----------------|-----------------------------------------------------------------------------------------------------------------|------------|
+| unit   | [str](`str`)   | The unit, with its package.                                                                                     | _required_ |
+| bundle | [str](`str`)   | The bundle; it is named if it is not the full one.                                                              | `'full'`   |
+| model  | [str](`str`)   | The label of the model; empty in a study of one model.                                                          | `''`       |
+| both   | [bool](`bool`) | Whether the study also rebuilds from the records before; then the full bundle is named too, as the records now. | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}
 

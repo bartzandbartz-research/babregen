@@ -67,3 +67,6 @@ def test_text_has_the_colour_of_text_and_is_escaped():
 
 def test_the_arm_of_the_records_before_is_named_so():
     assert short_name("pkg.core.calc", "before") == "core.calc (records before)"
+    # in a study that also rebuilds from the records before, the full bundle is named
+    assert short_name("pkg.core.calc", both=True) == "core.calc (records now)"
+    assert short_name("pkg.core.calc", "before", both=True).endswith("(records before)")

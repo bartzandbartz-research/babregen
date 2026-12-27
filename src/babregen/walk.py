@@ -1371,9 +1371,10 @@ class _Walk:
             "hours_limit": plan.limits.hours,
             "left_seconds": min(left, runs_left * mean) if mean else left,
         }
-        case = f"{short_name(unit, bundle, label)}, seed {seed}"
+        named = short_name(unit, bundle, label, plan.follows is not None)
+        case = f"{named}, seed {seed}"
         self.status = (
-            f"Rebuilds run: unit {short_name(unit, bundle, label)}, seed {seed} (at most "
+            f"Rebuilds run: unit {named}, seed {seed} (at most "
             f"{_count(plan.limits.runs, 'run')})"
         )
         self.tell(

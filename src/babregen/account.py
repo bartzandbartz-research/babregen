@@ -472,6 +472,7 @@ def _each(sizes: Mapping[str, int], word: str) -> str:
 
 def _rebuilds(n: Mapping) -> list[str]:
     units = n["units"]
+    both = any(u["bundle"] == "before" for u in units)
     models = sorted({u["generator"] for u in units if u["generator"]})
     minutes = round(sum(s["minutes"] for u in units for s in u["seeds"]))
     lines = [
@@ -490,7 +491,7 @@ def _rebuilds(n: Mapping) -> list[str]:
         spent = ", ".join(f"{h['host']} {h['hours']:.1f}" for h in n["hosts"])
         lines.append(f"Machine hours by host: {spent}.")
     lines += [
-        f"- {short_name(u['unit'], u['bundle'], u['model'])}: {u['sentence']}"
+        f"- {short_name(u['unit'], u['bundle'], u['model'], both)}: {u['sentence']}"
         for u in units
     ]
     if any(u["stop"] == "time" for u in units):
@@ -860,7 +861,12 @@ def _checked(n: Mapping) -> list[str]:
             "result when the tests ran on them a second time."
         ),
         (
-            "- Every unit was rebuilt by one model file from one version of its records."
+            "- Every unit was rebuilt by one model file"
+            + (
+                ", from its records before your changes and from its records now."
+                if any(u["bundle"] == "before" for u in n["units"])
+                else " from one version of its records."
+            )
             if not c["mixed_arms"]
             else f"- In {_many(c['mixed_arms'], 'row')} under 1 the model file or the "
             "records were not the same in every run. Do not rely on those counts."

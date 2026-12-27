@@ -32,7 +32,8 @@ decisions = ["account-in-place-of-the-report"]
 id = "CHART-2"
 scope = "short_name"
 invariant = """
-The arm of the bundle before is named records before."""
+The arm of the bundle before is named records before. In a study that has it, the arm of
+the full bundle is named records now."""
 reason = """
 The rows of a pair must say which of them has the records before the changes."""
 evaluations = ["test_the_arm_of_the_records_before_is_named_so"]

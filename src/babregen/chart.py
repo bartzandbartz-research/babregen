@@ -30,13 +30,17 @@ _STYLE = (
 _NAMES = {"ok": "accepted", "bad": "failed", "out": "left out"}
 
 
-def short_name(unit: str, bundle: str = "full", model: str = "") -> str:
+def short_name(
+    unit: str, bundle: str = "full", model: str = "", both: bool = False
+) -> str:
     """The name of an arm as a person reads it.
 
     Args:
         unit: The unit, with its package.
         bundle: The bundle; it is named if it is not the full one.
         model: The label of the model; empty in a study of one model.
+        both: Whether the study also rebuilds from the records before; then the full
+            bundle is named too, as the records now.
 
     Returns:
         str: The unit without the package, with what tells the arm from others.
@@ -49,7 +53,8 @@ def short_name(unit: str, bundle: str = "full", model: str = "") -> str:
         ```
     """
     name = unit.split(".", 1)[-1]
-    said = {"full": "", "before": "records before"}.get(bundle, f"{bundle} bundle")
+    now = "records now" if both else ""
+    said = {"full": now, "before": "records before"}.get(bundle, f"{bundle} bundle")
     told = [said] if said else []
     told += [model] if model else []
     return f"{name} ({', '.join(told)})" if told else name
@@ -146,7 +151,8 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
     groups: dict[str, list[Mapping]] = {}
     for unit in units:
         groups.setdefault(unit["unit"], []).append(unit)
-    names = [short_name(u["unit"], u["bundle"], u["model"]) for u in units]
+    both = any(u["bundle"] == "before" for u in units)
+    names = [short_name(u["unit"], u["bundle"], u["model"], both) for u in units]
     left = max((len(name) for name in names), default=0) * 8 + 16
     columns = {seed: left + n * _STEP for n, seed in enumerate(seeds)}
     counted = left + len(seeds) * _STEP + 12
@@ -163,7 +169,7 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
     y, differs, states = 28.0, False, set()
     for arms in groups.values():
         for unit in arms:
-            name = short_name(unit["unit"], unit["bundle"], unit["model"])
+            name = short_name(unit["unit"], unit["bundle"], unit["model"], both)
             drawn.append(_text(8, y + 12, name))
             for run in unit["seeds"]:
                 states.add(state := _state(run["outcome"]))
