@@ -172,6 +172,11 @@ def test_the_plan_explains_the_seed_and_counts_one_hour(tmp_path, model):
     text = person.asked[0]["question"]
     assert "A seed is the number that fixes the random choices of the model" in text
     assert "at most 1 hour." in text and "fit into 1 hour I" in text
+    # the plan stays in view while the units are chosen
+    chooser = Person(plan="2")
+    walk(root, chooser)
+    plan, units = chooser.asked
+    assert units["question"] == "Which units?" and units["plan"] == plan["plan"]
 
 
 def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model):

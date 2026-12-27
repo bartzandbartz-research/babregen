@@ -1209,7 +1209,7 @@ class _Walk:
                 "Which units?",
                 _numbered(*(short_name(u) for u in every)),
             )
-            picked = self.ask(many | {"multiple": True})
+            picked = self.ask(many | {"multiple": True, "plan": table})
             if picked is None:
                 return False
             self.chosen = tuple(every[int(k) - 1] for k in picked.picked)

@@ -113,8 +113,8 @@ id = "WALK-4"
 scope = "walk"
 invariant = """
 The text of the plan says in one sentence what a seed is, writes one hour and one run in the
-singular, says that the advice of the model takes time on top of the hours. Choosing to answer the changes one by one
-asks for no reason."""
+singular, says that the advice of the model takes time on top of the hours. The plan stays in view while
+the units are chosen. Choosing to answer the changes one by one asks for no reason."""
 reason = """
 The person approves the plan from this text and need not know the method."""
 evaluations = [
