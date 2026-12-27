@@ -8,10 +8,10 @@ How far what runs now has come.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name    | Type                                 | Description                                                                                                     | Default    |
-|---------|--------------------------------------|-----------------------------------------------------------------------------------------------------------------|------------|
-| running | [Mapping](`collections.abc.Mapping`) | The entry ``running`` of the state document: ``what`` is ``mutation``, ``advice``, ``question`` or ``rebuild``. | _required_ |
-| now     | [float](`float`)                     | The time as seconds since 1970.                                                                                 | _required_ |
+| Name    | Type                                 | Description                                                                                                                                                        | Default    |
+|---------|--------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| running | [Mapping](`collections.abc.Mapping`) | The entry ``running`` of the state document: ``what`` is ``mutation``, ``advice`` (with ``doing`` if it is not the model that works), ``question`` or ``rebuild``. | _required_ |
+| now     | [float](`float`)                     | The time as seconds since 1970.                                                                                                                                    | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

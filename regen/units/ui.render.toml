@@ -126,9 +126,11 @@ invariant = """
 A failed rebuild has two columns, as a question of the gate has. Beside the conversation stand
 its facts with their links, the advice in one line, one question whose buttons are the three
 verdicts, each with what it means there, and Cannot decide, the further requests as links, and
-the window for questions folded. The panel says where to look, in three numbered lines that lead
-to the verdicts, and shows in that order the passages of rebuild and test and the intent items
-closest to the failure; what failed, all the records and the whole rebuild are in one fold. A
+the window for questions folded. A press on a verdict chooses it and shows a field for the reason
+with a button that sends the answer; a request is sent at once. The panel says where to look, in three numbered lines that lead
+to the verdicts, and shows in that order the passages of rebuild and test, the messages of the
+failed tests in a fold of their own and the intent items closest to the failure; what failed, all
+the records and the whole rebuild are in one fold. A
 button takes the last answer back. In the second part of the judgements the conversation is
 folded but for its opening or its last sentence."""
 reason = """

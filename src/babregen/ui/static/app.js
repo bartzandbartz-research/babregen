@@ -52,7 +52,7 @@ part("ask").addEventListener("click", (event) => {
     form.hidden = false;
     form.reason.focus();
   } else {
-    answer(button.dataset.choice, part("ask").querySelector(".why")?.value || "", []);
+    answer(button.dataset.choice, "", []);
   }
 });
 

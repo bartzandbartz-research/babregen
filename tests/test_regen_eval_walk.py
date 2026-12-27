@@ -654,7 +654,13 @@ def test_the_sentences_of_the_views_are_made_in_one_place(tmp_path, model):
     assert "no usable advice" in advice_said(None)
     assert "weak support" in second_said(given, False)
     asking = {"what": "advice", "started": "2026-01-01T10:00:00Z"}
-    assert progress_said(asking, 1767261960.0) == "Asking the model: 6 min so far."
+    assert (
+        progress_said(asking, 1767261960.0) == "The model is working: 6 min 0 s so far."
+    )
+    loading = asking | {"doing": "Loading the model"}
+    assert (
+        progress_said(loading, 1767261975.0) == "Loading the model: 6 min 15 s so far."
+    )
 
 
 def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):

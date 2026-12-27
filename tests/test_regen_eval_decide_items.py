@@ -87,7 +87,10 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
     commit_study(root)
     (item,) = state.position(root).items
     assert "(seed 1; 1 of 1 failed run)" in item["question"]
-    facts, near, failed, records, whole = item["evidence"]
+    facts, printed, near, failed, records, whole = item["evidence"]
+    assert printed["unfold"] == "Show the messages" and "test_add" in printed["text"]
+    assert printed["brief"].startswith("pytest printed ") and "behind" not in printed
+    assert failed["behind"] and records["behind"] and whole["behind"]
     assert near["title"].endswith("the intent items closest to this failure")
     assert [s["name"] for s in near["sections"]] == ["Intent"]
     assert {e["name"] for e in near["sections"][0]["entries"]} <= set(facts["items"])

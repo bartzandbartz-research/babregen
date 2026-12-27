@@ -494,7 +494,8 @@ def progress_said(running: Mapping, now: float) -> str:
 
     Args:
         running: The entry ``running`` of the state document: ``what`` is ``mutation``,
-            ``advice``, ``question`` or ``rebuild``.
+            ``advice`` (with ``doing`` if it is not the model that works), ``question`` or
+            ``rebuild``.
         now: The time as seconds since 1970.
 
     Returns:
@@ -511,7 +512,8 @@ def progress_said(running: Mapping, now: float) -> str:
         return f"{running['done']} faults tried."
     elapsed = max(now - datetime.fromisoformat(running["started"]).timestamp(), 0)
     if running["what"] == "advice":
-        return f"Asking the model: {_span(elapsed)} so far."
+        doing = running.get("doing", "The model is working")
+        return f"{doing}: {int(elapsed) // 60} min {int(elapsed) % 60} s so far."
     if running["what"] == "question":
         doing = (
             "The model is thinking" if running.get("thinking") else "Asking the model"
@@ -810,16 +812,18 @@ class _Walk:
             self.loaded = self.models[known.name]
             return self.loaded
         before, self.status = self.status, "The model is made ready"
+        loading = {"what": "advice", "started": utc_now(), "doing": "Loading the model"}
         self.tell(
             f"Getting the model {known.name} ready in LM Studio. The first time, this "
             "takes a few minutes.",
             place="model",
+            running=loading,
         )
 
         def say(line: str) -> None:  # only the steps that take time are shown
             if " is ready" not in line:
                 said = line.removeprefix("model: ")
-                self.tell(said[0].upper() + said[1:], place="model")
+                self.tell(said[0].upper() + said[1:], place="model", running=loading)
 
         while isinstance(
             found := lms.ready(known, agreed=self.agreed, say=say), lms.Question

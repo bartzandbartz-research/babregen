@@ -54,6 +54,8 @@ main {
 #panel { overflow: auto; padding: 0 1.2rem 1.2rem; }
 
 .busy { white-space: pre-line; }
+.busy::before, .thinking::before { content: "● "; color: var(--accent); animation: beat 1s infinite alternate; }
+@keyframes beat { to { opacity: 0.2; } }
 a { color: var(--accent); overflow-wrap: anywhere; }
 code { font: 0.9em ui-monospace, Menlo, monospace; background: var(--soft); padding: 0 0.2em; border-radius: 3px; overflow-wrap: anywhere; }
 .id { font-size: 0.85em; font-weight: 600; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.3em; white-space: nowrap; cursor: help; }
@@ -109,10 +111,10 @@ pre {
 summary { cursor: pointer; margin: 0.6rem 0; }
 details.group, details.group > summary { margin: 0.25rem 0; }
 details.group > :not(summary) { margin-left: 1rem; }
-main:has(.focus) #talk { flex: 0 0 auto; max-height: 2.4rem; }
+main:has(.focus) #talk, main:has(.focus) #talk * { flex: 0 0 auto; max-height: 2.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 main:has(.focus) { grid-template-columns: 1fr 1fr; --ask: none; }
 .focus > .number, .focus > .question, .focus > .question p { display: inline; margin-right: 0.6rem; }
-.links input.why { display: block; width: 100%; margin: 0 0 0.4rem; }
+.focus form.reason:not([hidden]) { display: flex; gap: 0.5rem; margin: 0 0 0.4rem; }
 .links button, .focus > button { border: 0; padding: 0 1rem 0 0; color: var(--accent); }
 .count { color: var(--quiet); font-size: 0.85em; }
 .marked { background: var(--mark); border-radius: 4px; padding: 0 0.3em; font-size: 0.85em; }

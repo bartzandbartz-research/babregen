@@ -219,7 +219,8 @@ id = "WALK-9"
 scope = "walk, advice_said, second_said, progress_said"
 invariant = """
 The sentences about an advice, a second answer and the time of what runs are made in one place
-for every view. While the model is asked, the state document says so with the time of the start.
+for every view. While the model is asked or loaded, the state document says so with the time of
+the start, and the sentence counts the minutes and seconds, so that it changes every second.
 The question of the plan holds its units, seeds, stopping rule and time limit as a table."""
 reason = """
 Two views with their own wording drift apart, and a person who waits for a model must see that

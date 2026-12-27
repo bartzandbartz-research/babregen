@@ -333,8 +333,8 @@ def _evidence(
     spec: RegenSpec, unit: str, run: runs.Run, about: dict, records: str
 ) -> list[dict[str, object]]:
     """A failed rebuild in a few facts, and behind them, as more evidence, the passages
-    of test and rebuild, the intent items whose tests failed, what failed, the records
-    that the model got and the whole rebuild."""
+    of test and rebuild, the messages that pytest printed, the intent items closest to
+    the failure, what failed, the records that the model got and the whole rebuild."""
     failed = panels.what_failed(spec, unit, run)
     bundle = panels.records_panel(records, **about)
     shown = panels.facts(spec, unit, run, failed, bundle)
@@ -355,8 +355,23 @@ def _evidence(
     title = "The records: the intent items closest to this failure"
     said = "The model got these items, and the rest of the records, for this rebuild."
     close = bundle | {"title": title, "said": said, "sections": items, "unfold": ""}
-    shown += [close | {"more": True}, failed, bundle | {"more": True}]
     final = run.final
+    printed = run.path / f"evaluations-{final.n if final else 0}.txt"
+    if printed.is_file():
+        text = printed.read_text("utf-8")
+        shown.append(
+            _shown(
+                "The error messages of the failed tests",
+                "code",
+                text,
+                printed.relative_to(spec.root).as_posix(),
+                brief=f"pytest printed {len(split_lines(text))} lines.",
+                more=True,
+                unfold="Show the messages",
+            )
+        )
+    behind = {"more": True, "behind": True}
+    shown += [close | {"more": True}, failed | behind, bundle | behind]
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
         path = str(candidate.relative_to(spec.root))
@@ -369,6 +384,7 @@ def _evidence(
                 path,
                 against=spec.units[unit].path,
                 more=True,
+                behind=True,
                 unfold="The whole rebuild",
             )
         )

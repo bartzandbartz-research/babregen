@@ -145,7 +145,9 @@ def test_the_question_has_numbered_choices_and_none_is_marked():
     many = question(multiple=True, needs_reason=False, total=1)
     assert ask_html({"decision": many}, 1, 0.0).count('type="checkbox"') == 2
     asking = {"what": "advice", "started": "2026-01-01T10:00:00Z"}
-    assert "Asking the model: 6 min" in ask_html({"running": asking}, 1, 1767261960.0)
+    assert "The model is working: 6 min 0 s" in ask_html(
+        {"running": asking}, 1, 1767261960.0
+    )
     assert ask_html({}, 1, 0.0) == ""
 
 
@@ -237,8 +239,10 @@ def test_a_failed_rebuild_shows_three_facts_one_question_and_the_evidence_beside
     ]
     facts = {"title": "Three facts", "kind": "facts", "rows": rows}
     behind = {"title": "Behind", "kind": "code", "text": "x = 1", "more": True}
+    printed = behind | {"text": "E boom", "brief": "2 lines.", "unfold": "Show them"}
+    whole = behind | {"text": "y = 2", "behind": True}
     made = question(
-        evidence=[facts, behind],
+        evidence=[facts, behind, printed, whole],
         steps=words.STEPS["check"],
         unit="pkg.calc",
         ids=["CAL-1"],
@@ -249,7 +253,11 @@ def test_a_failed_rebuild_shows_three_facts_one_question_and_the_evidence_beside
     assert "x = 1" in beside and "a sum" not in beside
     assert beside.index("Look here, in this order") < beside.index("x = 1")
     assert "<li>The test: read its marked line." in beside
-    assert beside.index("x = 1") < beside.index("<summary>More: all failed checks")
+    more = beside.index("<summary>More: all failed checks")
+    assert (
+        beside.index("x = 1") < beside.index("2 lines.") < more < beside.index("y = 2")
+    )
+    assert beside.index("<summary>Show them</summary>") < beside.index("E boom") < more
     html = ask_html({"decision": made}, 1, 0.0)
     assert "x = 1" not in html
     assert html.index("a sum") < html.index("The model thinks: Model gap.")
@@ -260,8 +268,14 @@ def test_a_failed_rebuild_shows_three_facts_one_question_and_the_evidence_beside
         ("Overstrict evaluation", "overstrict-evaluation"),
         ("Cannot decide", "undecided"),
     ):
-        assert f'data-choice="{verdict}"><b>{label}</b>' in html
+        assert f'data-choice="{verdict}" data-reason="1"><b>{label}</b>' in html
     assert "<b>Model gap</b>: The records say it" in html
+    # a verdict is chosen first and sent with its reason by a button of its own
+    assert html.index('<form class="reason" hidden>') > html.index("Cannot decide")
+    assert "<button>Submit this answer</button>" in html
+    assert (
+        "data-reason" not in html.split('class="links"')[1]
+    )  # a request is sent at once
     assert "Change this answer: calc: Model gap" in html
 
 
@@ -314,5 +328,5 @@ def test_a_crash_has_one_question_with_the_same_three_verdicts():
         ("Overstrict evaluation", "overstrict-evaluation"),
         ("Cannot decide", "undecided"),
     ):
-        assert f'data-choice="{verdict}"><b>{label}</b>' in html
+        assert f'data-choice="{verdict}" data-reason="1"><b>{label}</b>' in html
     assert "a programming mistake of the model" in html

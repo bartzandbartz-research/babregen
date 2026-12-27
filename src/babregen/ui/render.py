@@ -261,8 +261,8 @@ def panel_html(state: Mapping, now: float, find: Find = {}.get) -> str:
         guide = "".join(f"<li>{escape(line)}</li>" for line in decision["steps"][2])
         shown = ["", _button("Compare in VS Code", compare=1) + _p(OPEN_SAID, "key")]
         for p in decision["evidence"][:0:-1]:
-            behind = p.get("kind") == "failed" or bool(p.get("unfold"))
-            shown[behind] = _piece(p, p["text"], find, ids, tip) + shown[behind]
+            made = _piece(p, p.get("brief", p["text"]), find, ids, tip)
+            shown[bool(p.get("behind"))] = made + shown[bool(p.get("behind"))]
         first, more = shown
         more = _fold("More: all failed checks, all records, the rebuild", more, False)
         return f"<h2>Look here, in this order</h2><ol>{guide}</ol>{first}{more}"
@@ -343,21 +343,19 @@ def _focus(decision: Mapping, find: Find) -> str:
         for label, text, at, words in facts["rows"]
     )
     question, answers, _ = decision["steps"]
+    bold = "<b>{}</b>{}{}".format
     buttons = "".join(
-        _button("<b>{}</b>{}{}".format(*escape(label).partition(":")), choice=key)
+        _button(bold(*escape(label).partition(":")), choice=key, reason=1)
         for label, key in (*answers, ("Cannot decide", "undecided"))
     )
-    steps = f'<p class="question">{question}</p><div class="choices">{buttons}</div>'
-    links = "".join(
-        _button(escape(o["label"]), choice=o["key"])
-        for o in decision["options"]
-        if o["key"] in ("again", "case")
-    )
+    more = [o for o in decision["options"] if o["key"] in ("again", "case")]
+    links = "".join(_button(escape(o["label"]), choice=o["key"]) for o in more)
     advice = inline(thinks_said(decision), find, ids, tip)
     return (
-        f'<dl>{rows}</dl><p class="advice">{advice}</p>{steps}<p class="links">'
-        f'<input class="why" aria-label="Why" placeholder="Why? (you need not say)"> '
-        f"{links}</p>"
+        f'<dl>{rows}</dl><p class="advice">{advice}</p><p class="question">{question}'
+        f'</p><div class="choices">{buttons}</div><form class="reason" hidden><input '
+        'name="reason" size="34" aria-label="Why" placeholder="Why? (you need not say)">'
+        f'<button>Submit this answer</button></form><p class="links">{links}</p>'
     )
 
 
