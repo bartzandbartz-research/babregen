@@ -609,10 +609,13 @@ def _suggested(n: Mapping) -> list[str]:
     if not s["made"]:
         return still
     lines = [
-        (
-            f"A model wrote {_many(s['made'], 'suggestion')} for your answers. You accepted "
-            f"{s['accepted']}, each in a commit of its own, and did not accept "
-            f"{s['refused']}. {s['failed']} did not pass the check of the program."
+        f"A model wrote {_many(s['made'], 'suggestion')} for your answers. You accepted "
+        f"{s['accepted']}, each in a commit of its own."
+        + (f" You did not accept {s['refused']}." if s["refused"] else "")
+        + (
+            f" {s['failed']} did not pass the check of the program."
+            if s["failed"]
+            else ""
         )
     ]
     lines += [

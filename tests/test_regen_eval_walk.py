@@ -896,6 +896,8 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     assert not [f for f in run_checks(load_spec(root)) if f.level == "error"]
     said = (root / "regen/runs/study/account.md").read_text()
     assert "A model wrote 2 suggestions for your answers. You accepted 2" in said
+    # a count of zero is left out
+    assert "did not accept" not in said and "did not pass the check" not in said
     assert said.count("Suggestion: accepted and committed as ") == 2
     assert "no suggestion yet" not in said
     assert "Write tests for the changes" not in said

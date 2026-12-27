@@ -52,6 +52,7 @@ main {
 #ask { max-height: var(--ask, 65%); overflow: auto; padding: 0 1.2rem; }
 #ask:not(:empty) { border-top: 2px solid var(--accent); }
 #panel { overflow: auto; padding: 0 1.2rem 1.2rem; }
+#panel > *, #talk > * { max-width: 62rem; }
 
 .busy { white-space: pre-line; }
 .busy::before, .thinking::before { content: "● "; color: var(--accent); animation: beat 1s infinite alternate; }
