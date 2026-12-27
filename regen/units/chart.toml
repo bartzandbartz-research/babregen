@@ -15,12 +15,14 @@ id = "CHART-1"
 scope = "figure"
 invariant = """
 The figure has one row for each arm and one column for each seed, a mark below a column at
-which the rows of a unit differ, and one scale from 0 to 100 percent for all failure rates.
+which the rows of a unit differ, and one scale from 0 to 100 percent for all failure rates. Beside the range of a rate stand
+its two ends in numbers.
 Text takes the colour of text, a legend stands only where two or more kinds of runs are drawn,
 and every name is escaped. A file of its own holds its styles."""
 reason = """
 The same seeds are compared, so they must stand below each other, and a picture with two
-scales or with coloured words is misread."""
+scales or with coloured words is misread. A range drawn as a line alone was read as a
+movement from one end to the other."""
 evaluations = [
     "test_a_column_is_a_seed_and_a_mark_says_where_two_rows_differ",
     "test_a_legend_stands_only_beside_two_kinds_of_runs",

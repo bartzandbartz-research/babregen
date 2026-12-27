@@ -157,7 +157,7 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
     columns = {seed: left + n * _STEP for n, seed in enumerate(seeds)}
     counted = left + len(seeds) * _STEP + 12
     share = counted + 110
-    width = max(share + _SCALE + 24, 540)
+    width = max(share + _SCALE + 124, 540)
 
     drawn = [_text(8, 18, "seed"), _text(share, 18, "share of rebuilds that fail")]
     every = 1 if len(seeds) <= 15 else 5
@@ -178,6 +178,10 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
             drawn.append(_text(counted, y + 12, said))
             if unit["rate"] is not None:
                 drawn.append(_share(unit, share, y + 7, _SCALE))
+                ends = (round(100 * unit[key]) for key in ("low", "high"))
+                drawn.append(
+                    _text(share + _SCALE + 14, y + 12, "{} % to {} %".format(*ends))
+                )
             y += _LINE
         by_seed = [{r["seed"]: r["outcome"] for r in u["seeds"]} for u in arms]
         for seed, x in columns.items():
@@ -198,8 +202,8 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
         y += 22
     said = [
         "Each square is one run of the model; a column is one seed.",
-        "The dot is the share of failing rebuilds that the runs give,",
-        "and the thick line is the range in which the true share can lie.",
+        "The dot is the share of these runs that failed. Over many more runs, the",
+        "share could lie anywhere on the thick line, between the two numbers beside it.",
     ]
     if differs:
         said.append("A triangle marks a seed at which the rows of a unit differ.")

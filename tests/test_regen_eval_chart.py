@@ -47,6 +47,9 @@ def test_a_column_is_a_seed_and_a_mark_says_where_two_rows_differ():
     assert svg.count(">0 %</text>") == svg.count(">100 %</text>") == 1  # one scale
     same = figure([arm("a", True), arm("b", True)])
     assert 'class="differ"' not in same and "<style>" not in same
+    # the two ends of the range stand in numbers beside the line, and the text names them
+    assert svg.count(">10 % to 90 %</text>") == 2
+    assert "between the two numbers beside it" in svg and "true share" not in svg
 
 
 def test_a_legend_stands_only_beside_two_kinds_of_runs():

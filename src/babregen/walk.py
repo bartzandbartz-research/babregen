@@ -708,8 +708,8 @@ SHOW_WHOLE = "Type w and press return to print the whole functions and records h
 SQUARES_SAID = (
     "Each square is one run. Filled: accepted. Crossed: failed. Dashed: running now. A "
     "pale square: a seed that you left out. On the line beside them, 0 means that no "
-    "rebuild fails and 1 that all fail; the dot is the share that these runs give, the "
-    "thick part its range."
+    "rebuild fails and 1 that all fail; the dot is the share of these runs that failed. "
+    "Over many more runs, the share could lie anywhere on the thick part."
 )
 
 OPEN_SAID = (
