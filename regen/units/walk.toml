@@ -379,7 +379,8 @@ scope = "walk, thinks_said"
 invariant = """
 
 Before the first failed rebuild at most four sentences say what a rebuild is, how many questions
-come and what a person finds out. A failed rebuild is asked without a required reason. After the
+come and what a person finds out. A failed rebuild is asked without a required reason, and a crash of the rebuild has a question
+of its own. After the
 answer one sentence names the verdict, what follows from it and how to change it. The advice on a
 rebuild is one line with the verdict and at most two sentences of its reason."""
 reason = """

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The panels of a judgement: a failed rebuild in three facts, and the lists that fold,
+"""The panels of a judgement: a failed rebuild in a few facts, and the lists that fold,
 what failed and the records that a model was given.
 
 Each is one piece of evidence with a `short` and a full `text` for the terminal, and with
@@ -323,6 +323,16 @@ def _part(title: str, path: str, line: int, code: str) -> dict[str, object]:
     return piece | {"path": path, "file": path, "line": line}
 
 
+_MISTAKES = (
+    "NameError",
+    "SyntaxError",
+    "ImportError",
+    "IndentationError",
+    "UnboundLocalError",
+)
+"""Errors that are mistakes of the code whatever the records say."""
+
+
 def _said(name: str, line: str, expr: str, code: str) -> tuple[str, str]:
     """What a test expected and what the rebuild did, each in one line: from the name of
     the test, the plain line of the failure, what the assertion looks at and the line of
@@ -350,9 +360,14 @@ def facts(
     failed: Mapping,
     records: Mapping,
 ) -> list[dict[str, object]]:
-    """The question about a failed rebuild in three facts, from the check that fails
-    first: what the test expected, what the rebuild did and what the records say; and the
-    passages of the test and of the rebuild behind them.
+    """The question about a failed rebuild in a few facts, and the passages of the test
+    and of the rebuild behind them.
+
+    Where the rebuilt module raised an error of its own accord, not by a ``raise``
+    statement, the tests never reached their checks: the facts are the error with its
+    line, the number of tests that it stopped and, if their scope names the function of
+    that line, the intent items. Else they are what the test that fails first expected,
+    what the rebuild did and what the records say.
 
     Args:
         spec: The records of the project.
@@ -363,8 +378,8 @@ def facts(
 
     Returns:
         list[dict[str, object]]: The piece of kind ``facts``, with ``rows`` of a label, a
-            sentence, the place of a link and its words, and the passages of the test and
-            of the rebuild.
+            sentence, the place of a link and its words, and ``crash`` for an error of the
+            rebuild; then the passages of the test and of the rebuild.
 
     Raises:
         ConfigurationError: If the run directory cannot be read.
@@ -379,15 +394,22 @@ def facts(
     failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
     rows = {r["name"]: r for g in failed["groups"] for r in g["rows"]}
     names = [f.nodeid.split("[")[0].split("::")[-1] for f in failures]
-    errors = [  # an error explains more than a wrong value
-        n for n in names if str(rows.get(n, {}).get("line")).startswith("error in the")
-    ]
-    name = (errors or names or [""])[0]
+    final = run.final
+    candidate = runs.candidate_file(run, final.n) if final else None
+    text = candidate.read_text("utf-8") if candidate else ""
+    known, rebuilt = _defs(text), split_lines(text)
+    crashes = []  # an error of the rebuild explains more than a wrong value
+    for name, failure in zip(names, failures, strict=True):
+        plain = _plain(failure.crash, spec.units[unit].path)
+        found = re.fullmatch(r"error in the rebuild: (.*) \(line (\d+)\)", plain)
+        at_line = int(found[2]) if found else 0
+        written = rebuilt[at_line - 1] if 0 < at_line <= len(rebuilt) else ""
+        if found and written and not written.strip().startswith("raise "):
+            crashes.append((name, found[1], at_line))
+    name = crashes[0][0] if crashes else (names or [""])[0]
     row = rows.get(name, {"line": "", "cases": [], "test": ""})
     marked = re.search(r"^>\s+(\d+)", str(row.get("code", "")), re.MULTILINE)
     path = str(row["test"]).rsplit(":", 1)[0]
-    final = run.final
-    candidate = runs.candidate_file(run, final.n) if final else None
     parts: list[dict] = []
     expr, words, code, at = "", [*row["cases"]], "", ""
     line, tests, test = 0, {}, None
@@ -406,10 +428,9 @@ def facts(
         expr, checked = _checked(test, line)
         words += checked
     if candidate:
-        text = candidate.read_text("utf-8")
-        known, lines = _defs(text), split_lines(text)
-        place = str(row.get("rebuild", ""))
+        lines, place = rebuilt, str(row.get("rebuild", ""))
         error = int(place.rsplit(":", 1)[1]) if place else 0
+        error = crashes[0][2] if crashes else error
         node = None
         if error:
             held = [
@@ -458,12 +479,30 @@ def facts(
         ["The rebuild did", did, at, f"line {at.rsplit(':', 1)[-1]}" if at else ""],
         ["The records say", said, item, "open the item" if item else ""],
     ]
+    if crashes:
+        _, message, number = crashes[0]
+        stopped = {n for n, m, k in crashes if (m, k) == (message, number)}
+        so = f"So {_many(len(stopped), 'test')} could not check anything."
+        if message.split(":")[0] in _MISTAKES:
+            so += " An error of this kind is a mistake in the code itself."
+        quoted = code if len(code) <= 80 else code[:79] + "…"
+        said = f"{message}, at line {number}: `{quoted}`"
+        told = [["The rebuild stopped", said, at, "open it"], ["", so, "", ""]]
+        held = node.name if candidate and node else ""
+        if about := [
+            i.id
+            for i in spec.units[unit].intent
+            if held and re.search(rf"\b{held}\b", i.scope)
+        ]:
+            said = f"These items are about `{held}`: {', '.join(about)}."
+            told.append(["The records say", said, "", ""])
     shown = "\n".join(
-        f"{label}: {text}" + (f" (code --goto {place})" if place else "")
+        (f"{label}: {text}" if label else text)
+        + (f" (code --goto {place})" if place else "")
         for label, text, place, _ in told
     )
     base = {"path": "", "file": "", "line": 0, "wrap": 6, "rows": told}
-    piece = base | {"title": "Three facts", "kind": "facts"}
+    piece = base | {"title": "The facts", "kind": "facts", "crash": bool(crashes)}
     return [piece | {"short": shown, "text": shown}, *parts]
 
 

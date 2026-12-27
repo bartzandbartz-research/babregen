@@ -4,9 +4,14 @@
 decide.panels.facts(spec, unit, run, failed, records)
 ```
 
-The question about a failed rebuild in three facts, from the check that fails
-first: what the test expected, what the rebuild did and what the records say; and the
-passages of the test and of the rebuild behind them.
+The question about a failed rebuild in a few facts, and the passages of the test
+and of the rebuild behind them.
+
+Where the rebuilt module raised an error of its own accord, not by a ``raise``
+statement, the tests never reached their checks: the facts are the error with its
+line, the number of tests that it stopped and, if their scope names the function of
+that line, the intent items. Else they are what the test that fails first expected,
+what the rebuild did and what the records say.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -20,9 +25,9 @@ passages of the test and of the rebuild behind them.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                 | Description                                                                                                                                                                     |
-|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The piece of kind ``facts``, with ``rows`` of a label, a sentence, the place of a link and its words, and the passages of the test and of the rebuild. |
+| Name   | Type                                                                 | Description                                                                                                                                                                                                                 |
+|--------|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The piece of kind ``facts``, with ``rows`` of a label, a sentence, the place of a link and its words, and ``crash`` for an error of the rebuild; then the passages of the test and of the rebuild. |
 
 ## Raises {.doc-section .doc-section-raises}
 

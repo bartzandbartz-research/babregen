@@ -239,7 +239,7 @@ def test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence():
     behind = {"title": "Behind", "kind": "code", "text": "x = 1", "more": True}
     made = question(
         evidence=[facts, behind],
-        steps=words.STEPS,
+        steps=words.STEPS["check"],
         unit="pkg.calc",
         ids=["CAL-1"],
         advice={"answer": "model-gap", "reason": "One. Two. Three."},
@@ -290,3 +290,21 @@ def test_the_window_shows_the_answers_their_trust_and_the_wait():
     assert "The model is thinking, 12 s." in waiting and "data-hush" in waiting
     assert waiting.count("<fieldset disabled>") == 2
     assert "Ask the model" not in ask_html({"decision": question()}, 1, 0.0)
+
+
+def test_a_crash_has_one_question_and_no_yes_or_no():
+    rows = [
+        ["The rebuild stopped", "NameError: i", "r.py:2", "open it"],
+        ["", "So 2 tests.", "", ""],
+    ]
+    facts = {"title": "The facts", "kind": "facts", "rows": rows}
+    made = question(evidence=[facts], steps=words.STEPS["crash"], unit="p.c", ids=[])
+    html = ask_html({"decision": made}, 1, 0.0)
+    assert html.count('class="step"') == 1 and "data-next" not in html
+    for label, verdict in (
+        ("A mistake of the model", "model-gap"),
+        ("The records led to it", "record-gap"),
+        ("I cannot tell", "undecided"),
+    ):
+        assert f'data-choice="{verdict}">{label}<' in html
+    assert "overstrict-evaluation" not in html

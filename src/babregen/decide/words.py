@@ -81,12 +81,30 @@ CATEGORIES: tuple[Term, ...] = (
 )
 """The verdicts on a failed rebuild: what an advice can say."""
 
-STEPS: tuple[tuple[str, str, str], ...] = (
-    ("Do the records say clearly what the test expected?", "", "record-gap"),
-    ("Did the rebuild do what the records say?", "overstrict-evaluation", "model-gap"),
-)
-"""The yes or no questions about a failed rebuild, one after another: the question, the
-verdict of "yes" (``""`` leads to the next question) and the verdict of "no"."""
+STEPS: dict[str, tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = {
+    "check": (
+        (
+            "Do the records say clearly what the test expected?",
+            (("Yes", ""), ("No", "record-gap")),
+        ),
+        (
+            "Did the rebuild do what the records say?",
+            (("Yes", "overstrict-evaluation"), ("No", "model-gap")),
+        ),
+    ),
+    "crash": (
+        (
+            "Is this a programming mistake of the model, or did the records lead to it?",
+            (
+                ("A mistake of the model", "model-gap"),
+                ("The records led to it", "record-gap"),
+            ),
+        ),
+    ),
+}
+"""The questions about a failed rebuild, one after another, for a failed ``check`` and for
+a ``crash`` of the rebuild: each with its answers and their verdicts (``""`` leads to the
+next question). "I cannot tell" is offered beside them."""
 
 FOLLOWS = {
     "record-gap": "babregen can suggest a sentence for your records, which you accept "

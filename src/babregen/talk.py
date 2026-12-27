@@ -262,16 +262,15 @@ class Terminal:
         return self._wait(decision, options)
 
     def _step(self, step: tuple, options: list[dict]) -> list[dict]:
-        """Ask one yes or no question: its choices in place of the verdicts."""
+        """Ask one question about a failure: its answers in place of the verdicts."""
         self._print()
         self._print(_wrapped(step[0]))
         return self._step_options(step, options)
 
     def _step_options(self, step: tuple, options: list[dict]) -> list[dict]:
-        _, yes, no = step
-        verdicts = {yes or "next": "yes", no: "no", "undecided": "I cannot tell"}
-        extras = [o for o in options if o["key"] in ("again", "case") and not yes]
-        return [{"key": k, "label": v} for k, v in verdicts.items()] + extras
+        verdicts = (*step[1], ("I cannot tell", "undecided"))
+        extras = [o for o in options if o["key"] in ("again", "case")]
+        return [{"key": k or "next", "label": v} for v, k in verdicts] + extras
 
     def _wait(self, decision: dict[str, object], options: list[dict]) -> Answer | None:
         """Read the answer, and call the person if it takes long."""

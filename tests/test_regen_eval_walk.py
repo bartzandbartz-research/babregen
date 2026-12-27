@@ -667,9 +667,10 @@ def test_every_choice_of_a_judgement_says_what_it_means(tmp_path, model):
         hints = {o["key"]: o["hint"] for o in question["options"]}
         assert all(hints.values()) and {"undecided", "case", "again"} <= set(hints)
     assert "model suggest such a test" in gate["options"][0]["hint"]
-    assert [step[1:] for step in coding["steps"]] == [
-        ("", "record-gap"),
-        ("overstrict-evaluation", "model-gap"),
+    answers = [dict(answers) for _, answers in coding["steps"]]
+    assert answers == [
+        {"Yes": "", "No": "record-gap"},
+        {"Yes": "overstrict-evaluation", "No": "model-gap"},
     ]
     assert gate["needs_reason"] and not coding["needs_reason"]
 

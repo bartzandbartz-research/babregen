@@ -2,5 +2,6 @@
 
 `decide.words.STEPS`
 
-The yes or no questions about a failed rebuild, one after another: the question, the
-verdict of "yes" (``""`` leads to the next question) and the verdict of "no".
+The questions about a failed rebuild, one after another, for a failed ``check`` and for
+a ``crash`` of the rebuild: each with its answers and their verdicts (``""`` leads to the
+next question). "I cannot tell" is offered beside them.

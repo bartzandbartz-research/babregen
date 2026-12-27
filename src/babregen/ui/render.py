@@ -328,18 +328,18 @@ def _window(window: Mapping, find: Find, ids: Sequence[str], tip: str) -> str:
 
 
 def _focus(decision: Mapping, find: Find) -> str:
-    """A failed rebuild: three facts, one question at a time, and the rest folded."""
-    ids, tip = _ids(decision)
-    facts, *more = decision["evidence"]
+    """A failed rebuild: the facts, one question at a time, and the rest folded."""
+    (ids, tip), (facts, *more) = _ids(decision), decision["evidence"]
     rows = "".join(
         f"<dt>{label}</dt><dd>{inline(text, find, ids, tip)} {at and link(words, at)}</dd>"
         for label, text, at, words in facts["rows"]
     )
     steps = ""
-    for number, (question, yes, no) in enumerate(decision["steps"]):
-        first = {"choice": yes} if yes else {"next": 1}
-        buttons = f"{_button('Yes', **first)} {_button('No', choice=no)} "
-        buttons += _button("I cannot tell", choice="undecided")
+    for number, (question, answers) in enumerate(decision["steps"]):
+        buttons = " ".join(
+            _button(label, **({"choice": key} if key else {"next": 1}))
+            for label, key in (*answers, ("I cannot tell", "undecided"))
+        )
         steps += f'<div class="step"{" hidden" if number else ""}><p class="question">{question}</p>{buttons}</div>'
     links = "".join(
         _button(escape(o["label"]), choice=o["key"])
@@ -348,11 +348,11 @@ def _focus(decision: Mapping, find: Find) -> str:
     )
     evidence = "".join(_piece(p, p["text"], find, ids, tip) for p in more)
     evidence += _button("Compare in VS Code", compare=1) + _p(OPEN_SAID, "key")
-    why = '<input class="why" aria-label="Why" placeholder="Why? (you need not say)">'
     advice = inline(thinks_said(decision), find, ids, tip)
     return (
-        f'<dl>{rows}</dl><p class="advice">{advice}</p>{steps}'
-        f'<p class="links">{why} {links}</p>{_fold("Show the evidence", evidence, False)}'
+        f'<dl>{rows}</dl><p class="advice">{advice}</p>{steps}<p class="links">'
+        f'<input class="why" aria-label="Why" placeholder="Why? (you need not say)"> '
+        f'{links}</p>{_fold("Show the evidence", evidence, False)}'
     )
 
 

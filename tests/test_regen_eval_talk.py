@@ -250,7 +250,7 @@ def test_c_takes_an_earlier_answer_back():
 def test_a_failed_rebuild_is_three_facts_and_one_yes_or_no_question_at_a_time():
     facts = "The test expected: a sum\nThe rebuild did: a product"
     asked = QUESTION | {
-        "steps": words.STEPS,
+        "steps": words.STEPS["check"],
         "needs_reason": False,
         "advice": {"answer": "model-gap", "reason": "One. Two. Three."},
         "evidence": [
@@ -267,8 +267,28 @@ def test_a_failed_rebuild_is_three_facts_and_one_yes_or_no_question_at_a_time():
     assert "Two." in said and "Three." not in said and "hidden" not in said
     first = said.index("Do the records say clearly what the test expected?")
     assert said.index("Did the rebuild do what the records say?") > first
-    assert "  1  yes\n  2  no\n  3  I cannot tell" in said
+    assert "  1  Yes\n  2  No\n  3  I cannot tell" in said
     assert "Overstrict evaluation" not in said
     assert terminal("2", "")[0].ask(asked).choice == "record-gap"
     assert terminal("1", "1", "why")[0].ask(asked).reason == "why"
+    assert terminal("3", "")[0].ask(asked).choice == "undecided"
+
+
+def test_a_crash_is_one_question_with_three_answers():
+    asked = QUESTION | {
+        "steps": words.STEPS["crash"],
+        "needs_reason": False,
+        "evidence": [
+            {"title": "The facts", "kind": "facts", "short": "x", "text": "x"}
+        ],
+        "options": [{"key": t.name, "label": t.choice} for t in words.CODING],
+    }
+    view, out = terminal("1", "")
+    assert view.ask(asked).choice == "model-gap"
+    said = out.getvalue()
+    assert "did the records lead to it?" in " ".join(said.split())
+    assert (
+        "1  A mistake of the model\n  2  The records led to it\n  3  I cannot" in said
+    )
+    assert terminal("2", "")[0].ask(asked).choice == "record-gap"
     assert terminal("3", "")[0].ask(asked).choice == "undecided"

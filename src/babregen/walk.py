@@ -1590,7 +1590,7 @@ class _Walk:
             f"For one case of each kind of failure, {_count(total, 'question')}, you "
             "find out whose fault it is: that of the records, the model or the test."
         )
-        return f"{rebuilds}\n{fault}\nRead the three facts and answer yes or no."
+        return f"{rebuilds}\n{fault}\nRead the facts and answer the question."
 
     def gate(self) -> bool:
         if "opening" not in self.said:

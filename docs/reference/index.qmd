@@ -118,7 +118,7 @@ Where a study stands and what comes next.
 | [ui.markup.Find](ui.markup.Find.qmd#babregen.ui.markup.Find) | The place of a name as ``path:line``, or ``""`` if the name is no file and no test. |
 | [decide.panels.records_panel](decide.panels.records_panel.qmd#babregen.decide.panels.records_panel) | The records that a model was given, as sections that fold. |
 | [decide.panels.what_failed](decide.panels.what_failed.qmd#babregen.decide.panels.what_failed) | The failed evaluations of a run, grouped by the intent item that names them. |
-| [decide.panels.facts](decide.panels.facts.qmd#babregen.decide.panels.facts) | The question about a failed rebuild in three facts, from the check that fails |
+| [decide.panels.facts](decide.panels.facts.qmd#babregen.decide.panels.facts) | The question about a failed rebuild in a few facts, and the passages of the test |
 | [decide.panels.failed_ids](decide.panels.failed_ids.qmd#babregen.decide.panels.failed_ids) | The intent items of which an evaluation failed in a run. |
 | [walk.answered](walk.answered.qmd#babregen.walk.answered) | The answers of the study that a person can change, newest last. |
 | [walk.change](walk.change.qmd#babregen.walk.change) | Take back the answer `ident`, so that the walk asks its question again. |
@@ -347,7 +347,7 @@ the questions of a study, and what a model is asked before a person is.
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
 | [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The verdicts on a failed rebuild: what an advice can say. |
 | [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failed rebuild: a verdict, or ``undecided``. |
-| [decide.words.STEPS](decide.words.STEPS.qmd#babregen.decide.words.STEPS) | The yes or no questions about a failed rebuild, one after another: the question, the |
+| [decide.words.STEPS](decide.words.STEPS.qmd#babregen.decide.words.STEPS) | The questions about a failed rebuild, one after another, for a failed ``check`` and for |
 | [decide.words.FOLLOWS](decide.words.FOLLOWS.qmd#babregen.decide.words.FOLLOWS) | What follows from each verdict on a failed rebuild. |
 | [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what an advice can say. |
 | [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``undecided``. |

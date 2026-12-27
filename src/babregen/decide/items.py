@@ -55,7 +55,11 @@ def _item(
             for t in terms
         ],
         "needs_reason": place != "coding",
-        "steps": words.STEPS if place == "coding" else (),
+        "steps": (
+            words.STEPS["crash" if evidence[0].get("crash") else "check"]
+            if place == "coding"
+            else ()
+        ),
         "material": material,
     }
 
@@ -328,7 +332,7 @@ def gate_items(
 def _evidence(
     spec: RegenSpec, unit: str, run: runs.Run, about: dict, records: str
 ) -> list[dict[str, object]]:
-    """A failed rebuild in three facts, and behind them, as more evidence, the passages
+    """A failed rebuild in a few facts, and behind them, as more evidence, the passages
     of test and rebuild, what failed, the records that the model got and the whole
     rebuild."""
     failed = panels.what_failed(spec, unit, run)
@@ -387,7 +391,7 @@ def advised(
     Returns:
         list[dict[str, object]]: Of a gate the code with the named lines marked and
             `AROUND` lines around them, and the records with the named sections open. Of
-            a coding the evidence of the item: an advice marks nothing in the three facts.
+            a coding the evidence of the item: an advice marks nothing in the facts.
 
     Examples:
         ```{python}

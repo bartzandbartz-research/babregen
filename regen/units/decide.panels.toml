@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The panels of a judgement: a failed rebuild in three facts, and the lists that fold, what failed
+The panels of a judgement: a failed rebuild in a few facts, and the lists that fold, what failed
 in it and the records that a model was given."""
 pace = "slow"
 public = ["facts", "failed_ids", "records_panel", "what_failed"]
@@ -51,22 +51,22 @@ decisions = ["walk-to-the-next-decision"]
 id = "PANEL-3"
 scope = "facts"
 invariant = """
-
-A failed rebuild is told in three facts from one evaluation: the first that stopped with an error
-in the rebuild, and without one the first that failed. What the test expected is its name in words
-with the value, type or error that it looks for; what the rebuild did is that value, or the error
-with the line of code where it happened, and the number of further failed checks; what the records
-say is the whole invariant of the first intent item that names the evaluation, or that no item
-says anything about it. The test name, the line of the rebuild and the item are links, and the
-lines around them are passages behind the facts."""
+A failed rebuild is told in a few facts. Where the rebuilt module raised an error at a line that
+is no raise statement, they are the error with that line, the number of tests that it stopped,
+that a NameError, SyntaxError, ImportError, IndentationError or UnboundLocalError is a mistake in
+the code itself, and the ids of the intent items whose scope names the function of the line, if
+any; no test and no item of a test is told. Else they are what the test that failed first
+expected, what the rebuild did with the number of further failed checks, and the whole invariant
+of the first intent item that names that evaluation, or that no item says anything about it.
+Names, lines and items are links, and the lines around them are passages behind the facts."""
 reason = """
-
 In a walked study a person answered every failed rebuild with cannot decide: lists and code
-windows did not say where to look. An error is told first, since wrong values beside it often
-say less."""
+windows did not say where to look. A test that stopped with an error never reached its check, so
+its name and its intent item say nothing about the fault."""
 evaluations = [
     "test_the_first_failure_is_told_in_three_facts_with_its_two_passages",
     "test_a_failure_without_an_item_or_a_line_still_gives_three_facts",
+    "test_an_error_of_the_rebuild_is_told_without_a_test_as_the_fact",
 ]
 decisions = ["walk-to-the-next-decision"]
 

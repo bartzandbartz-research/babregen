@@ -123,8 +123,8 @@ id = "RENDER-8"
 scope = "talk_html, panel_html, ask_html"
 invariant = """
 
-A failed rebuild stands alone on the page, without a panel: three facts with their links, the
-advice in one line, one yes or no question at a time with the choice that the person cannot tell,
+A failed rebuild stands alone on the page, without a panel: its facts with their links, the
+advice in one line, one question at a time with the choice that the person cannot tell,
 the further requests as links, and the evidence, the window for questions folded. A button takes
 the last answer back. In the second part of the judgements the conversation is folded but for its
 opening or its last sentence."""
@@ -134,6 +134,7 @@ The default view must fit on one screen and lead to the question; in a walked st
 groups and open records did not."""
 evaluations = [
     "test_a_failed_rebuild_shows_three_facts_one_question_and_folded_evidence",
+    "test_a_crash_has_one_question_and_no_yes_or_no",
     "test_the_second_part_folds_what_was_said_before",
 ]
 decisions = ["walk-to-the-next-decision"]

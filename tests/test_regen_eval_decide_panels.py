@@ -135,8 +135,8 @@ _TESTS = (
         (
             "test_add",
             "src/samplepkg/core/calc.py:2: TypeError: no",
-            "add",
-            "stopped with TypeError: no, at `return a - b`",
+            "",
+            "",
         ),
     ],
 )
@@ -169,11 +169,19 @@ def test_the_first_failure_is_told_in_three_facts_with_its_two_passages(
     records = {"sections": [], "path": "r.md"}
     facts, test, rebuild = panels.facts(spec, UNIT, case, listed, records)
     told = {label: text for label, text, *_ in facts["rows"]}
-    assert told["The test expected"] == expected
-    assert told["The rebuild did"] == f"{did} (1 more check failed too)"
     item = spec.units[UNIT].intent[0]
-    said = f"{item.id}: {' '.join(item.invariant.split())}"
-    assert told["The records say"] == said
+    assert facts["crash"] == (not expected)
+    if facts["crash"]:  # the test never reached its check: no test and no item is told
+        assert told["The rebuild stopped"] == "TypeError: no, at line 2: `return a - b`"
+        assert told[""] == "So 1 test could not check anything."
+        assert "The test expected" not in told
+        assert told["The records say"] == f"These items are about `add`: {item.id}."
+        assert " ".join(item.invariant.split()) not in facts["text"]
+    else:
+        assert told["The test expected"] == expected
+        assert told["The rebuild did"] == f"{did} (1 more check failed too)"
+        said = f"{item.id}: {' '.join(item.invariant.split())}"
+        assert told["The records say"] == said
     assert test["more"] and ">    5      assert add(1, 2) == 3" in test["text"]
     assert "return a - b" in rebuild["text"] and rebuild["path"].endswith("calc-1.py")
 
@@ -194,3 +202,42 @@ def test_a_failure_without_an_item_or_a_line_still_gives_three_facts(tmp_path):
     assert told["The test expected"].startswith("lost one")
     assert told["The rebuild did"]
     assert told["The records say"] == "No intent item says anything about this."
+
+
+@pytest.mark.skipif(not git_available(), reason="git is not installed")
+@pytest.mark.parametrize(
+    ("module", "error", "mistake"),
+    [
+        ("def add(a, b):\n    return a - c\n", "NameError: no c", True),
+        ("def add(a, b):\n    return a / 0\n", "ZeroDivisionError: none", False),
+        ("def add(a, b):\n    raise ValueError(a)\n", "ValueError: 1", None),
+    ],
+)
+def test_an_error_of_the_rebuild_is_told_without_a_test_as_the_fact(
+    tmp_path, module, error, mistake
+):
+    root = project(tmp_path / "demo")
+    put(root, "tests/test_regen_eval_calc.py", _TESTS)
+    git(root, "commit", "-q", "-am", "tests")
+    planned(root, failures=1)
+    controls(root)
+    mutation(root)
+    name = run(root, 1, False)
+    crash = f"src/samplepkg/core/calc.py:2: {error}"
+    nodes = [f"tests/test_regen_eval_calc.py::{n}" for n in ("test_add", "test_other")]
+    failed = "".join(f"FAILED {node}\n    {crash}\n" for node in nodes)
+    put(
+        root,
+        f"regen/runs/study/{name}/evaluations-1.txt",
+        f"babregen: failing evaluations\n{failed}",
+    )
+    put(root, f"regen/runs/study/{name}/calc-1.py", module)
+    rescored(root, name)
+    spec = load_spec(root)
+    case = runs.read_run(root / "regen/runs/study" / name)
+    listed = panels.what_failed(spec, UNIT, case)
+    facts = panels.facts(spec, UNIT, case, listed, {"sections": [], "path": "r"})[0]
+    assert facts["crash"] == (mistake is not None)  # a raise statement is behaviour
+    if facts["crash"]:
+        assert "So 2 tests could not check anything." in facts["text"]
+        assert ("a mistake in the code itself" in facts["text"]) == mistake

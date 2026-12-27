@@ -131,8 +131,9 @@ id = "TALK-11"
 scope = "Terminal"
 invariant = """
 
-A failed rebuild is printed as three facts, the advice in one line and one yes or no question,
-with the choice that the person cannot tell; the second question follows a yes to the first. A
+A failed rebuild is printed as its facts, the advice in one line and one question, with the
+choice that the person cannot tell: whether a crash is a mistake of the model or came from the
+records, else two yes or no questions, of which the second follows a yes to the first. A
 reason may be left empty. The passages, what failed, the records and the rebuild are printed
 only at w."""
 reason = """
@@ -140,6 +141,7 @@ reason = """
 The terminal asks what the page asks."""
 evaluations = [
     "test_a_failed_rebuild_is_three_facts_and_one_yes_or_no_question_at_a_time",
+    "test_a_crash_is_one_question_with_three_answers",
 ]
 decisions = ["walk-to-the-next-decision"]
 
