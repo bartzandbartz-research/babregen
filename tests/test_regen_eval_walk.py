@@ -862,6 +862,8 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     assert "It notices these changes" in first["evidence"][1]["text"]
     assert "ValueError" in first["evidence"][1]["text"]
     assert len(model.suggested) == 2
+    # a suggestion is asked for with short thinking, so that the reply fits its budget
+    assert all(r["reasoning_effort"] == "low" for r in model.suggested)
     log = [committed(root, ref) for ref in git(root, "log", "--format=%H").split()]
     accepted = [c for c in log if c[0].startswith(("test:", "docs(records):"))]
     assert [c[0] for c in accepted] == [

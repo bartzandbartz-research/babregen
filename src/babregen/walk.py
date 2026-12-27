@@ -2027,7 +2027,9 @@ class _Walk:
             if not sessions:
                 sessions.append(self._session(loaded, system))
             try:
-                reply = sessions[0]("suggest", user, seed, follow)
+                reply = sessions[0](
+                    "suggest", user, seed, follow, reasoning_effort="low"
+                )
             except SessionAborted as exc:
                 if exc.kind not in _BAD_REPLY:
                     raise ExternalToolError(
