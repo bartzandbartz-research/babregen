@@ -293,7 +293,7 @@ def _choices(decision: Mapping, find: Find) -> str:
             f"{escape(o['label'])}</label>"
             for o in options
         )
-        return f'<div class="choices">{boxes}{_button("Answer", several=1)}</div>'
+        return f'<div class="choices">{boxes}{_button("Submit", several=1)}</div>'
     buttons = []
     for number, option in enumerate(options, 1):
         hint = inline(option.get("hint", ""), find)
@@ -311,7 +311,7 @@ def _choices(decision: Mapping, find: Find) -> str:
         form = (
             f'<form class="reason" hidden><label>{prompt}'
             '<input name="reason" autocomplete="off" required></label>'
-            "<button>Answer</button></form>"
+            "<button>Submit</button></form>"
         )
     return f'<div class="choices">{"".join(buttons)}</div>{form}'
 

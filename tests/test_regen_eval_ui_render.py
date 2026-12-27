@@ -5,9 +5,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from babregen.decide import words
+from babregen.ui import render
 from babregen.ui.render import ask_html, panel_html, talk_html
 
 pytestmark = pytest.mark.regen
@@ -290,6 +293,12 @@ def test_a_suggestion_has_its_question_on_top_as_a_failed_rebuild_has():
     assert 'class="focus"' not in ask_html({"decision": asked}, 1, 0.0)
     html = ask_html({"decision": asked | {"focus": True}}, 1, 0.0)
     assert 'data-id="suggest-a" class="focus">' in html
+    # the reason of an answer is sent with a button named Submit, under its field
+    asked["options"] = [{"key": "accept", "label": "accept it"}]
+    html = ask_html({"decision": asked | {"needs_reason": True}}, 1, 0.0)
+    assert "<button>Submit</button></form>" in html and ">Answer<" not in html
+    css = (Path(render.__file__).parent / "static/app.css").read_text()
+    assert ".focus form.reason:has(> input):not([hidden])" in css
 
 
 def test_the_window_shows_the_answers_their_trust_and_the_wait():

@@ -938,18 +938,21 @@ def text(n: Mapping, todo: bool = True) -> str:
         parts.append(("The planned changes", changed))
     if suggested := _suggested(n):
         parts.append(("The suggestions", suggested))
-    if todo:
-        parts.append(("What to do next", closing(n).split("\n")))
     parts += [
         ("What was checked, and what this study cannot show", _checked(n)),
     ]
+    if todo:  # last and apart, under a heading of its own
+        parts.append(("Part 2: What to do next", closing(n).split("\n")))
     lines = [
         f'# The account of the study "{n["study"]}" of {n["project"]}',
         "",
         "A program computed every number here from the files of the study.",
+        "",
+        "## Part 1: What the study did and found",
     ]
     for number, (title, body) in enumerate(parts, 1):
-        lines += ["", f"## {number} {title}", ""]
+        part = title.startswith("Part 2")
+        lines += ["", f"## {title}" if part else f"### {number} {title}", ""]
         # an empty line ends a list, and stands between two paragraphs
         body = [line for line in body if line]
         for before, line in zip(["", *body], body, strict=False):

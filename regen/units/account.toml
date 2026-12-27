@@ -40,7 +40,8 @@ built from these numbers: no request to a model and no words of a model. The run
 with their failure rate and interval, the planted faults with the answers of the person, the
 failed runs by kind and answer, the counts of the advice, the planned changes with the units
 that they made stale and the verdicts of their rebuilds, and the checks of the study stand in
-account.json and in account.md, and the two agree."""
+account.json and in account.md, and the two agree. The text has two parts: first what the study
+did and found, in numbered sections, and last, under a heading of its own, what to do next."""
 reason = """
 A developer who is new to the method must be able to trust every number and to know what to do
 with it. A model's words can be wrong in ways that no check of numbers finds."""

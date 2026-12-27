@@ -116,6 +116,12 @@ def test_the_account_has_the_numbers_of_the_files(tmp_path):
     assert "run babregen again: a follow-up study" in said
     assert "nothing left to do" not in said
     assert "What to do next" not in text(n, todo=False)
+    # what was done and found stands first; what to do next is last, under its own head
+    whole = text(n)
+    assert whole.index("## Part 1: What the study did and found") < whole.index(
+        "### 1 "
+    )
+    assert whole.rindex("### ") < whole.index("## Part 2: What to do next")
     assert "The study is complete" not in text(n, todo=False)
     stuck = {"answer": "undecided", "unit": "u", "about": "a", "suggestion": ""}
     line = closing(n | {"todo": [stuck]})

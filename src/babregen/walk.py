@@ -2235,12 +2235,12 @@ class _Walk:
             "explain": intent,
             "needs_reason": True,
             "focus": True,  # the question on top and the evidence beside it
-            "evidence": [*suggest.shown(block), *self._behind(block)],
+            "evidence": self._beside(block),
         }
 
-    def _behind(self, block: Mapping) -> list[dict[str, object]]:
-        """What a suggestion answers: the answer of the person, the sentence of the
-        records and, for a test, the changes of the code that no test noticed."""
+    def _beside(self, block: Mapping) -> list[dict[str, object]]:
+        """A suggestion with what it answers: the sentence of the records, the answer of
+        the person, the suggestion and, for a test, the changes that no test noticed."""
         ui, unit = self.found.ui, str(block["unit"])
         assert ui is not None
         given = read_answers(self.root / ui.study_dir).decisions.get(block["for"], {})
@@ -2250,10 +2250,11 @@ class _Walk:
         items = self.found.spec.units[unit].intent  # type: ignore[union-attr]
         says = next((i.invariant for i in items if i.id == block["intent"]), "")
         shown = [
-            {"title": "Your answer, which this suggestion follows", "kind": "text"}
-            | {"text": answer},
             {"title": f"What the records say ({block['intent']})", "kind": "text"}
             | {"text": " ".join(says.split())},
+            {"title": "Your answer, which this suggestion follows", "kind": "text"}
+            | {"text": answer},
+            *suggest.shown(block),
         ]
         if block["kind"] == "evaluation":
             code = block.get("item", {}).get("evidence", [])

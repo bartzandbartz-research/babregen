@@ -796,7 +796,7 @@ def test_the_walk_ends_with_the_account(tmp_path, model):
     )
     html = panel_html(closing, 0.0)
     assert "<svg" in html and "The account of the study" in html
-    assert "<h3>1 The rebuilds</h3>" in html and "<li>core.calc: " in html
+    assert "<h4>1 The rebuilds</h4>" in html and "<li>core.calc: " in html
 
 
 def test_the_protocol_names_the_person_who_started_the_study(tmp_path, model):
@@ -862,10 +862,11 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
         "another",
         "case",
     ]
-    assert "It notices these changes" in first["evidence"][1]["text"]
-    assert "ValueError" in first["evidence"][1]["text"]
+    assert "It notices these changes" in first["evidence"][3]["text"]
+    assert "ValueError" in first["evidence"][3]["text"]
     # beside the test: the answer it follows, the sentence of the records, the change
-    answer, says, code = first["evidence"][2:5]
+    # first what the records say and the answer, then the test, then the change
+    (says, answer), code = first["evidence"][:2], first["evidence"][4]
     assert answer["title"] == "Your answer, which this suggestion follows"
     assert answer["text"].startswith("Evaluation gap.")
     assert says["title"] == "What the records say (C-1)" and says["text"]
@@ -986,7 +987,7 @@ def test_a_suggestion_shows_the_sentence_that_stands_now(tmp_path, model):
     walk(root, again)
     (question,) = again.asked
     assert "has changed since the model wrote" in question["question"]
-    assert "[-add returns-] the [-sum.-]" == question["evidence"][0]["text"]
+    assert "[-add returns-] the [-sum.-]" == question["evidence"][2]["text"]
 
 
 def test_the_person_can_stop_at_the_account(tmp_path, model):
@@ -1087,7 +1088,7 @@ def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
     assert others == set(blocks[-1]["also"])
     (asked,) = [q for q in person.asked if q["place"] == "suggestions"]
     assert asked["total"] == 1
-    old, new, answer, says = asked["evidence"]
+    says, answer, old, new = asked["evidence"]
     assert answer["text"].startswith("Record gap.") and says["text"]
     assert "[-" in old["text"] and "{+" in new["text"]
 
