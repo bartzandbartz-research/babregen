@@ -127,14 +127,17 @@ decisions = ["a-study-over-models-and-machines"]
 id = "ACC-7"
 scope = "numbers, text, closing"
 invariant = """
-The closing statement has one entry with the whole offer of the follow-up study that can be
-proposed, and says why none can be if every changed unit is at the ceiling. A pair of arms before and after is named
+The list is headed "Done" if it holds accepted suggestions alone. The closing statement has
+one entry with the whole offer of the follow-up study that can be proposed, and says why none can be if every changed unit is at the ceiling. A pair of arms before and after is named
 in words; failed runs from before are counted and not judged. With several units the account
 says that the test of all units together is the one that the protocol fixes."""
 reason = """
 A person must find the next step in the one list, and a test chosen after the results would
 prove nothing."""
-evaluations = ["test_a_follow_up_stands_in_the_list_of_things_to_do"]
+evaluations = [
+    "test_a_follow_up_stands_in_the_list_of_things_to_do",
+    "test_a_list_of_accepted_suggestions_alone_is_headed_done",
+]
 decisions = ["a-follow-up-compares-two-versions-of-the-records"]
 
 [[consumers]]

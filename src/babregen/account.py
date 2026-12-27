@@ -791,8 +791,9 @@ def closing(n: Mapping) -> str:
             f"- Follow-up study: {offer} babregen asks at the end of this study whether "
             "to propose it, and again at each start until it exists."
         )
-    if entries:
-        lines += ["", "To do:", "", *entries]
+    if entries:  # a list of accepted suggestions alone is done
+        done = not offer and all(str(s).startswith("accepted") for _, _, s in same)
+        lines += ["", "Done:" if done else "To do:", "", *entries]
     if none := {k: v for k, v in n["judged"].items() if k in ("model-gap", "harmless")}:
         labels = " or ".join(words.LABELS[k] for k in none)
         count_ = sum(none.values())
