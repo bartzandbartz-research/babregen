@@ -112,5 +112,5 @@ def test_the_script_shows_the_question_and_sends_the_answer(tmp_path, monkeypatc
         drive(root, monkeypatch, browse)
     (dom,) = dumped
     assert "Your answer: not now." in dom
-    assert "babregen waits for you." in dom
+    assert "babregen waits for you, and all that you did is stored." in dom
     assert "<title>Needs you: samplepkg - babregen</title>" in dom

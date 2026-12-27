@@ -124,6 +124,7 @@ __all__ = [
     "SHOW_WHOLE",
     "SQUARES_SAID",
     "TRUST_SAID",
+    "WAITS_SAID",
     "Answer",
     "View",
     "advice_said",
@@ -727,6 +728,13 @@ TRUST_SAID = (
     "the answer says it does. The verdict is yours."
 )
 READ_SAID = "Read, not run. Open the lines it names."
+
+# The question of the page when the walk has stopped before the end of the study.
+WAITS_SAID = (
+    'babregen waits for you, and all that you did is stored. To end now, press "Stop '
+    'babregen" at the bottom right and close this page. To come back later, type '
+    "babregen page in the project. Or go on now."
+)
 
 # What a person is told on a machine that cannot hold the model that advises.
 NO_ADVICE = (
@@ -1978,9 +1986,9 @@ class _Walk:
         assert ui is not None and spec is not None
         study = self.root / ui.study_dir
         stored = read_answers(study)
-        written = sum(not b["problem"] for b in stored.latest)
+        done = len(stored.latest)  # also those that did not pass the check
         self.status = (
-            f"Suggestions are written: {written} of {written + len(self.found.items)}"
+            f"The model writes suggestions: {done} of {done + len(self.found.items)}"
         )
         items: tuple[dict, ...] = self.found.items  # type: ignore[assignment]
         for item in items:
@@ -2007,7 +2015,6 @@ class _Walk:
             stored.decisions[item["id"]],
             stored.suggestions.get(item["id"]),
         )
-        done = sum(not b["problem"] for b in stored.latest)
         what = (
             "a test"
             if suggest.kind(decision) == "evaluation"

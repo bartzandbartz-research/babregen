@@ -36,7 +36,7 @@ from babregen._tools import ExternalToolError
 from babregen.desk import call_later, compare_in_code, open_in_code, stop_like_ctrl_c
 from babregen.ui.markup import Find, finder
 from babregen.ui.server import start
-from babregen.walk import Answer, answered, busy, change, check, walk
+from babregen.walk import WAITS_SAID, Answer, answered, busy, change, check, walk
 
 __all__ = ["Page", "detach", "run"]
 
@@ -294,7 +294,7 @@ def _end(place: str) -> dict[str, object]:
     return {
         "id": "end",
         "place": place,
-        "question": "The study is complete." if done else "babregen waits for you.",
+        "question": "The study is complete." if done else WAITS_SAID,
         "options": [{"key": k, "label": labels[k]} for k in keys],
         "finish": done,
     }

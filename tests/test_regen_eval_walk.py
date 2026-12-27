@@ -864,6 +864,12 @@ def test_each_accepted_suggestion_is_one_commit(tmp_path, model):
     assert len(model.suggested) == 2
     # a suggestion is asked for with short thinking, so that the reply fits its budget
     assert all(r["reasoning_effort"] == "low" for r in model.suggested)
+    # the headline counts the suggestions that were tried and those still to write; the
+    # total falls here because the first test also serves two other answers
+    assert [x for x in person.lines if x.startswith("Suggestion ")] == [
+        "Suggestion 1 of 4: a test for core.calc.",
+        "Suggestion 2 of 2: a new sentence of the records for core.calc.",
+    ]
     log = [committed(root, ref) for ref in git(root, "log", "--format=%H").split()]
     accepted = [c for c in log if c[0].startswith(("test:", "docs(records):"))]
     assert [c[0] for c in accepted] == [
