@@ -931,6 +931,10 @@ def test_the_person_is_asked_what_the_records_should_say(tmp_path, model):
     user = model.suggested[0]["messages"][1]["content"]
     assert "What the records should say: because" in user
     assert [q["id"] for q in person.asked].index(asked["id"]) < len(person.asked) - 1
+    # a new sentence shows the old one once, after the answer and the line of the person
+    answer, old = person.asked[-1]["evidence"][:2]
+    assert answer["text"].endswith("You wrote for the records: because")
+    assert old["title"].startswith("The old sentence (")
 
 
 def test_a_suggestion_that_is_not_accepted_changes_no_file(tmp_path, model):
@@ -938,7 +942,7 @@ def test_a_suggestion_that_is_not_accepted_changes_no_file(tmp_path, model):
     person = Person(plan="1", gate="evaluation-gap", coding="model-gap", after="1")
     assert walk(root, person) == "suggestions"
     (go,) = [q for q in person.asked if q["id"] == "after-account"]
-    assert "(about 6 minutes" in go["options"][0]["label"]  # 2 for each of 3
+    assert "(about 15 minutes" in go["options"][0]["label"]  # 5 for each of 3
     base = git(root, "rev-parse", "HEAD").strip()
     person = Person(suggest="leave")
     walk(root, person)
@@ -992,7 +996,7 @@ def test_a_suggestion_shows_the_sentence_that_stands_now(tmp_path, model):
     walk(root, again)
     (question,) = again.asked
     assert "has changed since the model wrote" in question["question"]
-    assert "[-add returns-] the [-sum.-]" == question["evidence"][2]["text"]
+    assert "[-add returns-] the [-sum.-]" == question["evidence"][1]["text"]
 
 
 def test_the_person_can_stop_at_the_account(tmp_path, model):
@@ -1093,8 +1097,8 @@ def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
     assert others == set(blocks[-1]["also"])
     (asked,) = [q for q in person.asked if q["place"] == "suggestions"]
     assert asked["total"] == 1
-    says, answer, old, new = asked["evidence"]
-    assert answer["text"].startswith("Record gap.") and says["text"]
+    answer, old, new = asked["evidence"]
+    assert answer["text"].startswith("Record gap.")
     assert "[-" in old["text"] and "{+" in new["text"]
 
 

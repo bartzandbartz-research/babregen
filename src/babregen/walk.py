@@ -331,10 +331,10 @@ def change(root: Path, ident: str) -> None:
 
 
 def _suggest_minutes(stored: Answers) -> int:
-    """The minutes that a suggestion took in this study, 2 before the first one: four
-    suggestions of a walked study took 34 s, 29 s, 46 s and 4 min 7 s."""
+    """The minutes that a suggestion took in this study, 5 before the first one: the 18
+    suggestions of a walked study took 24 s to 15 min, 5.5 min in the mean."""
     took = [float(b.get("seconds", 0)) for b in stored.suggested]  # type: ignore[arg-type]
-    return max(round(sum(took) / len(took) / 60), 1) if took else 2
+    return max(round(sum(took) / len(took) / 60), 1) if took else 5
 
 
 def _one_sentence(
@@ -1138,7 +1138,7 @@ class _Walk:
             )
             + (
                 "Before I ask, the model reads each case and gives its advice, which "
-                "takes about 1 to 3 minutes a case on top of the hours."
+                "takes about 5 minutes a case (half a minute to 15) on top of the hours."
                 if self.advises
                 else NO_ADVICE
             )
@@ -1540,7 +1540,7 @@ class _Walk:
         self.once(
             "advice",
             "Before I ask you, the model reads each case and gives its advice. This takes "
-            "about 1 to 3 minutes a case, and you need not wait at the screen.",
+            "about 5 minutes a case (half a minute to 15), and you need not wait at the screen.",
         )
         unit = short_name(item["unit"])
         if item["place"] == "gate":
@@ -2243,10 +2243,13 @@ class _Walk:
         the person, the suggestion and, for a test, the changes that no test noticed."""
         ui, unit = self.found.ui, str(block["unit"])
         assert ui is not None
-        given = read_answers(self.root / ui.study_dir).decisions.get(block["for"], {})
+        stored = read_answers(self.root / ui.study_dir).decisions
+        given = stored.get(block["for"], {})
         verdict = LABELS.get(str(given.get("answer")), str(given.get("answer")))
         why = str(given.get("reason", "")).strip()
+        said = str(stored.get(f"say-{block['for']}", {}).get("reason", "")).strip()
         answer = f"{verdict}." + (f" Your reason: {why}" if why else "")
+        answer += f" You wrote for the records: {said}" if said else ""
         items = self.found.spec.units[unit].intent  # type: ignore[union-attr]
         says = next((i.invariant for i in items if i.id == block["intent"]), "")
         shown = [
@@ -2255,7 +2258,9 @@ class _Walk:
             {"title": "Your answer, which this suggestion follows", "kind": "text"}
             | {"text": answer},
             *suggest.shown(block),
-        ]
+        ][
+            block["kind"] == "sentence" :
+        ]  # a new sentence shows the old one itself
         if block["kind"] == "evaluation":
             code = block.get("item", {}).get("evidence", [])
             shown += [p for p in code if p.get("kind") in ("change", "code", "diff")]
