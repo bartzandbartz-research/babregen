@@ -47,13 +47,18 @@ class Client:
             yield (json.loads(line[6:]) for line in reply if line.startswith(b"data: "))
 
     def asked(self, ident: str) -> dict:
-        """The first event of a new stream in which the question `ident` is open."""
-        with self.events() as stream:
-            return next(
-                e
-                for e in stream
-                if (e["state"].get("decision") or {}).get("id", "").startswith(ident)
-            )
+        """The first event of a new stream in which the question `ident` is open: a
+        later event of a stream holds only the parts of the page that changed."""
+        while True:
+            with self.events() as stream:
+                first = next(stream)
+                if (
+                    (first["state"].get("decision") or {})
+                    .get("id", "")
+                    .startswith(ident)
+                ):
+                    return first
+                next(stream)  # wait for a change, then read the whole page anew
 
     def answer(self, event: dict, choice: str, reason: str = "") -> tuple[int, dict]:
         return self.post(
