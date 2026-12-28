@@ -66,11 +66,11 @@ part("ask").addEventListener("submit", (event) => {
 document.querySelector("main").addEventListener("click", async (event) => {
   const chosen = event.target.closest("a[data-at], button[data-compare]");
   if (!chosen) return;
-  event.preventDefault();
-  event.stopPropagation();
+  event.preventDefault(), event.stopPropagation();
   const body = chosen.dataset.compare ? { compare: true } : { at: chosen.dataset.at };
   const reply = await send("open", body);
-  if (!reply.opened) chosen.after(` VS Code did not open. The file is ${reply.path}.`);
+  const away = part("again").textContent === "babregen page" ? "" : ": this page was started for another machine (--away), and no babregen page MACHINE runs there to open files"; // prettier-ignore
+  if (!reply.opened && !chosen.nextSibling?.data?.startsWith(" VS Code")) chosen.after(` VS Code did not open${away}. The file is ${reply.path}.`);
 }, true);
 
 part("stop").addEventListener("click", () => {

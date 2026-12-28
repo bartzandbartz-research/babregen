@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from page_client import Client
 
@@ -61,6 +63,15 @@ def test_a_new_stream_gets_all_parts_and_then_those_that_changed(served):
         made.show({"headline": "Two."})
         later = next(stream)
     assert set(later["html"]) == {"talk"} and "Two." in later["html"]["talk"]
+
+
+def test_the_page_says_once_why_no_file_opened():
+    script = (Path(server.__file__).parent / "static/app.js").read_text()
+    assert '!chosen.nextSibling?.data?.startsWith(" VS Code")' in script  # said once
+    assert "VS Code did not open${away}. The file is ${reply.path}." in script
+    assert (
+        "started for another machine (--away), and no babregen page MACHINE" in script
+    )
 
 
 def test_only_a_link_that_the_page_shows_is_opened(served, monkeypatch):
