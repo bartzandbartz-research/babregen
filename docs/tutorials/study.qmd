@@ -135,8 +135,8 @@ The evaluations of core.calc did not notice these 2 changes of one place of the 
 Advice: Harmless change. Both changes alter what _helper returns. No public function
 calls _helper, and no record speaks about it, so no evaluation can tell them apart.
 
-C-1 is the first intent item of the unit core.calc: one sentence of the records that
-says what the code must do.
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
 The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
          9  def _helper():
     -   10      return 1
@@ -200,8 +200,8 @@ Advice: Harmless change. Both changes alter what _helper returns. No public func
 calls _helper, and no record speaks about it, so no evaluation can tell them apart.
 The second answer is the same. It comes from the same model, so this is weak support.
 
-C-1 is the first intent item of the unit core.calc: one sentence of the records that
-says what the code must do.
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
 The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
          9  def _helper():
     -   10      return 1
@@ -268,8 +268,8 @@ reason.
 Advice: Model gap. The rebuild subtracts b where the module adds it, so add(2, 3) gives
 -1. Intent item C-1 says add(a, b) == a + b.
 
-C-1 is the first intent item of the unit core.calc: one sentence of the records that
-says what the code must do.
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
 What failed:
     1 check of 1 evaluation failed. They belong to 1 intent item of the records.
     Start with the first group. Later failures often follow from an earlier one.

@@ -30,7 +30,7 @@ most runs, the kind with the most first, shows the run with the
 smallest seed in a few facts, with
 behind them the passages of test and rebuild, what pytest printed for the failed tests, the
 intent items closest to the failure (those
-that the facts name, else those whose evaluations failed), what failed, the records and the whole
+about the function of the error, else those whose evaluations failed), what failed, the records and the whole
 rebuild, and
 says how many runs the case stands for; the kinds are counted over all models,
 and in a study of two or more the id and the question of an item name the model of the run shown. Both read the records, reports and run

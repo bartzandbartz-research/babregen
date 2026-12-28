@@ -38,8 +38,8 @@ invariant = """
 The account holds numbers that code computes from the files of the study, and fixed sentences
 built from these numbers: no request to a model and no words of a model. The runs of each arm
 with their failure rate and interval, the planted faults with the answers of the person, the
-failed runs by kind and answer, the counts of the advice, the planned changes with the units
-that they made stale and the verdicts of their rebuilds, and the checks of the study stand in
+failed runs by kind and answer, the counts of the advice, each planned change by its name with the
+units that it made stale and the verdicts of its rebuilds, and the checks of the study stand in
 account.json and in account.md, and the two agree. The text has two parts: first what the study
 did and found, in numbered sections, and last, under a heading of its own, what to do next."""
 reason = """

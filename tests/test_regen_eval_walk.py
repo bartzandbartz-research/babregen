@@ -42,6 +42,7 @@ from babregen.limits import Limits
 from babregen.state import position
 from babregen.studyfacts import study_changes
 from babregen.studyplan import (
+    Change,
     Control,
     Model,
     StudyPlan,
@@ -177,6 +178,20 @@ def test_the_plan_explains_the_seed_and_counts_one_hour(tmp_path, model):
     walk(root, chooser)
     plan, units = chooser.asked
     assert units["question"] == "Which units?" and units["plan"] == plan["plan"]
+
+
+def test_the_plan_names_its_planned_changes(tmp_path, model):
+    root = project(tmp_path / "demo")
+    (root / "changes").mkdir()
+    (root / "changes/1-note.patch").write_text("")
+    git(root, "add", "changes")
+    git(root, "commit", "-q", "-m", "chore: a planned change")
+    plan = StudyPlan(units=(UNIT,), changes=(Change("1-note", ()),))
+    write_ui(root, UiConfig(protocol="study-protocol", study="study", plan=plan))
+    person = Person()
+    walk(root, person)
+    said = "After the rebuilds I try your planned changes (1-note) on a copy: I apply"
+    assert said in person.asked[0]["question"]
 
 
 def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model):

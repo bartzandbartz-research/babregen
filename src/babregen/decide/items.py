@@ -447,14 +447,19 @@ def advised(
             return kept
         whole = panels.records_panel(material["records"], named=lines, **about)
         mark = "named by the advice"
-        named = [
-            s | {"entries": [e for e in s.get("entries", []) if mark in e["mark"]]}
-            for s in whole["sections"]  # type: ignore[attr-defined]
-            if s["open"] and (mark in s["mark"] or s["name"] == "Intent")
-        ]
-        named = [s for s in named if s["name"] != "Intent" or s["entries"]]
+        named = []
+        for s in whole["sections"]:  # type: ignore[attr-defined]
+            if "entries" in s:  # the intent: only the items that the advice names
+                kept_items = [e for e in s["entries"] if mark in e["mark"]]
+                named += (
+                    [s | {"entries": kept_items, "open": True}] if kept_items else []
+                )
+            elif mark in s["mark"]:
+                named.append(s)
         title = "The records: the passage that the advice names"
-        piece = whole | {"title": title, "sections": named, "unfold": "", "more": True}
+        said = "The advice points at the lines marked with >. The model got them for this rebuild."
+        piece = whole | {"title": title, "said": said, "sections": named, "unfold": ""}
+        piece["more"] = True
         at = next((n for n, p in enumerate(kept) if p.get("behind")), len(kept))
         return [*kept[:at], *([piece] if named else []), *kept[at:]]
     ranges = {k: advice[k] for k in ("module", "records") if k in advice}

@@ -483,12 +483,12 @@ def ids_said(decision: Mapping) -> str:
     """
     if not (ids := decision.get("ids")):
         return ""
-    named = decision.get("explain")  # the item that a suggestion is for
-    return (
-        f"{named or ids[0]} is {'an' if named else 'the first'} intent item of the unit "
-        f"{short_name(str(decision['unit']))}: one sentence of the records that says what "
-        "the code must do."
-    )
+    unit = short_name(str(decision["unit"]))
+    what = "one sentence of the records that says what the code must do."
+    if named := decision.get("explain"):  # the item that a suggestion is for
+        return f"{named} is an intent item of the unit {unit}: {what}"
+    family = str(ids[0]).rsplit("-", 1)[0]  # no item is named: none is meant
+    return f"{family}-1, {family}-2, ... are the intent items of the unit {unit}: each is {what}"
 
 
 def progress_said(running: Mapping, now: float) -> str:
@@ -1099,6 +1099,14 @@ class _Walk:
             else ""
         )
         each = " on each machine" if plan.machines > 1 else ""
+        names = ", ".join(c.name for c in plan.changes)
+        planned = (
+            f"After the rebuilds I try your planned changes ({names}) on a copy: I apply "
+            "each patch, look which units the records then call stale, and rebuild each "
+            "unit that you named once.\n"
+            if names
+            else ""
+        )
         split = (
             f"The seeds are split over {plan.machines} machines: the seeds of each unit from "
             f"{limits.first_seed} on are dealt out in turn, the first to machine 1, the next "
@@ -1127,6 +1135,7 @@ class _Walk:
             f"{_time_hint(root, plan)}\n"
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             f"Keep this machine on and {self.view.stay_open}.\n"
+            f"{planned}"
             "Afterwards I ask you about changes of the code that the evaluations did "
             "not notice, and about failed rebuilds, one case of each of the "
             f"{KINDS_ASKED} most frequent kinds of a unit. "

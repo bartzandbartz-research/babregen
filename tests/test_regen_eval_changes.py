@@ -118,8 +118,11 @@ def test_a_walk_rebuilds_from_the_changes_and_the_account_counts_them(
     assert "add returns a + b." in (run.parent / "bundle.md").read_text()
     assert "add(a, b) == a + b" in (root / "regen/units/core.calc.toml").read_text()
     said = (study / "account.md").read_text()
-    assert "2 of 2 changes named exactly the expected units." in said
-    assert "1 of 1 rebuild of these units was accepted." in said
+    assert "- 1-outside: the records call no unit stale, as you expected.\n" in said
+    assert (
+        "- 2-unit: the records call core.calc stale, as you expected. "
+        "1 of 1 rebuild accepted."
+    ) in said
     assert git(root, "status", "--porcelain") == ""
     # the rebuild of a change is no run of the unit as the branch states it
     spec = load_spec(root)

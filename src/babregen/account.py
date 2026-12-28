@@ -840,29 +840,36 @@ def _changed(n: Mapping) -> list[str]:
     made = [c for c in n["changes"] if c["stale"] is not None]
     if not made:
         return []
-    wrong = [c for c in made if set(c["stale"]) != set(c["expected"])]
-    ended = [r["accepted"] for c in made for r in c["rebuilds"]]
-    accepted, aborted = ended.count(True), ended.count(None)
     lines = [
-        "A planned change is a patch of your project, made on a copy after the rebuilds.",
         (
-            f"{len(made) - len(wrong)} of {_many(len(made), 'change')} named exactly "
-            "the expected units."
-        ),
-    ]
-    if judged := len(ended) - aborted:
-        lines.append(
-            f"{accepted} of {_many(judged, 'rebuild')} of these units "
-            f"{'was' if accepted == 1 else 'were'} accepted."
+            "A planned change is a patch of your project, made on a copy after the "
+            "rebuilds. It shows two things: whether the records call the units stale that "
+            "you expected, and whether these units can still be rebuilt from the changed "
+            "records."
         )
-    if aborted:
-        lines.append(f"Rebuilds that were aborted on every try: {aborted}.")
-    for c in wrong:
+    ]
+    for c in made:
         expected, stale = (
             ", ".join(short_name(u) for u in c[key]) or "no unit"
             for key in ("expected", "stale")
         )
-        lines.append(f"- {c['name']}: expected {expected}, made stale {stale}.")
+        same = set(c["stale"]) == set(c["expected"])
+        ended = [r["accepted"] for r in c["rebuilds"]]
+        judged = len(ended) - ended.count(None)
+        lines.append(
+            f"- {c['name']}: the records call {stale} stale, "
+            + ("as you expected." if same else f"and you expected {expected}.")
+            + (
+                f" {ended.count(True)} of {_many(judged, 'rebuild')} accepted."
+                if judged
+                else ""
+            )
+            + (
+                f" Rebuilds aborted on every try: {ended.count(None)}."
+                if None in ended
+                else ""
+            )
+        )
     return lines
 
 

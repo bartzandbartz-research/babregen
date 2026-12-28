@@ -198,7 +198,9 @@ def test_the_marks_of_a_text_are_rendered_and_names_are_links():
     html = ask_html({"decision": asked}, 1, 0.0)
     assert "`" not in html and 'class="id"' in html
     panel = panel_html({"decision": asked}, 0.0)
-    assert "PAR-1 is the first intent item of the unit calc" in panel
+    assert (
+        "PAR-1, PAR-2, ... are the intent items of the unit calc: each is one" in panel
+    )
 
 
 def test_what_failed_is_one_line_each_and_no_record_is_open():

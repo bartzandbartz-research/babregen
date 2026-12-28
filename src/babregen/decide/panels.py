@@ -495,11 +495,9 @@ def facts(
             for i in spec.units[unit].intent
             if held and re.search(rf"\b{held}\b", i.scope)
         ]
-        names = set(re.findall(r"[A-Za-z_]\w{3,}", code))
-        close = [i for i in about if names & set(re.findall(r"\w+", i.invariant))]
-        near = [i.id for i in close or about]
+        near = [i.id for i in about]
         if near:
-            said = f"The items closest to this line: {', '.join(near)}."
+            said = f"The intent items about {held}: {', '.join(near)}."
             told.append(["The records say", said, "", ""])
     shown = "\n".join(
         (f"{label}: {text}" if label else text)

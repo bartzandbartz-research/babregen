@@ -198,7 +198,7 @@ def test_the_first_failure_is_told_in_three_facts_with_its_two_passages(
         assert told["The rebuild stopped"] == "TypeError: no, at line 2: `return a - b`"
         assert told[""] == "So 1 test could not check anything."
         assert "The test expected" not in told
-        assert told["The records say"] == f"The items closest to this line: {item.id}."
+        assert told["The records say"] == f"The intent items about add: {item.id}."
         assert " ".join(item.invariant.split()) not in facts["text"]
     else:
         assert told["The test expected"] == expected
