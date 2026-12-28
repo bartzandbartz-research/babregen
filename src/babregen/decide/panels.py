@@ -562,6 +562,7 @@ def records_panel(
     lines: Mapping[str, int],
     named: tuple[int, int] | None = None,
     failed: Collection[str] = (),
+    function: str = "",
 ) -> dict[str, object]:
     """The records that a model was given, as sections that fold.
 
@@ -574,6 +575,8 @@ def records_panel(
         named: The first and last line of the bundle that the advice names.
         failed: The ids of the intent items whose evaluations failed; they are marked
             and open.
+        function: The function that a change stands in; the intent items whose scope
+            names it are marked, and open if no advice names a passage.
 
     Returns:
         dict[str, object]: The piece of kind ``bundle`` with ``sections``: ``name``,
@@ -639,6 +642,11 @@ def records_panel(
                 for row in rows[first:last]
                 if (m := re.match(r"- (\w+): (.*)", row))
             ]
+            scope = next((v for k, v in entry["fields"] if k == "scope"), "")
+            if function and function in re.findall(r"\w+", scope):
+                about = "about the changed function"
+                entry["mark"] = ", ".join(filter(None, [entry["mark"], about]))
+                entry["open"] = entry["open"] or not named  # no advice points elsewhere
             entry["at"] = f"{path}:{lines[ident]}" if path and ident in lines else ""
             entries.append(entry)
         section["entries"] = entries

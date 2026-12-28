@@ -84,6 +84,28 @@ def test_failures_are_grouped_by_intent_item_with_one_plain_line_each(tmp_path):
     assert "def test_add" in row["code"]
 
 
+def test_the_items_about_the_changed_function_are_marked():
+    bundle = (
+        "Task.\n\n## Intent\n\n### CAL-1\n\n- scope: add, total\n- invariant: Adds.\n\n"
+        "### CAL-2\n\n- scope: address\n- invariant: Finds.\n"
+    )
+    about = {"title": "t", "said": "s", "path": "r.md", "lines": {}, "function": "add"}
+    (intent,) = [
+        s for s in panels.records_panel(bundle, **about)["sections"] if s.get("entries")
+    ]
+    one, two = intent["entries"]
+    # the whole name counts, and without an advice the marked item is open
+    assert (one["mark"], two["mark"]) == ("about the changed function", "")
+    assert one["open"] and not two["open"] and intent["open"]
+    (intent,) = [
+        s
+        for s in panels.records_panel(bundle, named=(13, 13), **about)["sections"]
+        if s.get("entries")
+    ]
+    one, two = intent["entries"]  # an advice that names a passage opens that one alone
+    assert one["mark"] and not one["open"] and two["open"]
+
+
 def test_the_records_are_the_whole_bundle_as_sections():
     bundle = (
         "Task.\n\n## Intent\n\n### CAL-1\n\n- invariant: Adds.\n\n### CAL-2\n\n"

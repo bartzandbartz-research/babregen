@@ -16,6 +16,7 @@ it names. A piece that shows a part of a text holds the whole under ``text``, an
 from __future__ import annotations
 
 import ast
+import re
 import textwrap
 from collections.abc import Mapping, Sequence
 from itertools import pairwise
@@ -281,6 +282,9 @@ def gate_items(
             for group in [[m] for m in members] if one else [members]:
                 names = [str(m["id"]) for m in group]
                 about = _records(spec, unit, records, "", False)
+                at = excerpt(source, [int(group[0]["line"])])[1]
+                found = re.search(r"\b(?:def|class) (\w+)", at.split("\n")[0])
+                about["function"] = found.group(1) if found else ""
                 item = _item(
                     f"gate-{unit}-{names[0]}" if one else ident,
                     "gate",

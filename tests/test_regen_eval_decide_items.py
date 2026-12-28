@@ -63,6 +63,8 @@ def test_the_code_is_shown_around_the_changed_lines(tmp_path):
     assert [line[0] for line in short].count(">") == 2
     assert len(short) == 2 + 8 + 2 + 1
     assert code["unfold"] == "The whole function"
+    # the records know the function of the change, to mark the intent items about it
+    assert items[0]["material"]["about"]["function"] == "add"
 
 
 def test_a_long_failed_case_has_a_short_form(tmp_path):

@@ -517,6 +517,24 @@ def test_a_second_answer_is_asked_once_and_stored_beside_the_first(tmp_path, mod
     assert (advice["followed"], advice["differ"]) == (2, 1)
 
 
+def test_after_an_unusable_advice_the_model_can_be_asked_again(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=1)
+    model.modules = [BAD_CALC]
+    model.advice = [  # every advice is given before the first question
+        *("no", "no", advice_reply("model-gap")),
+        *(advice_reply("evaluation-gap"), advice_reply("model-gap")),
+    ]
+    person = Again(plan="1", gate="evaluation-gap", coding="model-gap")
+    assert walk(root, person) == "account"
+    first, again, *_ = questions(person)
+    assert first["advice"] is None
+    assert first["options"][-2]["label"].startswith("ask the model again (about")
+    # the answer that came then is the advice, and the choice is not offered again
+    assert again["advice"]["answer"] == "evaluation-gap" and again["second"] is None
+    assert "again" not in [o["key"] for o in again["options"]]
+
+
 def test_a_change_asked_singly_can_get_an_advice_of_its_own(tmp_path, model):
     root = project(tmp_path / "demo")
     small(root, failures=1, runs=3)

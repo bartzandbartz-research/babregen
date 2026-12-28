@@ -1707,6 +1707,12 @@ class _Walk:
             given = stored.advice.get(group["id"])
             shown = group["changes"]
         usable = given if given and given.get("answer") else None
+        asked_again = stored.second.get(item["id"])
+        if own and not usable and asked_again and asked_again.get("answer"):
+            usable, asked_again = (
+                asked_again,
+                None,
+            )  # the first gave nothing: this is it
         question = item["question"]
         if usable and item["place"] == "coding" and len(item["members"]) > 1:
             others = len(item["members"]) - 1
@@ -1722,7 +1728,7 @@ class _Walk:
                 key: block.get(key, "")
                 for key in ("answer", "reason", "model", "seed", "seconds")
             }
-            for block in (usable, stored.second.get(item["id"]))
+            for block in (usable, asked_again)
         )
         if first and shown:
             first["group"] = shown
@@ -1731,8 +1737,8 @@ class _Walk:
         label = None
         if own is None and group:
             label = "ask the model about this change alone"
-        elif own and own.get("answer") and not again:
-            label = "ask the model a second time"
+        elif own and item["id"] not in stored.second:
+            label = f"ask the model {'a second time' if usable else 'again'}"
         options = list(item["options"])
         if label and self.advises:
             minutes = _minutes(stored)
