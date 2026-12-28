@@ -344,7 +344,7 @@ The study is complete, and this is its account. It is also in regen/runs/study:
 account.md holds the text, account.svg the chart and account.json every number.
 The account of the study "study" of samplepkg
 ...
-5 What to do next
+Part 2: What to do next
 
 The study is complete: 1 of 6 rebuilds were accepted.
 
@@ -417,8 +417,9 @@ Code (`code --goto`), and where the rebuild can be compared with the original, t
 for that (`code --diff`).
 
 A complete study ends with one statement: how many rebuilds were accepted, what is left to do
-with the file of each entry, what became of each suggestion, and how to go on. It is also the
-section *What to do next* of the account.
+with the file of each entry, what became of each suggestion, and how to go on. Accepted
+suggestions stand under *Done*, all else under *To do*. A follow-up study says first whether
+the changes helped. The statement is also *Part 2: What to do next* of the account.
 
 The answers and the advice are kept in `decisions.toml` in the directory of the study, the
 requests to the model and its replies in `advice.jsonl`. Both are committed with the study.
