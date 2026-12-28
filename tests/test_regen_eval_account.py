@@ -163,6 +163,33 @@ def test_two_models_are_compared_on_the_seeds_that_both_have(tmp_path):
     assert "only the second at 0" in said and "50 of 100 studies" in said
 
 
+def test_a_follow_up_with_two_models_keeps_each_model_apart_and_says_what_it_found():
+    seeds = lambda *o: [{"seed": k, "outcome": x} for k, x in enumerate(o, 5)]
+    units = [
+        {"unit": u, "bundle": b, "model": m, "seeds": seeds(*(m == "a",) * 2)}
+        for u in ("p.calc", "p.sum")
+        for b in ("before", "full")
+        for m in ("a", "b")
+    ]
+    made_ = comparisons(units)
+    pooled = {(c["differ_in"], c["same"]): c for c in made_ if not c["unit"]}
+    # all units together: the two models and the two versions of the records stay apart
+    assert sorted(pooled) == sorted(
+        [("bundle", "a"), ("bundle", "b"), ("model", "before"), ("model", "full")]
+    )
+    assert (pooled["bundle", "a"]["both"], pooled["bundle", "a"]["neither"]) == (4, 0)
+    assert (pooled["bundle", "b"]["both"], pooled["bundle", "b"]["neither"]) == (0, 4)
+    n = {"study": "s", "units": [], "todo": [], "judged": {}, "comparisons": made_}
+    said = closing(n)
+    assert said.count("Did your changes help?") == 1
+    assert "- a: with the records after your changes the same rebuilds were" in said
+    assert "shows no difference (4 seeds of all units together)." in said
+    better = pooled["bundle", "b"] | {"neither": 1, "second_only": 3}
+    assert "- b: with the records after your changes 3 more and 0 fewer rebuilds" in (
+        closing(n | {"comparisons": [better]})
+    )
+
+
 @_NEEDS_LSOF
 def test_a_second_walk_leaves_the_account_as_it_is(tmp_path, model):
     root = project(tmp_path / "demo")

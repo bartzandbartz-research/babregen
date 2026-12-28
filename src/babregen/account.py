@@ -198,9 +198,10 @@ def comparisons(units: list[dict]) -> list[dict]:
         if one["unit"] != other["unit"] or same == (False, False):
             continue
         key = "bundle" if not same[0] else "model"
-        pairs.setdefault((key, one[key], other[key]), []).append((one, other))
+        fixed = one["model" if key == "bundle" else "bundle"]  # what both arms share
+        pairs.setdefault((key, one[key], other[key], fixed), []).append((one, other))
     made = []
-    for (key, first, second), listed in pairs.items():
+    for (key, first, second, fixed), listed in pairs.items():
         groups = [(one["unit"], [(one, other)]) for one, other in listed]
         if len(listed) > 1:
             groups.append(("", listed))
@@ -212,7 +213,6 @@ def comparisons(units: list[dict]) -> list[dict]:
                         {(arm["unit"], s["seed"]): s["outcome"] for s in arm["seeds"]}
                     )
             found = paired(*sides)
-            fixed = mine[0][0]["model" if key == "bundle" else "bundle"]
             made.append(
                 {
                     "unit": unit,
@@ -504,7 +504,7 @@ def _rebuilds(n: Mapping) -> list[str]:
     return lines
 
 
-def _compared(c: Mapping) -> str:
+def _compared(c: Mapping, now: str = "") -> str:
     if c["first"] == "before":
         named = list(_PAIR)
     else:
@@ -514,7 +514,7 @@ def _compared(c: Mapping) -> str:
         ]
     fixed = c["same"]
     if c["differ_in"] == "model":
-        fixed = {"full": "", "before": "records before"}.get(fixed, f"{fixed} bundle")
+        fixed = {"full": now, "before": "records before"}.get(fixed, f"{fixed} bundle")
     who = short_name(c["unit"]) if c["unit"] else "All units together"
     who += f", {fixed}" if fixed else ""
     seeds = c["both"] + c["first_only"] + c["second_only"] + c["neither"]
@@ -764,6 +764,21 @@ def closing(n: Mapping) -> str:
     lines = [
         f"The study is complete: {accepted} of {len(outcomes_)} rebuilds were accepted."
     ]
+    helped = []  # a follow-up study says first what it found
+    for c in n.get("comparisons", []):
+        if c["first"] == "before" and not c["unit"]:
+            more, fewer = c["second_only"], c["first_only"]
+            seeds = c["both"] + more + fewer + c["neither"]
+            found = (
+                f"{more} more and {fewer} fewer rebuilds were accepted"
+                if more + fewer
+                else "the same rebuilds were accepted, so this study shows no difference"
+            )
+            helped.append(
+                f"- {c['same']}: with the records after your changes {found} "
+                f"({_many(seeds, 'seed')} of all units together)."
+            )
+    lines += ["", "Did your changes help?", "", *helped] if helped else []
     do = {
         "evaluation-gap": "add a test to {tests}",
         "record-gap": "say in {records} what the code must do",
@@ -863,7 +878,7 @@ def _checked(n: Mapping) -> list[str]:
             "result when the tests ran on them a second time."
         ),
         (
-            "- Every unit was rebuilt by one model file"
+            "- Every row under 1 was rebuilt by one model file"
             + (
                 ", from its records before your changes and from its records now."
                 if any(u["bundle"] == "before" for u in n["units"])
@@ -919,7 +934,12 @@ def text(n: Mapping, todo: bool = True) -> str:
     """
     parts = [("The rebuilds", _rebuilds(n))]
     if n["comparisons"]:
-        compared = [_compared(c) for c in n["comparisons"]]
+        now = (
+            "records now"
+            if any(c["first"] == "before" for c in n["comparisons"])
+            else ""
+        )
+        compared = [_compared(c, now) for c in n["comparisons"]]
         if any(not c["unit"] for c in n["comparisons"]):
             compared.append(
                 "The test of all units together is the one that the protocol fixes; a "
