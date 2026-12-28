@@ -5,6 +5,7 @@ summary = """
 The driver of babregen without a command: it takes the next step of a study until a person is
 needed, asks the questions through a view and keeps every result in the files of the study."""
 pace = "slow"
+requires = ["git", "lsof"]
 public = [
     "COMPARE_LINE",
     "COMPARE_SAID",

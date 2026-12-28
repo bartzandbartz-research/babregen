@@ -7,6 +7,7 @@ page. It keeps the conversation, waits for the answer of the page, follows a wal
 process and notes port and token for a later start. With desk, the page stays below
 2,150 lines, raised from 2,000 for the window of questions."""
 pace = "slow"
+requires = ["git", "lsof"]
 public = ["Page", "detach", "run"]
 depends_on = [
     "babregen._tools",

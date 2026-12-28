@@ -6,6 +6,7 @@ babregen page NAME: a study on another machine. Over ssh it starts or finds the 
 there, brings its page here through a tunnel, and stays: it calls the person, opens the files of
 that machine in VS Code here and opens the tunnel again when it breaks."""
 pace = "slow"
+requires = ["git", "lsof"]
 public = ["follow"]
 depends_on = ["babregen._tools", "babregen.desk"]
 evaluations = ["tests/test_regen_eval_ui_remote.py"]

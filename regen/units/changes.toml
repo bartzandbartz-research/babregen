@@ -6,6 +6,7 @@ The planned changes of a study: each patch of changes/ is committed in a scratch
 a tag, the units whose nodes it changes are noted, and the units that the plan names are listed
 for one rebuild each from that commit. No branch moves."""
 pace = "slow"
+requires = ["git", "lsof"]
 public = ["apply_change", "changes_left", "next_rebuild"]
 depends_on = [
     "babregen._git",

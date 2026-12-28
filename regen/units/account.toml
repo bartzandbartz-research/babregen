@@ -7,6 +7,7 @@ account.md and the chart in account.svg, written into the study directory once t
 question is answered. No model has a part in it. The counts that the state document shows
 while a study runs come from the same function."""
 pace = "slow"
+requires = ["git", "lsof"]
 public = [
     "RUN_SAID",
     "closing",
