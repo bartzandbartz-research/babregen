@@ -152,12 +152,14 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
     for unit in units:
         groups.setdefault(unit["unit"], []).append(unit)
     both = any(u["bundle"] == "before" for u in units)
-    names = [short_name(u["unit"], u["bundle"], u["model"], both) for u in units]
+    # the model stands on a line of its own below the unit, where no square is in its
+    # way, so that the chart stays narrow
+    names = [short_name(u["unit"], u["bundle"], "", both) for u in units]
     left = max((len(name) for name in names), default=0) * 7 + 16
     columns = {seed: left + n * _STEP for n, seed in enumerate(seeds)}
     counted = left + len(seeds) * _STEP + 12
-    share = counted + 110
-    width = max(share + _SCALE + 124, 540)
+    share = counted + 96
+    width = max(share + _SCALE + 110, 540)
 
     drawn = [_text(8, 18, "seed"), _text(share, 18, "share of rebuilds that fail")]
     every = 1 if len(seeds) <= 15 else 5
@@ -169,7 +171,7 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
     y, differs, states = 28.0, False, set()
     for arms in groups.values():
         for unit in arms:
-            name = short_name(unit["unit"], unit["bundle"], unit["model"], both)
+            name = short_name(unit["unit"], unit["bundle"], "", both)
             drawn.append(_text(8, y + 12, name))
             for run in unit["seeds"]:
                 states.add(state := _state(run["outcome"]))
@@ -182,6 +184,9 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
                 drawn.append(
                     _text(share + _SCALE + 14, y + 12, "{} % to {} %".format(*ends))
                 )
+            if unit["model"]:
+                drawn.append(_text(16, y + 28, unit["model"]))
+                y += 16
             y += _LINE
         by_seed = [{r["seed"]: r["outcome"] for r in u["seeds"]} for u in arms]
         for seed, x in columns.items():

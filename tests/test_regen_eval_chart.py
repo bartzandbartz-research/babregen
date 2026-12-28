@@ -52,6 +52,18 @@ def test_a_column_is_a_seed_and_a_mark_says_where_two_rows_differ():
     assert "between the two numbers beside it" in svg and "true share" not in svg
 
 
+def test_a_model_stands_on_a_line_of_its_own_below_its_unit():
+    long = "a-model-with-a-very-long-name-2512"
+    svg = figure([arm(long, True, True), arm("b", True, False)])
+    (unit_y,) = set(re.findall(r'<text x="8" y="(\d+)"[^>]*>calc</text>', svg)[:1])
+    (model_y,) = re.findall(rf'<text x="16" y="(\d+)"[^>]*>{long}</text>', svg)
+    assert int(model_y) == int(unit_y) + 16 and f"calc ({long})" not in svg
+    # so a long name of a model does not make the chart wider
+    width = lambda s: int(re.search(r'width="(\d+)"', s).group(1))
+    assert width(svg) == width(figure([arm("a", True, True), arm("b", True, False)]))
+    assert ">b</text>" not in figure([arm("", True)])  # one model alone is not named
+
+
 def test_a_legend_stands_only_beside_two_kinds_of_runs():
     assert ">accepted</text>" not in figure([arm("", True, True)])
     two = figure([arm("", True, False, None)])
