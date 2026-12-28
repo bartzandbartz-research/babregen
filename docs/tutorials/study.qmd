@@ -378,7 +378,12 @@ advice is about one of them.
   differs, the question shows it and its reason: the model is then not sure, so decide from
   the lines. If it is the same, that is weak support, because it comes from the same model.
 * If the model gave no answer that can be used, the question says so and shows the case as
-  it is.
+  it is. The intent items whose scope names the changed function are then open and marked
+  *about the changed function*, and *ask the model again* is offered once. A usable reply
+  is then the advice of the question.
+* At a failed rebuild the facts list the intent items about the function in which the
+  rebuild stopped. If the advice names lines of the records, they are shown and marked under
+  *The records: the passage that the advice names*.
 * A place with several changes can be answered one change at a time. Each single question
   then shows the advice for the place and offers to ask about that change alone.
 
@@ -423,6 +428,32 @@ the changes helped. The statement is also *Part 2: What to do next* of the accou
 
 The answers and the advice are kept in `decisions.toml` in the directory of the study, the
 requests to the model and its replies in `advice.jsonl`. Both are committed with the study.
+
+## Change the plan
+
+The proposed plan covers all units with one model on one machine. To change it, choose *open
+the plan in the editor*, change `regen/ui.toml`, save it and go on. `babregen` shows the plan
+again before anything runs. [The plan of a study](../commands.qmd#plan) lists every key.
+
+| what you want | what you write |
+|:--|:--|
+| fewer units | choose *choose the units*, or change `units` |
+| a shorter study | `failures`, `runs` and `hours` in `[plan.limits]` |
+| a second model | a second table `[[plan.models]]`: each unit is rebuilt by both with the same seeds |
+| several machines | `machines = 3` in `[plan]`: the seeds are dealt out in turn |
+| a planned change | a table `[[plan.changes]]` with `name` and `stale` |
+
+With several machines, this machine is number 1. It tests the evaluations and asks the
+questions. Each other machine gets the study with `git clone`, runs `babregen` there, and
+says which command fetches its runs to machine 1.
+
+A *planned change* is a change of the records or the code that you want to try without
+making it. Save it as a patch, `changes/NAME.patch` in the project, commit the file, and
+name in `stale` the units that the change should make stale. After the rebuilds `babregen`
+applies each patch to a copy of the project. It looks which units the records then call stale
+and rebuilds each unit that you named once from the changed records. Your branch is not
+changed. The account says for each change whether the records called the units stale that you
+expected and whether the rebuilds were accepted.
 
 ## What you find afterwards
 
@@ -476,4 +507,16 @@ After the last suggestion, every accepted rebuild of a unit with a new test is s
 more, into `recheck/` of the study directory. The account then says in one sentence how many
 of them still pass. A rebuild that now fails shows that the gap was real; the counts of the
 study stay as they are.
+
+*ask for another suggestion* is offered once for each suggestion and takes about a minute.
+
+## The follow-up study
+
+A suggestion that you accepted changes what the model reads for a rebuild. If a rebuild of
+a changed unit had failed, `babregen` then asks whether it shall propose a follow-up study.
+It rebuilds these units twice with the same seeds, from the records before your changes and
+from the records after them. Its plan is shown first, and nothing runs before you agree. Its
+account begins with *Did your changes help?* and says for each model how many more or fewer
+rebuilds were accepted. If every rebuild of the changed units was accepted before, no
+follow-up study is offered, because it could not show an improvement.
 \n

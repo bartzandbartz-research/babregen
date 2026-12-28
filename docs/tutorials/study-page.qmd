@@ -73,7 +73,8 @@ far* under a later question and press *Change this answer*: `babregen` asks that
 again. If several tabs are open, the first answer counts.
 
 *ask the model a second time* lets you see whether the model says the same again. It takes a
-few minutes.
+few minutes. If the model gave no usable advice, the button reads *ask the model again*, and
+the intent items about the changed function are open and marked.
 
 A complete study shows one statement of what is left to do and the button *Finish*, which ends
 the program.

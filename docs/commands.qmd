@@ -786,6 +786,8 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
 | `[plan.generator]` | the settings of all runs: `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
 | `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/` |
+| `machines` | the number of machines that share the seeds; by default 1 |
+| `[[plan.changes]]` | one planned change: `name`, the patch `changes/NAME.patch` of the project, and `stale`, the units that it should make stale |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
 
