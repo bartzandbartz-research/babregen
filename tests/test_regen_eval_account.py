@@ -303,13 +303,15 @@ def test_the_closing_statement_says_each_thing_to_do_once():
     assert "Cannot decide, 2 cases: calc, rebuild r1; calc, rebuild r2: look" in said
 
 
-def test_a_list_of_accepted_suggestions_alone_is_headed_done():
+def test_accepted_suggestions_stand_under_done_and_the_rest_under_to_do():
     entry = {"answer": "evaluation-gap", "unit": "calc", "about": "change M1"}
     entry |= {"tests": "tests/t.py", "suggestion": "accepted and committed as abc1234"}
     n = {"study": "s", "units": [], "judged": {}, "follow": {"ceiling": "No gain."}}
     said = closing(n | {"todo": [entry]})
     assert "\nDone:\n" in said and "To do:" not in said
     open_ = closing(n | {"todo": [entry, entry | {"suggestion": "no suggestion yet"}]})
-    assert "\nTo do:\n" in open_ and "Done:" not in open_
+    done, todo = open_.split("\nTo do:\n")
+    assert "\nDone:\n" in done and "abc1234" in done and "abc1234" not in todo
+    assert "no suggestion yet" in todo
     offered = closing(n | {"todo": [entry], "follow": {"offer": "It can help."}})
-    assert "\nTo do:\n" in offered
+    assert "It can help." in offered.split("\nTo do:\n")[1]

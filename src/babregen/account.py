@@ -779,21 +779,22 @@ def closing(n: Mapping) -> str:
     for e in n["todo"]:  # one entry for all that ask for the same thing
         said = do[e["answer"]].format(**e)
         same.setdefault((e["answer"], said, e["suggestion"]), []).append(e)
-    entries = []
+    done: list[str] = []  # an accepted suggestion is done, all else is still to do
+    todo: list[str] = []
     for (answer, said, suggestion), alike in same.items():
         cases = "; ".join(f"{e['unit']}, {e['about']}" for e in alike)
         count = f"{len(alike)} cases: " if len(alike) > 1 else ""
         more = f" Suggestion: {suggestion}." if suggestion else ""
-        entries.append(f"- {words.LABELS[answer]}, {count}{cases}: {said}.{more}")
+        entry = f"- {words.LABELS[answer]}, {count}{cases}: {said}.{more}"
+        (done if str(suggestion).startswith("accepted") else todo).append(entry)
     follow = n.get("follow", {})
     if offer := follow.get("offer"):
-        entries.append(
+        todo.append(
             f"- Follow-up study: {offer} babregen asks at the end of this study whether "
             "to propose it, and again at each start until it exists."
         )
-    if entries:  # a list of accepted suggestions alone is done
-        done = not offer and all(str(s).startswith("accepted") for _, _, s in same)
-        lines += ["", "Done:" if done else "To do:", "", *entries]
+    for head, entries in (("Done:", done), ("To do:", todo)):
+        lines += ["", head, "", *entries] if entries else []
     if none := {k: v for k, v in n["judged"].items() if k in ("model-gap", "harmless")}:
         labels = " or ".join(words.LABELS[k] for k in none)
         count_ = sum(none.values())
@@ -811,7 +812,7 @@ def closing(n: Mapping) -> str:
             or (
                 "When the list is done, run babregen again: a follow-up study shows "
                 "whether fewer rebuilds fail."
-                if entries
+                if done or todo
                 else "There is nothing left to do: your answers ask for no change of "
                 "your records or tests."
             ),
