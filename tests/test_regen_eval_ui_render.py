@@ -86,6 +86,9 @@ def test_marked_and_changed_lines_have_their_classes():
 
 
 def test_the_chart_has_a_square_for_each_run_and_the_rate_of_a_stopped_arm():
+    # nothing in the pane is wider than the pane, so a chart with long names shrinks
+    css = (Path(render.__file__).parent / "static/app.css").read_text()
+    assert "#panel > *, #talk > * { max-width: min(62rem, 100%); }" in css
     units = [
         {
             "unit": "pkg.update",

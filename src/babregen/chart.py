@@ -153,7 +153,7 @@ def figure(units: Sequence[Mapping], *, alone: bool = False) -> str:
         groups.setdefault(unit["unit"], []).append(unit)
     both = any(u["bundle"] == "before" for u in units)
     names = [short_name(u["unit"], u["bundle"], u["model"], both) for u in units]
-    left = max((len(name) for name in names), default=0) * 8 + 16
+    left = max((len(name) for name in names), default=0) * 7 + 16
     columns = {seed: left + n * _STEP for n, seed in enumerate(seeds)}
     counted = left + len(seeds) * _STEP + 12
     share = counted + 110
