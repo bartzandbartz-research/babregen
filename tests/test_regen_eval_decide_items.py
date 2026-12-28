@@ -153,7 +153,13 @@ def _case(place: str) -> dict:
 def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     item = _case("coding")
     named = {"module": [100, 101], "records": [106, 107]}
-    assert advised(item, named) == item["evidence"]  # the three facts stay as they are
+    # the facts stay as they are, and the passage that the advice names is added
+    *facts, passage = advised(item, named)
+    assert facts == item["evidence"] and passage["more"]
+    assert passage["title"] == "The records: the passage that the advice names"
+    ((entry,),) = [s["entries"] for s in passage["sections"]]
+    assert entry["name"] == "UPD-4" and "named by the advice" in entry["mark"]
+    assert advised(item, {"module": [100, 101]}) == item["evidence"]
     changes, *records = advised(_case("gate"), {"module": [159, 159]})
     assert ">  159  line_159 = 159" in changes["text"] and changes["file"]
     assert records[0]["title"] == "The changes"  # they have no place in this code

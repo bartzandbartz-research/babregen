@@ -77,8 +77,8 @@ invariant = """
 At the gate advised shows the lines of the module that an advice names, marked, with eight lines
 before and after them inside their function, and marks and opens the sections and intent items of
 the records that hold the named lines. An advice without a line range for the code leaves the code
-of the item. It changes nothing of a question about a failed rebuild: the advice stands in one line
-beside the facts."""
+of the item. Of a question about a failed rebuild it changes no fact: the advice stands in one line
+beside the facts, and the passage of the records that it names is shown after the pieces in view."""
 reason = """
 
 A person who is new to the method cannot test an advice against three lines without what stands

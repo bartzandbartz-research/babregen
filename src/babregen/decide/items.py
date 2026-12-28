@@ -428,7 +428,8 @@ def advised(
     Returns:
         list[dict[str, object]]: Of a gate the code with the named lines marked and
             `AROUND` lines around them, and the records with the named sections open. Of
-            a coding the evidence of the item: an advice marks nothing in the facts.
+            a coding the evidence of the item, and after what is in view the passage of
+            the records that the advice names; an advice marks nothing in the facts.
 
     Examples:
         ```{python}
@@ -439,11 +440,24 @@ def advised(
         ```
     """
     kept: list[dict] = list(item["evidence"])  # type: ignore[call-overload]
-    if item["place"] != "gate":
-        return kept
-    ranges = {k: advice[k] for k in ("module", "records") if k in advice}
     material: dict = item["material"]  # type: ignore[assignment]
     about = material.get("about", {})
+    if item["place"] != "gate":
+        if not (lines := advice.get("records")) or not about:
+            return kept
+        whole = panels.records_panel(material["records"], named=lines, **about)
+        mark = "named by the advice"
+        named = [
+            s | {"entries": [e for e in s.get("entries", []) if mark in e["mark"]]}
+            for s in whole["sections"]  # type: ignore[attr-defined]
+            if s["open"] and (mark in s["mark"] or s["name"] == "Intent")
+        ]
+        named = [s for s in named if s["name"] != "Intent" or s["entries"]]
+        title = "The records: the passage that the advice names"
+        piece = whole | {"title": title, "sections": named, "unfold": "", "more": True}
+        at = next((n for n, p in enumerate(kept) if p.get("behind")), len(kept))
+        return [*kept[:at], *([piece] if named else []), *kept[at:]]
+    ranges = {k: advice[k] for k in ("module", "records") if k in advice}
     for at, piece in enumerate(kept):
         if piece.get("kind") == "bundle":
             lines = ranges.get("records")

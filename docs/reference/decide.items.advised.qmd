@@ -15,9 +15,9 @@ The evidence of a question with what its advice points at.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                 | Description                                                                                                                                                                                                                       |
-|--------|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: Of a gate the code with the named lines marked and `AROUND` lines around them, and the records with the named sections open. Of a coding the evidence of the item: an advice marks nothing in the facts. |
+| Name   | Type                                                                 | Description                                                                                                                                                                                                                                                                                                   |
+|--------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: Of a gate the code with the named lines marked and `AROUND` lines around them, and the records with the named sections open. Of a coding the evidence of the item, and after what is in view the passage of the records that the advice names; an advice marks nothing in the facts. |
 
 ## Examples {.doc-section .doc-section-examples}
 
