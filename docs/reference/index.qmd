@@ -120,6 +120,7 @@ Where a study stands and what comes next.
 | [decide.panels.what_failed](decide.panels.what_failed.qmd#babregen.decide.panels.what_failed) | The failed evaluations of a run, grouped by the intent item that names them. |
 | [decide.panels.facts](decide.panels.facts.qmd#babregen.decide.panels.facts) | The question about a failed rebuild in a few facts, and the passages of the test |
 | [decide.panels.failed_ids](decide.panels.failed_ids.qmd#babregen.decide.panels.failed_ids) | The intent items of which an evaluation failed in a run. |
+| [decide.panels.guide](decide.panels.guide.qmd#babregen.decide.panels.guide) | What a change is judged by, out of the records of `records_panel`: the sentences |
 | [walk.answered](walk.answered.qmd#babregen.walk.answered) | The answers of the study that a person can change, newest last. |
 | [walk.change](walk.change.qmd#babregen.walk.change) | Take back the answer `ident`, so that the walk asks its question again. |
 | [walk.ids_said](walk.ids_said.qmd#babregen.walk.ids_said) | What the ids in the texts of a question are, or ``""`` if it has none. |

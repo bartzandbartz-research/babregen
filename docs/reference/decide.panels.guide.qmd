@@ -1,0 +1,28 @@
+# decide.panels.guide { #babregen.decide.panels.guide }
+
+```python
+decide.panels.guide(panel, function)
+```
+
+What a change is judged by, out of the records of `records_panel`: the sentences
+    about the changed function, and the tests of these sentences that call it.
+
+    Args:
+        panel: The piece that `records_panel` made.
+        function: The function that the change stands in.
+
+    Returns:
+        list[dict[str, object]]: Two pieces of kind ``text``: what the records demand
+            and what the tests check, each with the sentence that says what to look for.
+
+    Examples:
+        ```{python}
+        from babregen.decide.panels import guide, records_panel
+
+        piece = records_panel("## Purpose
+
+Adds.
+", title="t", said="s", path="",
+                              lines={})
+        print([p["title"] for p in guide(piece, "add")])
+        ```
