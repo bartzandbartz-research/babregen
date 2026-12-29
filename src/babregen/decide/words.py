@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 __all__ = [
     "AGAIN_HINT",
+    "BRIEF",
     "CASE_HINT",
     "CATEGORIES",
     "CODING",
@@ -176,6 +177,13 @@ VERDICTS: tuple[Term, ...] = (
     ),
 )
 """The verdicts on a surviving mutant: what an advice can say."""
+
+BRIEF = {
+    "evaluation-gap": "The records demand it, and no test checks it.",
+    "record-gap": "No sentence of the records demands it.",
+    "harmless": "It makes no difference to a caller.",
+}
+"""Each verdict on a surviving mutant in one line, for a page that shows the evidence."""
 
 GATE: tuple[Term, ...] = (
     *VERDICTS,

@@ -205,7 +205,7 @@ def _evidence(decision: Mapping, find: Find) -> str:
         shown.append(_button("Compare in VS Code", compare=1))
     said = [OPEN_SAID] if any(p.get("path") for p in decision["evidence"]) else []
     said += [COMPARE_SAID] if compare else []
-    said += [said_ids] if said_ids else []
+    said += [said_ids] if said_ids and decision.get("place") != "gate" else []
     if said:  # above the pieces, so that it is read before anything is pressed
         shown.insert(0, "".join(_p(line, "key") for line in said))
     if whole:
@@ -294,11 +294,11 @@ def _choices(decision: Mapping, find: Find) -> str:
             for o in options
         )
         return f'<div class="choices">{boxes}{_button("Submit", several=1)}</div>'
-    buttons = []
+    buttons, brief = [], decision.get("place") == "gate"  # its evidence is beside it
     for number, option in enumerate(options, 1):
-        hint = inline(option.get("hint", ""), find)
-        hint = hint and f'<span class="hint">{hint}</span>'
-        if example := option.get("example"):
+        hint = option.get("brief" if brief else "hint", "")
+        hint = hint and f'<span class="hint">{inline(hint, find)}</span>'
+        if (example := option.get("example")) and not brief:
             hint += f'<span class="hint">Example: {inline(example, find)}</span>'
         reason = decision.get("needs_reason") and option.get("reason", True)
         label = f'<span class="n">{number}</span> {escape(option["label"])}{hint}'
@@ -401,9 +401,9 @@ def ask_html(
 
     focus = (steps := bool(decision.get("steps"))) or decision.get("focus")
     shown.append(said_as(str(decision["question"]).split("\n")[0], "question"))
-    if "advice" in decision and not focus:
+    if "advice" in decision and not steps:
         shown.append(said_as(advice_said(decision["advice"]), "advice"))
-    if (second := decision.get("second")) and not focus:
+    if (second := decision.get("second")) and not steps:
         said = second_said(second, decision.get("differ"))
         shown.append(said_as(said, "advice"))
     if elsewhere:

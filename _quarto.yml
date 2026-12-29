@@ -270,6 +270,8 @@ website:
                 file: docs/reference/decide.panels.facts.qmd
               - text: "failed_ids"
                 file: docs/reference/decide.panels.failed_ids.qmd
+              - text: "guide"
+                file: docs/reference/decide.panels.guide.qmd
               - text: "answered"
                 file: docs/reference/walk.answered.qmd
               - text: "change"
@@ -817,6 +819,7 @@ quartodoc:
         - decide.panels.what_failed
         - decide.panels.facts
         - decide.panels.failed_ids
+        - decide.panels.guide
         - walk.answered
         - walk.change
         - walk.ids_said

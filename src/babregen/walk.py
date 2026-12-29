@@ -1766,7 +1766,8 @@ class _Walk:
                 else None
             ),
             "evidence": advised(item, usable) if usable else item["evidence"],
-            "whole": item["evidence"],
+            "whole": [] if item["place"] == "gate" else item["evidence"],
+            "focus": True,  # the question on top and the evidence beside it
             "options": [*options, whole | {"hint": CASE_HINT, "reason": False}],
         }
 

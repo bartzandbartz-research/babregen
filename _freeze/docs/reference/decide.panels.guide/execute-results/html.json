@@ -1,0 +1,12 @@
+{
+  "hash": "4ae9ef2ee8432b34fa114546ff3f5fea",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.panels.guide\n---\n\n\n\n```python\ndecide.panels.guide(panel, function)\n```\n\nWhat a change is judged by, out of the records of `records_panel`: the sentences\nabout the changed function, and the tests of these sentences that call it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                 | Description                             | Default    |\n|----------|--------------------------------------|-----------------------------------------|------------|\n| panel    | [Mapping](`collections.abc.Mapping`) | The piece that `records_panel` made.    | _required_ |\n| function | [str](`str`)                         | The function that the change stands in. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                                 | Description                                                                                                                                                |\n|--------|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[dict](`dict`)\\[[str](`str`), [object](`object`)\\]\\] | list[dict[str, object]]: Two pieces of kind ``text``: what the records demand and what the tests check, each with the sentence that says what to look for. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#adf588e9 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.panels import guide, records_panel\n\npiece = records_panel(\"## Purpose\\n\\nAdds.\\n\", title=\"t\", said=\"s\", path=\"\",\n                      lines={})\nprint([p[\"title\"] for p in guide(piece, \"add\")])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['2. What the records demand', '3. What the tests check']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.panels.guide_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

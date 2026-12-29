@@ -60,7 +60,9 @@ id = "RENDER-4"
 scope = "ask_html"
 invariant = """
 
-The hint of a choice stands in its button, below its words. A piece that shows a part of a
+The hint of a choice stands in its button, below its words. A question about a change (place
+gate) shows the brief line of a choice in its place and no example, and its pieces say
+themselves what an intent item is, so no line above them does. A piece that shows a part of a
 function or of the records unfolds to the whole. Above the pieces one line says what a link and
 the button of the editor do and that VS Code is needed."""
 reason = """

@@ -19,9 +19,25 @@ from babregen.decide import runs
 from babregen.decide.place import AROUND, numbered, split_lines
 from babregen.spec import RegenSpec
 
-__all__ = ["facts", "failed_ids", "records_panel", "what_failed"]
+__all__ = ["facts", "failed_ids", "guide", "records_panel", "what_failed"]
 
 _LABELS = {"Provenance": "Decisions"}
+SHOWN_TESTS = 2
+"""How many tests a question about a change shows at most."""
+DEMAND_SAID = (
+    "Each line is one sentence of the records about the changed function (an intent "
+    "item). Does one of them demand the behaviour that the change alters?"
+)
+NO_DEMAND_SAID = "No sentence of the records names the place of this change{}."
+CHECK_SAID = (
+    "The tests of these sentences that {}. Does one of them check the behaviour that "
+    "the change alters?"
+)
+NO_CHECK_SAID = "None of their tests {}."
+VERDICT_SAID = (
+    "A sentence demands it and no test checks it: Evaluation gap. No sentence demands "
+    "it: Record gap. The change makes no difference to a caller: Harmless change."
+)
 _NUMBER = re.compile(r"-?\d+\.\d+(?:e[-+]?\d+)?")
 _PARAMETER = re.compile(r"\[(.*)\]$")
 
@@ -534,6 +550,80 @@ def failed_ids(spec: RegenSpec, unit: str, run: runs.Run) -> list[str]:
     failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
     names = {_PARAMETER.sub("", f.nodeid).rsplit("::", 1)[-1] for f in failures}
     return [i.id for i in spec.units[unit].intent if names & set(i.evaluations)]
+
+
+def guide(panel: Mapping, function: str) -> list[dict[str, object]]:
+    """What a change is judged by, out of the records of `records_panel`: the sentences
+    about the changed function, and the tests of these sentences that call it.
+
+    Args:
+        panel: The piece that `records_panel` made.
+        function: The function that the change stands in.
+
+    Returns:
+        list[dict[str, object]]: Two pieces of kind ``text``: what the records demand
+            and what the tests check, each with the sentence that says what to look for.
+
+    Examples:
+        ```{python}
+        from babregen.decide.panels import guide, records_panel
+
+        piece = records_panel("## Purpose\\n\\nAdds.\\n", title="t", said="s", path="",
+                              lines={})
+        print([p["title"] for p in guide(piece, "add")])
+        ```
+    """
+    parts = {s["name"]: s for s in panel["sections"]}
+    items = parts.get("Intent", {}).get("entries", [])
+    near = [e for e in items if "named by the advice" in e["mark"]] or [
+        e for e in items if "about the changed function" in e["mark"]
+    ]
+    fields = [dict(e["fields"]) for e in near]
+    demand = [f"- {e['name']}: {f.get('invariant', '')}" for e, f in zip(near, fields)]
+    path, _, line = (near[0]["at"] if near else "").partition(":")
+    names = [n for f in fields for n in f.get("evaluations", "").split(", ") if n]
+    tests, at = [], ("", 0)
+    blocks = re.findall(
+        r"`([^`\n]+)`\n\n```python\n(.*?)\n```",
+        parts.get("Durable evaluations", {}).get("body", ""),
+        re.DOTALL,
+    )
+    for file, source in blocks:
+        for name, node in _defs(source).items():
+            code = ast.get_source_segment(source, node) or ""
+            if name in names and f"{function}(" in code:
+                tests.append((name, code))
+                at = at if at[0] else (file, node.lineno)
+    called = f"call `{function}`" if function else "belong to them"
+    more = ", ".join(f"`{name}`" for name, _ in tests[SHOWN_TESTS:])
+    return [
+        {
+            "title": "2. What the records demand",
+            "kind": "text",
+            "text": "\n".join(
+                [DEMAND_SAID, *demand]
+                if demand
+                else [NO_DEMAND_SAID.format(function and f", `{function}`")]
+            ),
+            "file": path,
+            "path": path,
+            "line": int(line or 0),
+        },
+        {
+            "title": "3. What the tests check",
+            "kind": "text",
+            "text": "\n".join(
+                [CHECK_SAID.format(called)]
+                + [f"```python\n{code}\n```" for _, code in tests[:SHOWN_TESTS]]
+                + ([f"Not shown: {more}."] if more else [])
+                + ([] if tests else [NO_CHECK_SAID.format(called)])
+                + [VERDICT_SAID]
+            ),
+            "file": at[0],
+            "path": at[0],
+            "line": at[1],
+        },
+    ]
 
 
 def _sections(rows: Sequence[str]) -> list[tuple[int, str, int, int]]:

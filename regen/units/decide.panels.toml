@@ -5,7 +5,7 @@ summary = """
 The panels of a judgement: a failed rebuild in a few facts, and the lists that fold, what failed
 in it and the records that a model was given."""
 pace = "slow"
-public = ["facts", "failed_ids", "records_panel", "what_failed"]
+public = ["facts", "failed_ids", "guide", "records_panel", "what_failed"]
 depends_on = ["babregen.decide.place", "babregen.decide.runs", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_decide_panels.py"]
 unit_tests = []
@@ -70,6 +70,26 @@ evaluations = [
     "test_the_first_failure_is_told_in_three_facts_with_its_two_passages",
     "test_a_failure_without_an_item_or_a_line_still_gives_three_facts",
     "test_an_error_of_the_rebuild_is_told_without_a_test_as_the_fact",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "PANEL-4"
+scope = "guide"
+invariant = """
+A change is judged by two short pieces out of the records. The first holds only the invariants
+of the intent items that the advice names, or without such an item of those whose scope names the
+changed function, each with its id, and opens at the first of them. The second holds, of the
+evaluations of these items, only the test functions that call the changed function, the first
+two whole and the others by name, and opens at the first. Each piece starts with the question to ask of it, and the second
+ends with the line that says which verdict follows. A piece without a sentence or without a
+test says so."""
+reason = """
+In the study of the article the owner answered three questions in a row with cannot decide: the
+page showed all 389 lines of the records of the unit beside a change of one line, and nothing
+said which sentence and which test the change is judged by."""
+evaluations = [
+    "test_a_change_is_judged_by_the_sentences_and_tests_of_its_function",
 ]
 decisions = ["walk-to-the-next-decision"]
 

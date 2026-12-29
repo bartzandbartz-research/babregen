@@ -197,6 +197,16 @@ def _code(
     return [piece] if fits else [piece, _listed(mutants)]
 
 
+def _judged(code: list[dict], panel: dict, function: str) -> list[dict[str, object]]:
+    """The evidence of a change in the order in which it is judged: the change, what the
+    records demand, what the tests check, and behind them all the records, closed."""
+    code[0]["title"] = "1. " + str(code[0]["title"]).replace("The code", "The change")
+    steps = panels.guide(panel, function)
+    for part in panel["sections"]:
+        part["open"] = False
+    return [*code, *steps, panel | {"title": "All the records, if you need more"}]
+
+
 def _records(
     spec: RegenSpec, unit: str, records: str, path: str, coding: bool, failed=()
 ) -> dict[str, object]:
@@ -298,10 +308,11 @@ def gate_items(
                         else f"these {len(group)} changes of one place of the code"
                     )
                     + ".",
-                    [
-                        *_code(source, module, group),
+                    _judged(
+                        _code(source, module, group),
                         panels.records_panel(records, **about),
-                    ],
+                        about["function"],
+                    ),
                     words.GATE,
                     {
                         "records": records,
@@ -318,6 +329,8 @@ def gate_items(
                     },
                 )
                 item["ids"] = [i.id for i in spec.units[unit].intent]
+                for option in item["options"]:  # type: ignore[attr-defined]
+                    option["brief"] = words.BRIEF.get(option["key"], "")
                 if one:
                     item["group"] = {"id": ident, "changes": len(members)}
                 if len(group) > 1:
@@ -462,17 +475,13 @@ def advised(
         piece["more"] = True
         at = next((n for n, p in enumerate(kept) if p.get("behind")), len(kept))
         return [*kept[:at], *([piece] if named else []), *kept[at:]]
-    ranges = {k: advice[k] for k in ("module", "records") if k in advice}
-    for at, piece in enumerate(kept):
-        if piece.get("kind") == "bundle":
-            lines = ranges.get("records")
-            kept[at] = panels.records_panel(material["records"], named=lines, **about)
-    if "module" not in ranges:
-        return kept
     name, source = material["module"]
-    first, last = ranges["module"]  # type: ignore[misc]
-    lines = range(int(first), int(last) + 1)
-    return _code(source, name, material["changes"], lines) + kept[1 + (len(kept) > 2) :]
+    first, last = advice.get("module", (1, 0))  # type: ignore[misc]
+    code = _code(source, name, material["changes"], range(int(first), int(last) + 1))
+    panel = panels.records_panel(
+        material["records"], named=advice.get("records"), **about
+    )
+    return _judged(code, panel, about.get("function", ""))
 
 
 def failure_kinds(

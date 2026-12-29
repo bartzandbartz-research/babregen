@@ -106,6 +106,38 @@ def test_the_items_about_the_changed_function_are_marked():
     assert one["mark"] and not one["open"] and two["open"]
 
 
+def test_a_change_is_judged_by_the_sentences_and_tests_of_its_function():
+    bundle = (
+        "Task.\n\n## Intent\n\n### CAL-1\n\n- scope: add, total\n- invariant: Adds.\n"
+        "- evaluations: test_add, test_total\n\n### CAL-2\n\n- scope: address\n"
+        "- invariant: Finds.\n- evaluations: test_address\n\n## Durable evaluations\n\n"
+        "`tests/test_calc.py`\n\n```python\ndef test_total():\n    assert total([1]) == 1\n"
+        "\n\ndef test_add():\n    assert add(1, 2) == 3\n\n\ndef test_address():\n"
+        "    assert add(0, 0) == 0\n```\n"
+    )
+    about = {"title": "t", "said": "s", "path": "r.md", "lines": {"CAL-1": 7}}
+    piece = panels.records_panel(bundle, function="add", **about)
+    demand, check = panels.guide(piece, "add")
+    # only the sentence about the function, and of its tests only the one that calls it
+    assert demand["text"].split("\n") == [panels.DEMAND_SAID, "- CAL-1: Adds."]
+    assert (demand["path"], demand["line"]) == ("r.md", 7)
+    assert "def test_add()" in check["text"] and "test_total" not in check["text"]
+    assert "test_address" not in check["text"]
+    assert (check["path"], check["line"]) == ("tests/test_calc.py", 5)
+    assert check["text"].endswith(panels.VERDICT_SAID)
+    # the item that an advice names goes before the items of the function
+    named = panels.records_panel(bundle, function="add", named=(14, 14), **about)
+    demand, check = panels.guide(named, "add")
+    assert demand["text"].endswith("- CAL-2: Finds.") and "CAL-1" not in demand["text"]
+    # without a sentence and without a test the two steps say so
+    other = panels.records_panel(bundle, function="divide", **about)
+    demand, check = panels.guide(other, "divide")
+    assert demand["text"] == (
+        "No sentence of the records names the place of this change, `divide`."
+    )
+    assert "None of their tests call `divide`." in check["text"]
+
+
 def test_the_records_are_the_whole_bundle_as_sections():
     bundle = (
         "Task.\n\n## Intent\n\n### CAL-1\n\n- invariant: Adds.\n\n### CAL-2\n\n"

@@ -160,13 +160,22 @@ def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     ((entry,),) = [s["entries"] for s in passage["sections"]]
     assert entry["name"] == "UPD-4" and "named by the advice" in entry["mark"]
     assert advised(item, {"module": [100, 101]}) == item["evidence"]
-    changes, *records = advised(_case("gate"), {"module": [159, 159]})
+    # a change is judged in three steps, and all the records stand closed behind them
+    changes, listed, demand, check, bundle = advised(
+        _case("gate"), {"module": [159, 159]}
+    )
     assert ">  159  line_159 = 159" in changes["text"] and changes["file"]
-    assert records[0]["title"] == "The changes"  # they have no place in this code
-    (bundle,) = advised(_case("gate"), {"records": [106, 107]})
+    assert changes["title"].startswith("1. The change")
+    assert listed["title"] == "The changes"  # they have no place in this code
+    assert demand["title"] == "2. What the records demand"
+    assert check["title"] == "3. What the tests check"
+    assert not any(part["open"] for part in bundle["sections"])
+    *_, demand, check, bundle = advised(_case("gate"), {"records": [106, 107]})
+    assert "- UPD-4: " in demand["text"] and (demand["path"], demand["line"]) == (
+        "r.md",
+        3,
+    )
     (intent,) = [x for x in bundle["sections"] if x["name"] == "Intent"]
     (entry,) = intent["entries"]
     assert entry["mark"] == "named by the advice" and entry["open"]
-    assert entry["at"] == "r.md:3"
-    item = _case("gate")
-    assert advised(item, {"answer": "evaluation-gap"}) == item["evidence"]
+    assert bundle["title"] == "All the records, if you need more"

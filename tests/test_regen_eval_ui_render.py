@@ -169,6 +169,16 @@ def test_a_choice_shows_its_hint_below_its_words():
     options = [{"key": "harmless", "label": "missing", "hint": "A test is missing."}]
     html = ask_html({"decision": question(options=options)}, 1, 0.0)
     assert 'missing<span class="hint">A test is missing.</span></button>' in html
+    # a question about a change has its evidence beside it: one brief line, no example
+    options = [
+        options[0] | {"brief": "No difference.", "example": "x"},
+        {"key": "again"} | {"label": "again", "hint": "Once more."},
+    ]
+    html = ask_html({"decision": question(options=options, place="gate")}, 1, 0.0)
+    assert 'missing<span class="hint">No difference.</span></button>' in html
+    assert "Example" not in html and "Once more." not in html
+    asked = question(place="gate", ids=["PAR-1"], unit="pkg.calc")
+    assert "are the intent items" not in panel_html({"decision": asked}, 0.0)
 
 
 def test_a_part_of_a_function_unfolds_to_the_whole():
