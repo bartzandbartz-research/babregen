@@ -5,24 +5,27 @@ decide.panels.guide(panel, function)
 ```
 
 What a change is judged by, out of the records of `records_panel`: the sentences
-    about the changed function, and the tests of these sentences that call it.
+about the changed function, and the tests of these sentences that call it.
 
-    Args:
-        panel: The piece that `records_panel` made.
-        function: The function that the change stands in.
+## Parameters {.doc-section .doc-section-parameters}
 
-    Returns:
-        list[dict[str, object]]: Two pieces of kind ``text``: what the records demand
-            and what the tests check, each with the sentence that says what to look for.
+| Name     | Type                                 | Description                             | Default    |
+|----------|--------------------------------------|-----------------------------------------|------------|
+| panel    | [Mapping](`collections.abc.Mapping`) | The piece that `records_panel` made.    | _required_ |
+| function | [str](`str`)                         | The function that the change stands in. | _required_ |
 
-    Examples:
-        ```{python}
-        from babregen.decide.panels import guide, records_panel
+## Returns {.doc-section .doc-section-returns}
 
-        piece = records_panel("## Purpose
+| Name   | Type                                                                 | Description                                                                                                                                                |
+|--------|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: Two pieces of kind ``text``: what the records demand and what the tests check, each with the sentence that says what to look for. |
 
-Adds.
-", title="t", said="s", path="",
-                              lines={})
-        print([p["title"] for p in guide(piece, "add")])
-        ```
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.panels import guide, records_panel
+
+piece = records_panel("## Purpose\n\nAdds.\n", title="t", said="s", path="",
+                      lines={})
+print([p["title"] for p in guide(piece, "add")])
+```
