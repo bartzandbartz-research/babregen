@@ -61,7 +61,7 @@ def test_the_code_is_shown_around_the_changed_lines(tmp_path):
     assert short[0].endswith("def add(a, b):") and short[1].strip() == "..."
     assert "docstring" not in code["short"] and "docstring" in code["text"]
     assert [line[0] for line in short].count(">") == 2
-    assert len(short) == 2 + 8 + 2 + 1
+    assert len(short) == 2 + 4 + 2 + 1
     assert code["unfold"] == "The whole function"
     # the records know the function of the change, to mark the intent items about it
     assert items[0]["material"]["about"]["function"] == "add"

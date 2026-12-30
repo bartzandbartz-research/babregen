@@ -123,7 +123,7 @@ def test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_st
     assert excerpt(source, [7])[0] == 6
     assert excerpt(source, [10])[0] == 9
     first, text = excerpt(source, [12])  # module level: a window
-    assert first == 4 and text.splitlines()[-1].startswith(">   12  Y = 3")
+    assert first == 8 and text.splitlines()[-1].startswith(">   12  Y = 3")
     assert excerpt(source, [4])[0] == 1  # class attribute: a window
     marked = excerpt(FUNCTION, [2, 3])[1].splitlines()  # every line of a place
     assert [ln[:6] for ln in marked if ln.startswith(">")] == [">    2", ">    3"]

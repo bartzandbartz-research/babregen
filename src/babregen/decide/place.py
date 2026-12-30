@@ -40,7 +40,7 @@ def split_lines(text: str) -> list[str]:
     return lines
 
 
-AROUND = 8
+AROUND = 4
 """The lines that a question shows before and after the lines that matter."""
 
 _DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
