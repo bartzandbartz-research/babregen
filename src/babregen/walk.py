@@ -1583,16 +1583,17 @@ class _Walk:
             "Now I need you: your judgement decides what the results mean.",
             (
                 f"Done so far: I planted {_count(planted, 'small fault')} into copies of your "
-                f"modules, one at a time, and your evaluations (tests) noticed {noticed}. "
-                "Then the model wrote units anew from their records: "
+                f"modules, one at a time, and your evaluations (tests) noticed {noticed} "
+                "(mutation testing). "
+                "Then the model wrote units anew from their records (regeneration): "
                 f"{sum(outcomes_)} of {_count(len(outcomes_), 'rebuild')} passed."
             ),
         ]
         parts = []
         if gate:
             lines.append(
-                "A change that no evaluation noticed is a planted fault with which every "
-                "test still passed."
+                "A change that no evaluation noticed (a surviving mutant) is a planted "
+                "fault with which every test still passed."
             )
             parts.append(f"{gate} about such changes")
         if coding := here + later - gate:
@@ -1655,9 +1656,9 @@ class _Walk:
         )
         place = {"position": done + 1, "total": done + len(self.found.items)}
         what = (
-            "Changes that no evaluation noticed are judged"
+            "Part 1, mutation testing (gate): surviving mutants are judged"
             if item["place"] == "gate"
-            else "Failed rebuilds are judged"
+            else "Part 2, regeneration (coding): failed rebuilds are judged"
         )
         self.status = f"{what}: {done} of {place['total']}"
         asked = self._asked(item, stored) | place
@@ -1679,7 +1680,12 @@ class _Walk:
                     return False
                 first = read_answers(study).advice.get(item["id"])
                 asking = {"what": "advice", "started": utc_now()}
-                self.tell("Asking the model. This takes a few minutes.", running=asking)
+                self.tell(
+                    "Asking the model. This takes a few minutes.",
+                    running=asking,
+                    decision=asked,
+                    place=item["place"],
+                )
                 self.give_advice(
                     item,
                     loaded,

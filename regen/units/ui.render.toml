@@ -112,7 +112,8 @@ A judgement has a window below its choices with the questions so far, their answ
 field for the next one. Under the window stands what the test of 60 answers showed, under each
 answer that it was read and not run, and line numbers and names of an answer are links. While
 the model works, the choices and the field are disabled, the seconds are shown and a button
-stops the wait."""
+stops the wait. While the model gives a second advice, the question is shown in the same way,
+without that button."""
 reason = """
 A wrong detail is written as surely as a right one, so the person must be told and be able to
 open the line."""

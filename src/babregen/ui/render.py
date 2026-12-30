@@ -385,11 +385,9 @@ def ask_html(
     """
     decision = state.get("decision")
     running = state.get("running") or {}
-    asking = running.get("what") == "question"
+    asking = running.get("what") in ("question", "advice")
     if not decision:
-        if running.get("what") != "advice":
-            return ""
-        return _p(progress_said(running, now), "busy")
+        return _p(progress_said(running, now), "busy") if asking else ""
     total = decision.get("total", 1)
     shown = []
     if total > 1:
@@ -418,7 +416,9 @@ def ask_html(
         shown.append(f"<fieldset disabled>{choices}</fieldset>" if asking else choices)
         if asking:
             said = escape(progress_said(running, now))
-            shown.append(f'<p class="thinking">{said} {_button("Stop", hush=1)}</p>')
+            stop = _button("Stop", hush=1) * (running["what"] == "question")
+            at = len(shown) if stop else 2  # a second advice: under the question
+            shown.insert(at, f'<p class="thinking">{said} {stop}</p>')
         if "window" in decision:
             box = _window(decision["window"], find, ids, tip)
             if focus:

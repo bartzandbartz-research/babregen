@@ -119,17 +119,17 @@ Advice 2 of 2: the failed rebuild of core.calc, seed 2.
 The advice is written down and committed.
 Now I need you: your judgement decides what the results mean.
 Done so far: I planted 4 small faults into copies of your modules, one at a time, and
-your evaluations (tests) noticed 2. Then the model wrote units anew from their records:
-1 of 6 rebuilds passed.
-A change that no evaluation noticed is a planted fault with which every test still
-passed.
+your evaluations (tests) noticed 2 (mutation testing). Then the model wrote units anew
+from their records (regeneration): 1 of 6 rebuilds passed.
+A change that no evaluation noticed (a surviving mutant) is a planted fault with which
+every test still passed.
 2 questions come: 1 about such changes, then 1 about failed rebuilds.
 Each question shows the code and the records above your choices.
 Your answers go into the account of the study. After it babregen can let a model suggest
 a test for an Evaluation gap and a sentence of the records for a Record gap. Nothing in
 your project changes until you accept a suggestion.
 
--- Changes that no evaluation noticed are judged: 0 of 1 --
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
 Advice: Harmless change. Both changes alter what _helper returns. No public function
@@ -193,7 +193,7 @@ Type w and press return to print the whole functions and records here.
 > 6
 Asking the model. This takes a few minutes.
 
--- Changes that no evaluation noticed are judged: 0 of 1 --
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
 Advice: Harmless change. Both changes alter what _helper returns. No public function
@@ -260,7 +260,7 @@ change it, you type c at the next question, or delete the block with id
 Your answers are committed.
 Now the failed rebuilds, one case of each frequent kind.
 
--- Failed rebuilds are judged: 0 of 1 --
+-- Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1 --
 Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
 The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another
 reason.

@@ -176,7 +176,8 @@ A question with a usable advice offers once to ask the model a second time, with
 that of the first advice; the reply is stored with n = 2 and the question asked again. A change
 that is asked singly and has no advice of its own offers to ask about it, and that advice is its
 first. A question whose advice was not usable offers once to ask the model again, and a usable
-reply is then its advice. The closing text says how often the advice was followed."""
+reply is then its advice. While the model is asked, the question and its evidence stay in the
+state. The closing text says how often the advice was followed."""
 reason = """
 A second answer of the same model is weak support, so a person asks for it only where in doubt.
 An advice for several changes is counted only for a change that got its own, or it would be
@@ -497,7 +498,7 @@ invariant = """
 Before the first judgement of a walk babregen says what was done, what a change that no
 evaluation noticed is, how many questions come, what the screen shows and what an answer is used
 for. Every question carries one sentence that says what is done at this place of the walk, such
-as "Failed rebuilds are judged: 1 of 4", and the state document holds it too."""
+as "Part 2, regeneration (coding): failed rebuilds are judged: 1 of 4" with the name of the part as the article uses it, and the state document holds it too."""
 reason = """
 A person who is new to the method does not know where the study stands, how long the questions
 go on or what an answer changes."""

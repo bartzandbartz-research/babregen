@@ -160,6 +160,9 @@ def test_the_evidence_of_an_advice_shows_the_lines_it_names():
     ((entry,),) = [s["entries"] for s in passage["sections"]]
     assert entry["name"] == "UPD-4" and "named by the advice" in entry["mark"]
     assert advised(item, {"module": [100, 101]}) == item["evidence"]
+    for part in item["evidence"][0]["sections"]:  # the item is in view already
+        part["entries"] = [e | {"open": True} for e in part.get("entries", ())]
+    assert advised(item, named) == item["evidence"]
     # a change is judged in three steps, and all the records stand closed behind them
     changes, listed, demand, check, bundle = advised(
         _case("gate"), {"module": [159, 159]}

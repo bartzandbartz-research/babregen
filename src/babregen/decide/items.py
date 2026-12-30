@@ -461,9 +461,21 @@ def advised(
         whole = panels.records_panel(material["records"], named=lines, **about)
         mark = "named by the advice"
         named = []
+        seen = {  # the items in view already are not shown a second time
+            e["name"]
+            for p in kept
+            if not p.get("behind")
+            for s in p.get("sections", ())
+            for e in s.get("entries", ())
+            if e.get("open")
+        }
         for s in whole["sections"]:  # type: ignore[attr-defined]
             if "entries" in s:  # the intent: only the items that the advice names
-                kept_items = [e for e in s["entries"] if mark in e["mark"]]
+                kept_items = [
+                    e
+                    for e in s["entries"]
+                    if mark in e["mark"] and e["name"] not in seen
+                ]
                 named += (
                     [s | {"entries": kept_items, "open": True}] if kept_items else []
                 )

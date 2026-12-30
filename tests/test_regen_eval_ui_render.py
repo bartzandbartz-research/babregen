@@ -341,6 +341,10 @@ def test_the_window_shows_the_answers_their_trust_and_the_wait():
     waiting = ask_html(state | {"running": running | {"thinking": True}}, 1, 12.4)
     assert "The model is thinking, 12 s." in waiting and "data-hush" in waiting
     assert waiting.count("<fieldset disabled>") == 2
+    # a second advice: the question stays in view, and it has no button to stop it
+    again = ask_html(state | {"running": running | {"what": "advice"}}, 1, 12.4)
+    assert again.count("<fieldset disabled>") == 2 and "data-hush" not in again
+    assert again.index('class="thinking"') < again.index('class="choices"')
     assert "Ask the model" not in ask_html({"decision": question()}, 1, 0.0)
 
 

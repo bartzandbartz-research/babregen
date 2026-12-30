@@ -326,8 +326,8 @@ def _passage(
     documented = ast.get_docstring(node) is not None  # type: ignore[arg-type]
     start = (body[0].end_lineno or 0) + 1 if documented else body[0].lineno
     end = node.end_lineno or node.lineno
-    first = max(start, min(marked) - 3) if marked else start
-    last = min(end, first + most - 1)
+    first = max(start, min(marked) - AROUND) if marked else start
+    last = min(end, max(marked) + AROUND if marked else first + most - 1)
     head = numbered(rows, marked, node.lineno, max(body[0].lineno - 1, node.lineno))
     gap = ["        ..."] if first > body[0].lineno else []
     return "\n".join([head, *gap, numbered(rows, marked, first, last)])

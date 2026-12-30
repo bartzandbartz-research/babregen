@@ -80,7 +80,8 @@ At the gate advised shows the lines of the module that an advice names, marked, 
 before and after them inside their function, and the two pieces about the records and the tests
 for the intent items that hold the named lines; in the records behind them these items are marked.
 An advice without a line range for the code leaves the code of the item. Of a question about a failed rebuild it changes no fact: the advice stands in one line
-beside the facts, and the passage of the records that it names is shown after the pieces in view."""
+beside the facts, and the passage of the records that it names is shown after the pieces in view. An intent item
+that is open in these pieces already is not shown a second time."""
 reason = """
 
 A person who is new to the method cannot test an advice against three lines without what stands

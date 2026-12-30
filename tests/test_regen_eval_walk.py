@@ -140,14 +140,26 @@ def test_the_first_judgement_is_introduced_and_every_place_has_its_status(
     person = Person(plan="1", gate="evaluation-gap", coding="model-gap")
     assert walk(root, person) == "account"
     (opening,) = [x for x in person.lines if x.startswith("Now I need you")]
-    assert "planted 4 small faults" in opening and "noticed 2." in opening
+    assert (
+        "planted 4 small faults" in opening
+        and "noticed 2 (mutation testing)." in opening
+    )
     assert "1 of 2 rebuilds passed." in opening
     assert "2 questions come: 1 about such changes, then 1 about failed" in opening
-    assert "A change that no evaluation noticed is a planted fault" in opening
+    assert (
+        "A change that no evaluation noticed (a surviving mutant) is a planted fault"
+        in opening
+    )
     assert "Above your choices." in opening and "a Record gap" in opening
     gate, coding = questions(person)
-    assert gate["status"] == "Changes that no evaluation noticed are judged: 0 of 1"
-    assert coding["status"] == "Failed rebuilds are judged: 0 of 1"
+    assert (
+        gate["status"]
+        == "Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1"
+    )
+    assert (
+        coding["status"]
+        == "Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1"
+    )
     assert person.asked[0]["status"] == "The plan of the study is proposed"
 
 
