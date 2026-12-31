@@ -1,4 +1,29 @@
 
+## [4.1.0](https://github.com/bartzandbartz-research/babregen/compare/v4.0.0...v4.1.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* **walk:** guide the judgement of a change in three steps ([994d9c3](https://github.com/bartzandbartz-research/babregen/commit/994d9c3020311fd2f2667fa9b79f6cae0e1bac3d))
+* **walk:** show four lines around a change, not eight ([6a1d778](https://github.com/bartzandbartz-research/babregen/commit/6a1d778f9374cced7b3241dd6321ad6e30c03969))
+* **walk:** name the part of the study and keep the question in view ([be8a75a](https://github.com/bartzandbartz-research/babregen/commit/be8a75a081fd4e2442b2c2718629f39c7b3cedcd))
+* **suggest:** keep the error of a noticed change without a file and a line ([ef8edcd](https://github.com/bartzandbartz-research/babregen/commit/ef8edcd0ab8bcf91e43890e6cd548c1225f39f82))
+* **walk:** say which accepted rebuild is scored again ([91f5af9](https://github.com/bartzandbartz-research/babregen/commit/91f5af9ea995aa718f6c278585011adbb961a855))
+
+
+### Documentation
+
+* **tutorials:** name the examples tag of release 4.0.0 ([e3ab8bf](https://github.com/bartzandbartz-research/babregen/commit/e3ab8bf17904164aad95d494e9a912ad6cc4d396))
+* **api:** regenerate quartodoc reference stubs ([c82d1c0](https://github.com/bartzandbartz-research/babregen/commit/c82d1c0d68b309005038d74eb882553fe6271e88))
+* **api:** regenerate quartodoc reference stubs ([66e719c](https://github.com/bartzandbartz-research/babregen/commit/66e719c9e348b1ebdd9d95fee3b1f4274b1c9fa1))
+* **site:** publish the documentation on GitHub Pages ([1a31ca2](https://github.com/bartzandbartz-research/babregen/commit/1a31ca23b5a5ff9d4bd3fcd74527f62444001f3e))
+
+
+### Features
+
+* **walk:** leave every new sentence of the records to the model at once ([080316f](https://github.com/bartzandbartz-research/babregen/commit/080316fc6745da3a74b036f9690b8855c4d297bd))
+
+
 ## [4.0.0](https://github.com/bartzandbartz-research/babregen/compare/v3.1.0...v4.0.0) (2026-12-28)
 
 
