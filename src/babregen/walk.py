@@ -1118,7 +1118,7 @@ class _Walk:
         )
         if plan.follows:
             by += (
-                f"This study follows the study {plan.follows.study}: each unit is rebuilt twice "
+                f'This study follows the study "{plan.follows.study}": each unit is rebuilt twice '
                 "with each seed, from its records before your changes and from its "
                 "records now.\n"
             )
@@ -1179,7 +1179,7 @@ class _Walk:
         if plan.follows:
             twice = (
                 "each unit is rebuilt twice with each seed: from its records before "
-                f"your changes (study {plan.follows.study}) and from its records now"
+                f'your changes (the study "{plan.follows.study}") and from its records now'
             )
             table.insert(1, ["Compares", twice])
         if split:
@@ -1848,15 +1848,19 @@ class _Walk:
         study = self.root / ui.study_dir
         stored = read_answers(study)
         self.status = "Accepted rebuilds are scored again"
-        self.tell(
+        said = (
             "Scoring every accepted rebuild of the units that got a new test once more, "
             "to see whether it still passes."
         )
         timeout = ui.plan.generator and ui.plan.generator.score_timeout
         written = []
-        for unit, bundle, run in suggest.unscored(
-            spec, study, stored.decisions, stored.suggestions
-        ):
+        todo = suggest.unscored(spec, study, stored.decisions, stored.suggestions)
+        started = utc_now()
+        for n, (unit, bundle, run) in enumerate(todo, 1):
+            doing = f"Scoring rebuild {n} of {len(todo)}"
+            self.tell(
+                said, running={"what": "advice", "started": started, "doing": doing}
+            )
             assert run.final is not None
             candidate = candidate_file(run, run.final.n)
             assert candidate is not None
@@ -1942,7 +1946,9 @@ class _Walk:
         )
         options[0]["hint"] = (
             "For each answer that asks for a test or for a better sentence of the "
-            "records, the model writes one. babregen changes nothing until you accept it."
+            "records, the model writes one. Where your reason does not say what the "
+            "records should say, I ask you first. babregen changes nothing until you "
+            "accept it."
         )
         options[2]["hint"] = f"You can {self.view.go_on} later to get here again."
         asked = _question(suggest.GO, "account", "What shall I do now?", options)

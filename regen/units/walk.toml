@@ -513,9 +513,12 @@ scope = "walk"
 invariant = """
 After the last suggestion every accepted rebuild of a unit that got a new evaluation is
 judged once more into recheck/ of the study directory, and the result is committed. A rebuild
-is judged again only if its bundle has changed."""
+is judged again only if its bundle has changed. The progress says which rebuild is scored
+and how many there are."""
 reason = """
-A gap is shown to be real if a rebuild that passed before fails the new evaluation."""
+A gap is shown to be real if a rebuild that passed before fails the new evaluation. A walked
+study scored 74 rebuilds in four minutes behind a page that did not change, and the person
+asked what to do."""
 evaluations = ["test_accepted_rebuilds_are_scored_against_the_new_evaluations"]
 decisions = ["suggestions-close-the-loop"]
 

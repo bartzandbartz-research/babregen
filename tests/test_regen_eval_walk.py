@@ -1080,6 +1080,11 @@ def test_accepted_rebuilds_are_scored_against_the_new_evaluations(tmp_path, mode
     # the counts of the study stay
     assert before["units"][0]["outcomes"] == [True, True, False]
     assert len(list((study / "recheck").iterdir())) == 2
+    # the person sees how far the scoring has come
+    assert [d for d in person.doing if d.startswith("Scoring")] == [
+        "Scoring rebuild 1 of 2",
+        "Scoring rebuild 2 of 2",
+    ]
     said = (study / "account.md").read_text()
     assert (
         "Against the new evaluations, 1 of 2 accepted rebuilds of core.calc still pass. "
@@ -1290,7 +1295,10 @@ def test_a_follow_up_keeps_the_machines_and_splits_both_arms(tmp_path, model):
     # the plan says what a follow-up study compares; that of a first study does not
     (asked,) = [q for q in person.asked if q["id"] == "plan"]
     assert dict(asked["plan"])["Compares"].startswith("each unit is rebuilt twice")
-    assert "(study study) and from its records now" in dict(asked["plan"])["Compares"]
+    assert (
+        '(the study "study") and from its records now'
+        in dict(asked["plan"])["Compares"]
+    )
 
     def runs(root):
         return sorted(p.name for p in (root / "regen/runs/study-2").glob("*-try*"))
