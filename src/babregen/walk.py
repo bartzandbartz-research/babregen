@@ -1975,9 +1975,14 @@ class _Walk:
             decided_at=utc_now(),
         )
 
-    def _say(self, item: dict, decision: Mapping[str, object]) -> bool:
-        """Ask what the records should say, where the reason names nothing to write."""
+    def _say(self, open_: list[tuple[dict, Mapping[str, object]]]) -> bool:
+        """Ask what the records should say, where the reason names nothing to write.
+
+        `open_` holds the answers with such a reason; the first of them is asked about.
+        """
+        item, decision = open_[0]
         ident, unit = str(item["id"]), str(decision["unit"])
+        all_ = [f"leave all {len(open_)} answers of this kind to the model"]
         asked = _question(
             f"say-{ident}",
             "improve",
@@ -1994,12 +1999,14 @@ class _Walk:
             _numbered(
                 "write what the records should say",
                 "leave it to the model, which has your reason",
+                *(all_ if len(open_) > 1 else []),
             ),
         )
         asked["options"][0]["hint"] = (  # type: ignore[index]
             "One line, for example a value, a formula or the name of a function."
         )
-        asked["options"][1]["reason"] = False  # type: ignore[index]
+        for option in asked["options"][1:]:  # type: ignore[index]
+            option["reason"] = False
         asked |= {
             "unit": unit,
             "ids": item["ids"],
@@ -2010,17 +2017,18 @@ class _Walk:
         answer = self.ask(asked)
         if answer is None:
             return False
-        self._decide(
-            {
-                "id": asked["id"],
-                "place": "improve",
-                "unit": unit,
-                "names": [],
-                "members": [ident],
-            },
-            "said" if answer.choice == "1" else "model",
-            answer.reason if answer.choice == "1" else "",
-        )
+        for other, its in open_ if answer.choice == "3" else open_[:1]:
+            self._decide(
+                {
+                    "id": f"say-{other['id']}",
+                    "place": "improve",
+                    "unit": str(its["unit"]),
+                    "names": [],
+                    "members": [str(other["id"])],
+                },
+                "said" if answer.choice == "1" else "model",
+                answer.reason if answer.choice == "1" else "",
+            )
         return True
 
     def improve(self) -> bool:
@@ -2034,16 +2042,18 @@ class _Walk:
             f"The model writes suggestions: {done} of {done + len(self.found.items)}"
         )
         items: tuple[dict, ...] = self.found.items  # type: ignore[assignment]
-        for item in items:
-            decision = stored.decisions[item["id"]]
-            if (
-                suggest.kind(decision) == "sentence"
-                and f"say-{item['id']}" not in stored.decisions
-                and suggest.names_no_fact(
-                    spec, str(decision["unit"]), str(decision.get("reason", ""))
-                )
-            ):
-                return self._say(item, decision)
+        open_ = [
+            (item, decision)
+            for item in items
+            for decision in [stored.decisions[item["id"]]]
+            if suggest.kind(decision) == "sentence"
+            and f"say-{item['id']}" not in stored.decisions
+            and suggest.names_no_fact(
+                spec, str(decision["unit"]), str(decision.get("reason", ""))
+            )
+        ]
+        if open_:
+            return self._say(open_)
         loaded = self.adviser()
         if loaded is None:
             return False

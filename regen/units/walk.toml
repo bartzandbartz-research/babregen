@@ -467,7 +467,8 @@ scope = "walk"
 invariant = """
 After the account the walk asks whether the model shall suggest a change for each answer
 that asks for a test or a better sentence of the records, and asks what the records should say
-where a reason names no value and no name of the code. All suggestions are written before the
+where a reason names no value and no name of the code; where several answers have such a reason,
+one choice leaves them all to the model. All suggestions are written before the
 first is asked. Each is accepted, left out or, once, written anew. An accepted one is one
 commit and only if the check finds nothing new; the others change no file. Where the default
 model cannot be held, the walk suggests nothing and says so. The model is asked for a suggestion
@@ -483,6 +484,7 @@ length limit; with short reasoning the same four took 6 minutes and all were wri
 evaluations = [
   "test_each_accepted_suggestion_is_one_commit",
   "test_the_person_is_asked_what_the_records_should_say",
+  "test_one_choice_leaves_every_new_sentence_to_the_model",
   "test_a_suggestion_that_is_not_accepted_changes_no_file",
   "test_another_suggestion_is_offered_once",
   "test_the_person_can_stop_at_the_account",

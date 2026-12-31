@@ -1145,6 +1145,23 @@ def test_two_answers_for_one_item_get_one_new_sentence(tmp_path, model):
     answer, old, new = asked["evidence"]
     assert answer["text"].startswith("Record gap.")
     assert "[-" in old["text"] and "{+" in new["text"]
+    # each of the two reasons names nothing, and the first question offers to leave both
+    said = [q for q in person.asked if q["id"].startswith("say-")]
+    assert len(said) == 4 and len(said[-1]["options"]) == 2
+    assert said[0]["options"][2]["label"] == (
+        "leave all 4 answers of this kind to the model"
+    )
+
+
+def test_one_choice_leaves_every_new_sentence_to_the_model(tmp_path, model):
+    root = limited(tmp_path, model)
+    person = Person(
+        plan="1", gate="record-gap", coding="record-gap", after="1", say="3"
+    )
+    assert walk(root, person) == "suggestions"
+    assert len([q for q in person.asked if q["id"].startswith("say-")]) == 1
+    left = [b for b in answers(root)["decision"] if b["id"].startswith("say-")]
+    assert [b["answer"] for b in left] == ["model"] * 4
 
 
 def test_each_machine_runs_its_share_and_machine_1_alone_asks(tmp_path, model):
