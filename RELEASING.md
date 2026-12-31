@@ -16,8 +16,8 @@ make ship VERSION=0.0.1         # tag -> GitHub -> PyPI -> docs
 
 * `uv`, and the Quarto CLI (`make doc` warns if the version differs from the
   `QUARTO_VERSION` pin in the Makefile).
-* An ssh key for `bartz@advm1.gm.fh-koeln.de` (documentation host,
-  `~bartz/babregen/`).
+* Push access to the repository on GitHub. The documentation site is its branch
+  `gh-pages`, which GitHub Pages serves.
 * A PyPI token. For 0.0.1 only, export a short-lived account-scoped token for
   one shell: `export TWINE_PASSWORD=pypi-...` (never write it to disk or a
   repository; Secret Detection is active). After 0.0.1 exists on PyPI, mint a
@@ -65,7 +65,7 @@ compatibility (decision record `no-backward-compatibility`), and
 
 In this order, stopping at the first failure: `release-commit` (commit, annotated
 tag, push), `build`, `publish` (`twine check`, upload), `doc-publish` (render and
-rsync), `freeze-commit`. Rehearse with `make build && make publish-test` first.
+push to the branch `gh-pages`), `freeze-commit`. Rehearse with `make build && make publish-test` first.
 Then `make github-release VERSION=X.Y.Z` attaches the changelog section to the
 tag as a GitHub Release.
 

@@ -22,7 +22,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [project.urls]
-Documentation = "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
+Documentation = "https://bartzandbartz-research.github.io/babregen/"
 Repository = "https://github.com/bartzandbartz-research/babregen"
 Issues = "https://github.com/bartzandbartz-research/babregen/issues"
 Citation = "https://arxiv.org/abs/2610.17197"

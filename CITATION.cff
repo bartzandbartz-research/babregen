@@ -8,7 +8,7 @@ authors:
     given-names: "Thomas"
 license: AGPL-3.0-or-later
 repository-code: "https://github.com/bartzandbartz-research/babregen"
-url: "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
+url: "https://bartzandbartz-research.github.io/babregen/"
 preferred-citation:
   type: generic
   title: "Regenerative Coding: Deleting Code Without Losing Knowledge? A Case Study with babregen and Local Small Language Models"

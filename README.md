@@ -107,7 +107,7 @@ and the person can ask it about the case. The advice, the questions and the answ
 
 `babregen page` runs the same walk on a page in the browser, served on your machine only, and
 `babregen page MACHINE` follows a study on another machine over ssh: see
-[A study on a page in the browser](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/tutorials/study-page.html).
+[A study on a page in the browser](https://bartzandbartz-research.github.io/babregen/docs/tutorials/study-page.html).
 
 `score`, `run` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it. A git call that
@@ -137,13 +137,13 @@ table of checks, so this table cannot go stale.
 
 ## Documentation and links
 
-* Documentation: <https://advm1.gm.fh-koeln.de/~bartz/babregen/>, with
-  [every command](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/commands.html), the
-  [schema, the check IDs and what the tests pin](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/schema.html#sec-stability),
-  [editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html) and the
+* Documentation: <https://bartzandbartz-research.github.io/babregen/>, with
+  [every command](https://bartzandbartz-research.github.io/babregen/docs/commands.html), the
+  [schema, the check IDs and what the tests pin](https://bartzandbartz-research.github.io/babregen/docs/schema.html#sec-stability),
+  [editor support](https://bartzandbartz-research.github.io/babregen/docs/editor.html) and the
   tutorials.
 * Records written for spotregen 0.15:
-  [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
+  [Coming from spotregen](https://bartzandbartz-research.github.io/babregen/docs/spotregen.html).
 * Example project, `mathregen`, to clone and run:
   <https://github.com/bartzandbartz-research/babregen-examples>.
 * Design: [ADR 0001](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0001-babregen-package.md);
@@ -173,7 +173,7 @@ The entry for BibTeX is the file
 }
 ```
 
-[How to cite](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/cite.html) of the documentation shows the same entry;
+[How to cite](https://bartzandbartz-research.github.io/babregen/docs/cite.html) of the documentation shows the same entry;
 `CITATION.cff` holds it in the Citation File Format.
 
 ## Develop

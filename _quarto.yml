@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Documentation of babregen (Quarto + quartodoc), deployed to advm1 (make doc-publish).
+# Documentation of babregen (Quarto + quartodoc), deployed to GitHub Pages (make doc-publish).
 #
 # Build pipeline (make doc):
 #   1. docs/pre-render.py       -> _variables.yml (version from pyproject.toml)
@@ -50,7 +50,7 @@ format:
 website:
   title: "babregen"
   description: "Regenerative Software tooling: check intent, evaluations and provenance, and drive regeneration"
-  site-url: "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
+  site-url: "https://bartzandbartz-research.github.io/babregen/"
   repo-url: "https://github.com/bartzandbartz-research/babregen"
   navbar:
     background: primary

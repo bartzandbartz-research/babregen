@@ -41,18 +41,11 @@ TWINE_REPOSITORY ?= babregen
 # blocked on a mismatch, but `make doc` warns so version drift is never silent.
 QUARTO_VERSION := 1.11.9
 
-# Documentation host. Override any of these on the command line, e.g.
-#   make doc-publish DEPLOY_PATH=/home/bartz/public_html/babregen-staging
-DEPLOY_USER    ?= bartz
-DEPLOY_HOST    ?= advm1.gm.fh-koeln.de
-DEPLOY_PATH    ?= /home/bartz/public_html/babregen
-DEPLOY_URL     ?= https://advm1.gm.fh-koeln.de/~bartz/babregen/
+# The documentation site is the branch gh-pages of the repository, served by GitHub Pages.
+DEPLOY_REMOTE  ?= origin
+DEPLOY_BRANCH  ?= gh-pages
+DEPLOY_URL     ?= https://bartzandbartz-research.github.io/babregen/
 # ---------------------------------------------------------------------------
-
-RSYNC_FLAGS    := -avz --delete
-ifdef DRY_RUN
-RSYNC_FLAGS    += --dry-run
-endif
 
 # Release version, supplied by the maintainer: make release VERSION=0.0.1
 VERSION        ?=
@@ -243,10 +236,18 @@ doc: sync check-quarto  ## Build the API reference and render the Quarto site in
 	@test -n "$(IN_PIPELINE)$(filter verify doc-publish,$(MAKECMDGOALS))" || { \
 		echo ""; \
 		echo "==> Next: preview $(SITE)/index.html locally,"; \
-		echo "    then publish with: make doc-publish   (DRY_RUN=1 to preview the rsync)"; }
+		echo "    then publish with: make doc-publish   (DRY_RUN=1 to preview)"; }
 
-doc-publish: doc  ## Render and rsync _site/ to the web server (DRY_RUN=1 to preview)
-	rsync $(RSYNC_FLAGS) $(SITE)/ $(DEPLOY_USER)@$(DEPLOY_HOST):$(DEPLOY_PATH)/
+# The site is one commit without a parent: the branch holds what the last render wrote.
+# The commit is built with an index of its own, so no file of the working tree changes.
+doc-publish: doc  ## Render and push _site/ to the branch gh-pages (DRY_RUN=1 to preview)
+	@touch $(SITE)/.nojekyll
+	@export GIT_INDEX_FILE="$$(git rev-parse --absolute-git-dir)/pages-index" && \
+		git read-tree --empty && git --work-tree=$(SITE) add -A -f . && \
+		commit=$$(git commit-tree $$(git write-tree) -m "docs: the site as rendered") && \
+		echo "$$(git ls-tree -r $$commit | wc -l | tr -d ' ') files in the commit $$commit" && \
+		{ test -n "$(DRY_RUN)" || git push -q -f $(DEPLOY_REMOTE) $$commit:refs/heads/$(DEPLOY_BRANCH); }
+	@test -z "$(DRY_RUN)" || echo "DRY_RUN: nothing was pushed"
 	@echo "Published: $(DEPLOY_URL)"
 	@test -n "$(IN_PIPELINE)" || { \
 		echo ""; \

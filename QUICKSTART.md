@@ -270,7 +270,7 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 * `babregen check --format json` prints the findings as one JSON document for CI, with the
   suggestion of a similar name as a field of its own.
 * An editor that reads a JSON Schema completes the keys of a record and marks a wrong one while
-  you type: [Editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html).
+  you type: [Editor support](https://bartzandbartz-research.github.io/babregen/docs/editor.html).
 * `babregen score` judges a candidate module, and `babregen run` regenerates a unit with a
   model in LM Studio on this machine, which it finds and loads itself. `run` starts from a
   clean working tree, needs `--protocol` (an active decision record), and archives the run
@@ -278,12 +278,12 @@ The job takes about a second on the sample. Both survivors sit in the private fu
   again with `babregen score` (see the page on scoring and regeneration).
 * `babregen page` shows a study on a page in the browser, with the code, the records and the
   runs side by side:
-  [A study on a page in the browser](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/tutorials/study-page.html).
+  [A study on a page in the browser](https://bartzandbartz-research.github.io/babregen/docs/tutorials/study-page.html).
 * The project `mathregen` in the repository
   [babregen-examples](https://github.com/bartzandbartz-research/babregen-examples) is a
   complete example to clone and run.
 * Records written for spotregen 0.15 are converted once:
-  [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
+  [Coming from spotregen](https://bartzandbartz-research.github.io/babregen/docs/spotregen.html).
 
 Every command, the schema, the check IDs and the tutorials are in the documentation at
-<https://advm1.gm.fh-koeln.de/~bartz/babregen/>.
+<https://bartzandbartz-research.github.io/babregen/>.

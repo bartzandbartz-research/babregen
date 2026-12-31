@@ -75,7 +75,7 @@ You need [uv](https://docs.astral.sh/uv/) and git. The script is one file of the
 babregen repository, `docs/tutorials/walkthrough.sh`. It is also a file of this site:
 
 ```bash
-curl -O https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/tutorials/walkthrough.sh
+curl -O https://bartzandbartz-research.github.io/babregen/docs/tutorials/walkthrough.sh
 bash walkthrough.sh
 ```
 
