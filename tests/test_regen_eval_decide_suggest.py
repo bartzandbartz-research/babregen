@@ -338,6 +338,12 @@ def test_changes_that_gave_one_error_stand_in_one_line():
     assert "  M1, M2: t.py:3: assert False\n  M3: t.py:9: ValueError" in tried
 
 
+def test_an_error_is_kept_without_the_line_of_the_changed_copy():
+    output = "E   src/pkg/calc.py:153: ZeroDivisionError: division by zero\n"
+    assert suggest._error(output) == "ZeroDivisionError: division by zero"
+    assert suggest._error("E   assert 1 == 2\n") == "assert 1 == 2"
+
+
 def test_a_rebuild_from_the_records_before_is_not_scored_again(made):
     spec, study, _ = made
     put(

@@ -496,11 +496,12 @@ def _accepted_runs(study: Path, unit: str) -> list[runs.Run]:
 
 
 def _error(output: str) -> str:
-    """The error with which a test failed, on one line."""
+    """The error with which a test failed, on one line, without its file and line."""
     failed = runs.failing_evaluations(output)
     lines = list(failed[0].crash) if failed else output.splitlines()
     said = next((x for x in lines if x.startswith("E ")), lines[0] if lines else "")
-    return _flat(said.removeprefix("E "))[:120]
+    # pytest names a line of the changed copy, which is no line of the person's file
+    return re.sub(r"^\S+\.py:\d+: ", "", _flat(said.removeprefix("E ")))[:120]
 
 
 def _tried(

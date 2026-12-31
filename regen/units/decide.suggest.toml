@@ -110,13 +110,16 @@ scope = "shown"
 invariant = """
 A new sentence is shown under the old one. In the old one what goes is marked [-so-] and in
 the new one what comes {+so+}; the page strikes the one and colours the other. Under a new
-test, the changes of the code that gave one error stand in one line."""
+test, the changes of the code that gave one error stand in one line. An error is kept
+without the file and the line that pytest names."""
 reason = """
 A person sees what changes without reading two long sentences word by word, and does not
-read one error eleven times."""
+read one error eleven times. pytest names a line of a changed copy of the module, and the
+page would link it to another line of the person's file."""
 evaluations = [
     "test_a_new_sentence_is_shown_with_what_changed_in_it",
     "test_changes_that_gave_one_error_stand_in_one_line",
+    "test_an_error_is_kept_without_the_line_of_the_changed_copy",
 ]
 decisions = ["suggestions-close-the-loop"]
 
