@@ -356,10 +356,8 @@ def test_a_dry_run_still_refuses_what_a_write_refuses(repo):
     before = snapshot(repo)
     with pytest.raises(SpecError, match="already exists"):
         new_decision(spec, "why-add", **DECISION_ARGS, dry_run=True)
-    with pytest.raises(SpecError, match="test_ad"):
-        add_intent(
-            spec, "core.calc", **INTENT_ARGS, evaluations=["test_ad"], dry_run=True
-        )
+    with pytest.raises(SpecError, match="why-ad"):
+        add_intent(spec, "core.calc", **INTENT_ARGS, decisions=["why-ad"], dry_run=True)
     with pytest.raises(SpecError, match="already declared"):
         add_consumer(spec, "core.calc", "docs/guide.qmd", dry_run=True)
     with pytest.raises(SpecError, match="would not load"):
@@ -767,31 +765,34 @@ def test_a_given_id_that_exists_is_an_error(repo):
     assert 'id = "OWN-1"' in done.text
 
 
-def test_evaluations_and_decisions_must_exist_and_all_wrong_names_are_reported_with_suggestions(
+def test_decisions_must_exist_and_an_evaluation_may_be_named_before_it_is_written(
     repo,
 ):
     spec = load_spec(repo)
     before = (repo / UNIT_FILE).read_bytes()
-    with pytest.raises(SpecError) as one:
-        add_intent(spec, "core.calc", **INTENT_ARGS, evaluations=["test_ad"])
-    assert one.value.suggestion == "test_add"
-    assert str(one.value).endswith("; a similar name exists: 'test_add'")
     with pytest.raises(SpecError) as two:
         add_intent(spec, "core.calc", **INTENT_ARGS, decisions=["why-ad"])
     assert two.value.suggestion == "why-add"
+    assert str(two.value).endswith("; a similar name exists: 'why-add'")
     with pytest.raises(SpecError) as many:
         add_intent(
             spec,
             "core.calc",
             **INTENT_ARGS,
-            evaluations=["test_ad", "test_nothing_like_it", "test_add"],
-            decisions=["why-ad"],
+            evaluations=["test_written_later"],
+            decisions=["why-ad", "nothing-like-it"],
         )
     message = str(many.value)
-    assert "3 problems" in message
-    assert "'test_ad'" in message and "similar name exists: 'test_add'" in message
-    assert "'test_nothing_like_it'" in message and "'why-ad'" in message
-    assert "similar name exists: 'why-add'" in message
+    assert "2 problems" in message and "test_written_later" not in message
+    assert "'nothing-like-it'" in message and "'why-ad'" in message
+    assert before == (repo / UNIT_FILE).read_bytes()
+    done = add_intent(
+        spec, "core.calc", **INTENT_ARGS, evaluations=["test_written_later"]
+    )
+    assert 'evaluations = ["test_written_later"]' in done.text
+    assert "EVAL03" in [f.id for f in run_checks(load_spec(repo))]
+    (repo / UNIT_FILE).write_bytes(before)
+    spec = load_spec(repo)
     with pytest.raises(SpecError, match="given twice"):
         add_intent(
             spec, "core.calc", **INTENT_ARGS, evaluations=["test_add", "test_add"]

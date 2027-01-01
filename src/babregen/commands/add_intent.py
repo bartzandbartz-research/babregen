@@ -77,7 +77,7 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         action="append",
         default=[],
         metavar="NAME",
-        help="a test function in the evaluation files of the unit (repeatable)",
+        help="a test function of the unit's evaluation files, written or still to write (repeatable)",
     )
     command.add_argument(
         "--decision",

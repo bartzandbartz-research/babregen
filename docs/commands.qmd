@@ -609,8 +609,9 @@ The prose is given, never drafted by babregen.
 With `--observation` the command promotes one observed evidence record of the unit: after the
 item is appended, the record gets the status `promoted`, the id of the item in `became` and
 the day in `settled` ([`observe`](#observe), since version 0.32.0).
-Every evaluation must be defined in an evaluation file of the unit and
-every decision must exist; all wrong names are reported at once, each with a similar name.
+Every decision must exist; all wrong names are reported at once, each with a similar name.
+An evaluation may be named before it is written: the check that follows the writing reports
+it as still open (`EVAL03`, since version 4.2.0).
 The default id is the dominant `PREFIX-` of the unit with the next number.
 
 ```{python}

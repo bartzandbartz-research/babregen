@@ -1486,9 +1486,9 @@ def add_intent(
 
     The prose is given, never drafted by this package: the loader rejects an empty
     required string, and a placeholder that passed it would pass in silence. Every
-    evaluation must be defined in an evaluation file of the unit and every decision must
-    exist; all wrong names are reported at once, each with a similar name when there is
-    one.
+    decision must exist; all wrong names are reported at once, each with a similar name
+    when there is one. An evaluation may be named before it is written: the check that
+    follows the writing reports it as still open (``EVAL03``).
 
     With `observation` the call promotes one observed evidence record of the unit. After
     the item is appended, the status ``promoted``, the id of the item in ``became`` and
@@ -1564,7 +1564,6 @@ def add_intent(
         )
     _no_duplicates("evaluation", evaluations)
     _no_duplicates("decision", decisions)
-    available = defined_evaluations(spec.root, target)
     problems: list[tuple[str, str | None]] = []
     if evaluations and not target.evaluations:
         problems.append(
@@ -1577,15 +1576,6 @@ def add_intent(
                 None,
             )
         )
-    for name in evaluations if target.evaluations else ():
-        if name not in available:
-            where = f"the evaluation files of {target.name}"
-            problems.append(
-                (
-                    f"evaluation '{name}' is not defined in {where}",
-                    similar(name, available),
-                )
-            )
     for name in decisions:
         if name not in spec.decisions:
             problems.append(

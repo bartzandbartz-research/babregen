@@ -498,12 +498,11 @@ def test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr(tmp_path, caps
         "i",
         "--reason",
         "r",
-        "--evaluation",
-        "test_ad",
+        "--decision",
+        "no-such-decision",
     )
     assert (code, out) == (2, "")
-    assert err.startswith("babregen: evaluation 'test_ad' is not defined")
-    assert err.rstrip().endswith("a similar name exists: 'test_add'")
+    assert err.startswith("babregen: unknown decision 'no-such-decision'")
     code, _, err = run_writer(
         repo, capsys, "add", "consumer", "core.calc", "docs/guide.qmd"
     )
