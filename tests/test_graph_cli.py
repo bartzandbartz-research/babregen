@@ -71,12 +71,14 @@ def test_why_lists_the_nodes_and_says_when_there_is_no_run(root, capsys):
 def test_why_marks_the_nodes_against_the_newest_run_and_against_a_given_run(
     root, capsys
 ):
-    archive(root, **{"conventions": "0" * 64, "gone:x": "1" * 64})
+    then = {"conventions": "0" * 64, "gone:x": "1" * 64, f"bundle:{UNIT}": "2" * 64}
+    archive(root, **then)
     assert run(root, "why", "core.calc") == 0
     printed = capsys.readouterr().out
     assert "compared with: regen/runs/2026-10-01-a/run.toml" in printed
     lines = {line.split()[0]: line.split()[-1] for line in printed.splitlines()[2:]}
     assert lines["conventions"] == "changed"
+    assert lines[f"bundle:{UNIT}"] == "changed"  # a changed part changes the bundle
     assert lines["gone:x"] == "removed"
     assert lines["open-choices"] == "same"
     other = archive(root, "2026-10-02-b")

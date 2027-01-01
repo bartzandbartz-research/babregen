@@ -82,6 +82,8 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     width = max(len(node) for node in current)
     for node, digest in current.items():
         mark = state.get(node, "same" if recorded is not None else "")
+        if recorded is not None and recorded.get(node, digest) != digest:
+            mark = "changed"  # the bundle, which `changed_nodes` leaves to its parts
         print(f"  {node:<{width}}  {digest[:12]}  {mark}".rstrip())
     for node, what in state.items():
         if what == "removed":
