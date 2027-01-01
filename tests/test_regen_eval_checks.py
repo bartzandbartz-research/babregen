@@ -427,6 +427,14 @@ def _(root: Path) -> None:
     append(root, CALC_RECORD, DECLARE_USE_IT)
 
 
+@fault("DELETE04", "warning")
+def _(root: Path) -> None:
+    append(root, "src/samplepkg/core/calc.py", "\n\ndef sub(a, b):\n    return a - b\n")
+    append(root, "src/samplepkg/core/calc.py", "\n\ndef mul(a, b):\n    return a * b\n")
+    swap(root, CALC_RECORD, 'public = ["add"]', 'public = ["add", "sub", "mul"]')
+    append(root, "docs/guide.qmd", "\nIt has `add` and `sub`.\n")
+
+
 @fault("COMPACT01", "warning")
 def _(root: Path) -> None:
     swap(root, ARCH, "[allowed]", "[allowed]\nghost = []")
@@ -585,7 +593,7 @@ def test_the_ids_emitted_by_the_source_are_the_ids_of_the_table():
         "EVAL": 5,
         "PROV": 14,
         "PACE": 4,
-        "DELETE": 3,
+        "DELETE": 4,
         "COMPACT": 7,
     }
     # PROV14 and PROV15 were those of the suggestion records; a number is not used again
@@ -1311,6 +1319,46 @@ def test_a_slower_dependency_is_not_pace04(root: Path):
     swap(root, CALC_RECORD, "depends_on = []", 'depends_on = ["samplepkg.core.other"]')
     calc = root / CALC
     calc.write_text("from samplepkg.core.other import f\n" + calc.read_text())
+    assert findings_of(root) == []
+
+
+def test_a_list_of_the_public_names_that_misses_a_new_one_is_delete04(root: Path):
+    """A document or a package that names most public names must follow a new one."""
+    FAULTS["DELETE04"][1](root)
+    (found,) = findings_of(root)
+    assert (found.id, found.level) == ("DELETE04", "warning")
+    assert found.path == CALC_RECORD and "docs/guide.qmd names 2" in found.message
+    assert found.message.endswith("but not 'mul'")
+    append(
+        root,
+        "src/samplepkg/core/__init__.py",
+        "from samplepkg.core.calc import add, sub\n",
+    )
+    append(
+        root,
+        CALC_RECORD,
+        '\n[[consumers]]\nref = "src/samplepkg/core/__init__.py"\nkind = "code"\nnote = "exports"\n',
+    )
+    assert [f.message.split()[0] for f in findings_of(root)] == [
+        "src/samplepkg/core/__init__.py",
+        "docs/guide.qmd",
+    ]
+    # Code that uses the name settles it, and so does a list that names it.
+    put(root, "scripts/use_it.py", "from samplepkg.core.calc import mul\n")
+    append(root, CALC_RECORD, DECLARE_USE_IT)
+    assert findings_of(root) == []
+    (root / "scripts/use_it.py").write_text("from samplepkg.core.calc import add\n")
+    append(root, "docs/guide.qmd", "And `mul`.\n")
+    assert [f.message.split()[0] for f in findings_of(root)] == [
+        "src/samplepkg/core/__init__.py"
+    ]
+    # A list that names one name of three is no list of the names, and a constant is no part of one.
+    swap(root, "docs/guide.qmd", "It has `add` and `sub`.", "")
+    swap(root, "docs/guide.qmd", "And `mul`.", "")
+    swap(root, "src/samplepkg/core/__init__.py", "add, sub", "add, sub, mul")
+    assert findings_of(root) == []
+    append(root, "src/samplepkg/core/calc.py", "\nLIMIT = 3\n")
+    swap(root, CALC_RECORD, '"mul"]', '"mul", "LIMIT"]')
     assert findings_of(root) == []
 
 

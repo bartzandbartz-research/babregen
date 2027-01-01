@@ -530,3 +530,22 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_changes.py"
 kind = "code"
+
+[[intent]]
+id = "CHK-18"
+scope = "check_unit, DELETE04"
+invariant = """
+A document of the doc globs or a package file (`__init__.py`) that is a consumer of a unit and
+names more public names of the unit than it leaves out, and at least two, yields the warning
+DELETE04 at `public` of the record for every public name that it does not name and that no other
+code outside the unit's own tests and evaluations uses. A name in capitals is left out. A
+document names a name when the word occurs in its text, a package file when it imports it from
+the unit."""
+reason = """
+A new public name has to reach the package that exports the names and the document that lists
+them. No other check reports that: the files are declared consumers and use nothing that is not
+public. Without the warning the developer learns it only from the table of the deletion test. A
+list that names one of many names is no list of the names, and a constant is seldom part of one,
+so both stay silent."""
+evaluations = ["test_a_list_of_the_public_names_that_misses_a_new_one_is_delete04"]
+decisions = ["regen-tool-babregen"]

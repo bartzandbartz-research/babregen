@@ -194,6 +194,11 @@ CHECKS: tuple[tuple[str, str, str], ...] = (
         "error",
         "a consumer outside `unit_tests` and `evaluations` uses a name of the unit that is not in `public`",
     ),
+    (
+        "DELETE04",
+        "warning",
+        "a document or a package names most public names of the unit, but not a function or class that no other code uses",
+    ),
     ("COMPACT01", "warning", "`[allowed]` lists a subpackage that does not exist"),
     (
         "COMPACT02",
@@ -665,7 +670,7 @@ def check_unit(spec: RegenSpec, unit: Unit) -> list[Finding]:
         list[Finding]: ``INTENT01``/``INTENT02`` (intent), ``PACE01``, ``PACE02`` and
             ``PACE04`` (pace), ``COMPILE01`` and ``COMPILE05``–``COMPILE08`` (implementation,
             contract and dependencies), ``EVAL01``–``EVAL05`` (evaluations), ``PROV01``/``PROV07``
-            (decisions the intent cites), ``DELETE01``–``DELETE03`` (consumers), plus
+            (decisions the intent cites), ``DELETE01``–``DELETE04`` (consumers), plus
             the warnings ``COMPACT04``, ``COMPACT05``, ``COMPACT07``, and ``PROV08``/
             ``PROV09`` when the newest archived run under ``regen/runs/`` judged another
             bundle or module than the current one. ``INTENT02`` and ``EVAL03`` read the
@@ -998,17 +1003,26 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
             )
     src_root = root / spec.architecture.source_dir
     own = {unit.path, *unit.unit_tests, *unit.evaluations}
+    lists: dict[str, set[str]] = {}  # a document or a package: the public names in it
+    used: set[str] = set()  # the public names that other code uses
     for rel in importers:
-        if not rel.endswith(".py") or rel in own:
-            continue  # a document, the module itself, a unit test or an evaluation
+        if rel in own:
+            continue  # the module itself, a unit test or an evaluation
         path = root / rel
+        if not rel.endswith(".py"):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            lists[rel] = {n for n in unit.public if re.search(rf"\b{n}\b", text)}
+            continue
         consumer = parse_file(path)
         if consumer is None:
             continue
         module = module_name(path, src_root) if src_root in path.parents else path.stem
-        for name, line in used_names(
-            consumer, module, path.name == "__init__.py", unit.name
-        ):
+        uses = used_names(consumer, module, path.name == "__init__.py", unit.name)
+        if path.name == "__init__.py":
+            lists[rel] = {name for name, _ in uses} & set(unit.public)
+        else:
+            used |= {name for name, _ in uses}
+        for name, line in uses:
             if name not in unit.public and not _is_submodule(spec, unit, name):
                 findings.append(
                     _finding(
@@ -1018,6 +1032,18 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
                         f"{unit.name}: uses '{name}', which is not in its public contract",
                     )
                 )
+    for rel, names in lists.items():
+        # A constant is left out: a package and a document list functions and classes.
+        rest = [n for n in unit.public if n not in names | used and not n.isupper()]
+        if rest and len(names) > max(1, len(unit.public) - len(names)):
+            findings.append(
+                declared_at(
+                    "DELETE04",
+                    f"{rel} names {len(names)} public names of the unit, but not "
+                    + ", ".join(f"'{name}'" for name in rest),
+                    "public",
+                )
+            )
     for consumer in unit.consumers:
         if consumer.kind == "external":
             continue

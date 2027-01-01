@@ -132,7 +132,7 @@ table of checks, so this table cannot go stale.
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
 | provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV16` | `why --bundle` (section Provenance), `check` |
 | pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
-| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE04` | `deletion-test`, `score`, `run` |
 | compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
 
 ## Documentation and links

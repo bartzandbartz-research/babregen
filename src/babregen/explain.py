@@ -455,6 +455,29 @@ EXPLANATIONS: dict[str, Explanation] = {
         "A consumer uses a name that the unit does not promise. Add the name to `public` "
         "if it is part of the contract, or change the consumer.",
     ),
+    "DELETE04": Explanation(
+        "docs/guide.qmd",
+        "It has `add` and `sub`.",
+        "It has `add`, `sub` and `mul`.",
+        "A file that lists the names of the unit did not follow a new public name. Name "
+        "it in the document, or import it in the package, or take it out of `public`.",
+        setup=(
+            (
+                "src/samplepkg/core/calc.py",
+                "def _helper",
+                (
+                    "def sub(a, b):\n    return a - b\n\n\n"
+                    "def mul(a, b):\n    return a * b\n\n\ndef _helper"
+                ),
+            ),
+            (_UNIT, 'public = ["add"]', 'public = ["add", "sub", "mul"]'),
+            (
+                "docs/guide.qmd",
+                "numbers.",
+                "numbers.\n\nIt has `add`, `sub` and `mul`.",
+            ),
+        ),
+    ),
     "COMPACT01": Explanation(
         _ARCH,
         'app = ["core"]\nlegacy = []',

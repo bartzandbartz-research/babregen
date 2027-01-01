@@ -143,6 +143,11 @@ PINNED_CHECKS = [
         "error",
         "a consumer outside `unit_tests` and `evaluations` uses a name of the unit that is not in `public`",
     ),
+    (
+        "DELETE04",
+        "warning",
+        "a document or a package names most public names of the unit, but not a function or class that no other code uses",
+    ),
     ("COMPACT01", "warning", "`[allowed]` lists a subpackage that does not exist"),
     (
         "COMPACT02",

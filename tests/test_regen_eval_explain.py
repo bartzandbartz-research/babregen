@@ -82,7 +82,7 @@ def found(repo: Path) -> set[str]:
 
 def test_every_check_id_has_an_explanation_and_no_other_id_has_one():
     assert list(EXPLANATIONS) == IDS
-    assert len(IDS) == 43
+    assert len(IDS) == 44
     for identifier, entry in EXPLANATIONS.items():
         assert entry.wrong.strip() and entry.right.strip() and entry.fix.strip()
         assert entry.wrong != entry.right, identifier

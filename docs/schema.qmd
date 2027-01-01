@@ -20,7 +20,7 @@ stands at the top of the README:
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
 | provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV16` | `why --bundle` (section Provenance), `check` |
 | pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
-| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE04` | `deletion-test`, `score`, `run` |
 | compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
 
 : The seven primitives. {#tbl-primitives}
@@ -313,6 +313,11 @@ These are part of the schema and shared between repositories that use the tool:
   `getattr(unit, "_x")`, a string annotation, `import pkg; pkg.sub.unit._x`, an import
   from a private submodule of a package unit (`from pkg.unit.internal import secret`) or
   an alias rebound at module or class level, so none of these is reported.
+* A document or a package file (`__init__.py`) that names most public names of a unit, and
+  at least two, is a list of them. When it does not name a public function or class that
+  no other code uses, the check warns (`DELETE04`, since version 4.2.0): a new public name
+  has to reach the package that exports the names and the document that lists them. A
+  name in capitals is left out.
 * Files under `tests/` are shown as kind `test` in the deletion report, everything else
   in Python as `code`.
 * The directories `.venv`, `__pycache__`, `_site`, `_freeze` and `reference` (the
