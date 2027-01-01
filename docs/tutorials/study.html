@@ -1,0 +1,3014 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.10">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>A study in the terminal – babregen</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-81f4f6f3aaa785dfb41f3c369c98fdcb.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">babregen</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/bartzandbartz-research/babregen"> <i class="bi bi-git" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../docs/tutorials/step-by-step.html">Tutorials</a></li><li class="breadcrumb-item"><a href="../../docs/tutorials/study.html">A study in the terminal</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/spotregen.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Coming from spotregen</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/commands.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Commands</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/schema.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Schema and check IDs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/production.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Observations from production</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/editor.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Editor support</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Tutorials</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/step-by-step.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">babregen step by step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/step-by-step-exercises.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Step by step: exercises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/study.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">A study in the terminal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/study-page.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A study on a page in the browser</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/walkthrough.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Step by step: in a terminal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/write-records.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Write the records</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/check.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Check a repository</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/deletion-test.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The deletion test</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The regeneration bundle</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/compact.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Compaction</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/measures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measures</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Draft a unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/tutorials/vectors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vectors as durable evaluations</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/drivers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scoring and regeneration</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/cite.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How to cite</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">API Reference</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Overview</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Reading the spec</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.load_spec.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">load_spec</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.load_architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">load_architecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.load_unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">load_unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.load_decision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">load_decision</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.load_evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">load_evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.find_repo_root.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">find_repo_root</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.resolve_unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">resolve_unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.RegenSpec.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">RegenSpec</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Architecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.IntentItem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">IntentItem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Consumer.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Consumer</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Decision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Alternative.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Alternative</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.Field.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Field</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.SpecError.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">SpecError</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.locate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">locate</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.locate_name.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">locate_name</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.similar.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">similar</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.hint.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">hint</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.fold.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">fold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.has_line_break.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">has_line_break</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.skip_string.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">skip_string</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.toml_tokens.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">toml_tokens</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.module_path.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">module_path</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/spec.toml_string.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">toml_string</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Stopping rule</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.Limits.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Limits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.counting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Course, course</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.rate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimate, estimate</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.machine_of.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">machine_of</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.needed.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">needed</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.next_run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">next_run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.waiting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">waiting</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.comparison.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Paired, paired</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.sentence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">sentence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.TIME_NOTE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TIME_NOTE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/limits.KINDS_ASKED.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">KINDS_ASKED</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Walk</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/state.PLACES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PLACES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/state.place_of.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Position, position</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/state.document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/state.write.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">write</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/freeze.FollowUp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">FollowUp</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/freeze.follow_up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">follow_up</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/freeze.propose.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">propose</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/freeze.freeze.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">freeze</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.walk.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">walk</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.View.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">View</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.Answer.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Answer</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.check.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.busy.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">busy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.page.Page.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Page</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.page.run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.page.detach.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">detach</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.remote.follow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">follow</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.server.Server.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Server</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.server.start.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/desk.HELD.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">HELD</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/desk.call_later.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">call_later</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/desk.compare_in_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">compare_in_code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.advice_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">advice_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.second_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">second_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.thinks_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">thinks_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.runs_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">runs_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.progress_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">progress_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.Find.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Find</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.inline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">inline</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.rich.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">rich</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.link.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">link</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.number_links.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">number_links</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.markup.finder.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">finder</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.panels.records_panel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">records_panel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.panels.what_failed.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">what_failed</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.panels.facts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">facts</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.panels.failed_ids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">failed_ids</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.panels.guide.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">guide</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.answered.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">answered</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.change.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/walk.ids_said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ids_said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.render.talk_html.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">talk_html</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.render.panel_html.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">panel_html</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/ui.render.ask_html.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ask_html</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/talk.Terminal.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Terminal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/desk.open_in_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">open_in_code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/desk.stop_like_ctrl_c.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">stop_like_ctrl_c</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Checks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.run_checks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run_checks</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.check_architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_architecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.check_unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.check_decisions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.check_evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.Finding.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Finding</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.exit_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">exit_code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/checks.summary_line.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">summary_line</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/scan.find_importers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">find_importers</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Reports and drafts</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/reports.deletion_test.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">deletion_test</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/reports.DeletionResult.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">DeletionResult</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.BUNDLES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">BUNDLES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.public_contract.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">public_contract</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.build_context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">build_context</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.bundle_parts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">bundle_parts</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.bundle_section.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">bundle_section</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.Part.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Part</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/context.decision_lines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">decision_lines</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.unit_nodes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">unit_nodes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.build_graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">build_graph</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.changed_nodes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">changed_nodes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.recorded_nodes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">recorded_nodes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.of_a_change.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">of_a_change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.stale_units.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">stale_units</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.regeneration_order.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">regeneration_order</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.to_json.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">to_json</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.to_dot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">to_dot</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.to_mermaid.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">to_mermaid</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.Graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Graph</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.Node.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Node</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.Edge.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Edge</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.Stale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stale</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/graph.GRAPH_FORMAT.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">GRAPH_FORMAT</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.recording.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">recording</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.span.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">span</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.step.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.event.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">event</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.read_events.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">read_events</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.trace_text.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trace_text</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.Event.qmd" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Event</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.EventLog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">EventLog</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.EVENTS_FILE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">EVENTS_FILE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/events.EVENTS_FORMAT.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">EVENTS_FORMAT</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.draft_architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.draft_architecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.write_architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.write_architecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.draft_evaluations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.draft_evaluations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.write_evaluations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.write_evaluations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.unrecorded_modules.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.unrecorded_modules</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.next_step.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.next_step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/start.Step.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">start.Step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/compact.compaction_report.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">compaction_report</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/compact.compaction_summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">compaction_summary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.scaffold_unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">scaffold_unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.write_unit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">write_unit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.new_decision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">new_decision</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.add_intent.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_intent</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.add_consumer.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_consumer</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.add_evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.promote_evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">promote_evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.dismiss_evidence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">dismiss_evidence</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/write.Written.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Written</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Observations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.observe_run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.observe_run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.write_failures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.write_failures</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.queue_document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.queue_document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.installed_package.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.installed_package</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.signal_key.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.signal_key</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.Observed.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.Observed</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.Failure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.Failure</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.Installed.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.Installed</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/observe.QUEUE_FORMAT.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">observe.QUEUE_FORMAT</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Judge</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.score.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">score</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.accept.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">accept</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.Tally.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tally</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.evaluate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">evaluate</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.run_pytest.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run_pytest</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.collect_evaluations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">collect_evaluations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.run_dependents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run_dependents</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.scratch_worktree.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">scratch_worktree</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.checkout.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">checkout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.base_commit.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">base_commit</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.head_state.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">head_state</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.base_inputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">base_inputs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.BaseInputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">BaseInputs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.tool_versions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">tool_versions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.run_keys.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run_keys</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.final_table.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">final_table</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.attempt_counts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">attempt_counts</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.control_table.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">control_table</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.tool_table.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">tool_table</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.rescore.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">rescore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.resolve_python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">resolve_python</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.sha256.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">sha256</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.utc_now.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">utc_now</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/judge.write_run_toml.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">write_run_toml</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Sample repository</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/sample.make_sample_repo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">make_sample_repo</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-11" aria-controls="quarto-sidebar-section-11" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-11-label">Command line</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-11" aria-labelledby="quarto-sidebar-section-11-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/cli.main.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">main</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/cli.run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/cli.build_parser.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">build_parser</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/cli.USER_ERRORS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">USER_ERRORS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/cli.CRASH_CODE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">CRASH_CODE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/jsonout.check_document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/jsonout.error_document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">error_document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/jsonout.records_document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">records_document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/jsonout.clauses.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">clauses</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/jsonout.PROSE_LENGTH.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PROSE_LENGTH</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/commands.add_command.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_command</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/commands.registrars.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">registrars</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/commands.order.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">order</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/commands.position.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">position</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/schema.json_schema.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">json_schema</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/schema.schema_text.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">schema_text</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/explain.explain_text.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">explain_text</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/explain.example_text.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">example_text</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/explain.Explanation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Explanation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/explain.EXPLANATIONS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">EXPLANATIONS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/explain.EXAMPLES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">EXAMPLES</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-12" aria-controls="quarto-sidebar-section-12" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-12-label">Judgements of a person</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-12" aria-labelledby="quarto-sidebar-section-12-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-13" aria-controls="quarto-sidebar-section-13" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-13-label">decide.advice</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-13" aria-labelledby="quarto-sidebar-section-13-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.advice.Advice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Advice</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.advice.request.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">request</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.advice.question_request.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">question_request</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.advice.read.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">read</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-14" aria-controls="quarto-sidebar-section-14" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-14-label">decide.answers</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-14" aria-labelledby="quarto-sidebar-section-14-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.remove.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">remove</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.FILE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">FILE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.Answers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Answers</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.read.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">read</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.add_decision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_decision</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.add_advice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">add_advice</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.count.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">count</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.said.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">said</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.answers.LOG.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">LOG</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-15" aria-controls="quarto-sidebar-section-15" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-15-label">decide.words</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-15" aria-labelledby="quarto-sidebar-section-15-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.Term.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Term</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.names.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">names</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.marks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">marks</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.ONE_BY_ONE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ONE_BY_ONE</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.CATEGORIES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">CATEGORIES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.CODING.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">CODING</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.STEPS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">STEPS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.FOLLOWS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">FOLLOWS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.VERDICTS.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VERDICTS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.words.GATE.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">GATE</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-16" aria-controls="quarto-sidebar-section-16" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-16-label">decide.runs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-16" aria-labelledby="quarto-sidebar-section-16-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.SUMMARY.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">SUMMARY</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.Run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.Attempt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Attempt</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.Failure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Failure</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.read_run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">read_run</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.failing_evaluations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">failing_evaluations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.failure_kind.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">failure_kind</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.evaluation_failures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">evaluation_failures</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.evaluation_skips.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">evaluation_skips</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.dependents_failures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">dependents_failures</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.candidate_file.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">candidate_file</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.file_at.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">file_at</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.runs_document.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">runs_document</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.runs.session_replies.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">session_replies</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-17" aria-controls="quarto-sidebar-section-17" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-17-label">decide.place</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-17" aria-labelledby="quarto-sidebar-section-17-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.place.excerpt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">excerpt</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.place.place.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">place</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.place.split_lines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">split_lines</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.place.numbered.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">numbered</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-18" aria-controls="quarto-sidebar-section-18" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-18-label">decide.items</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-18" aria-labelledby="quarto-sidebar-section-18-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.items.gate_items.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">gate_items</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.items.coding_items.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">coding_items</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.items.failure_kinds.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">failure_kinds</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/decide.items.advised.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">advised</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-19" aria-controls="quarto-sidebar-section-19" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-19-label">Account</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-19" aria-labelledby="quarto-sidebar-section-19-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.closing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">closing</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.comparisons.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.comparisons</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.counts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.counts</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.numbers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.numbers</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.text.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.text</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.write_account.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.write_account</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/account.RUN_SAID.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">account.RUN_SAID</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/chart.figure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">chart.figure</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/chart.row.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">chart.row</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/chart.short_name.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">chart.short_name</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/changes.apply_change.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">changes.apply_change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/changes.changes_left.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">changes.changes_left</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/changes.next_rebuild.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">changes.next_rebuild</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-20" aria-controls="quarto-sidebar-section-20" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-20-label">Drivers</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-20" aria-labelledby="quarto-sidebar-section-20-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/drivers.local.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">drivers.local</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/drivers.chat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">drivers.chat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/reference/drivers.lms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">drivers.lms</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#before-the-first-call" id="toc-before-the-first-call" class="nav-link active" data-scroll-target="#before-the-first-call">Before the first call</a></li>
+  <li><a href="#what-happens" id="toc-what-happens" class="nav-link" data-scroll-target="#what-happens">What happens</a></li>
+  <li><a href="#a-walk-from-start-to-end" id="toc-a-walk-from-start-to-end" class="nav-link" data-scroll-target="#a-walk-from-start-to-end">A walk from start to end</a></li>
+  <li><a href="#the-advice" id="toc-the-advice" class="nav-link" data-scroll-target="#the-advice">The advice</a></li>
+  <li><a href="#your-answers" id="toc-your-answers" class="nav-link" data-scroll-target="#your-answers">Your answers</a></li>
+  <li><a href="#change-the-plan" id="toc-change-the-plan" class="nav-link" data-scroll-target="#change-the-plan">Change the plan</a></li>
+  <li><a href="#what-you-find-afterwards" id="toc-what-you-find-afterwards" class="nav-link" data-scroll-target="#what-you-find-afterwards">What you find afterwards</a></li>
+  <li><a href="#the-account" id="toc-the-account" class="nav-link" data-scroll-target="#the-account">The account</a></li>
+  <li><a href="#the-suggestions" id="toc-the-suggestions" class="nav-link" data-scroll-target="#the-suggestions">The suggestions</a></li>
+  <li><a href="#the-follow-up-study" id="toc-the-follow-up-study" class="nav-link" data-scroll-target="#the-follow-up-study">The follow-up study</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../docs/tutorials/step-by-step.html">Tutorials</a></li><li class="breadcrumb-item"><a href="../../docs/tutorials/study.html">A study in the terminal</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">A study in the terminal</h1>
+<p class="subtitle lead">One command leads from the records of a project to the results of a study</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A <em>study</em> asks one question: can a model write the units of your project anew from their records alone? You answer it with one command. Type <code>babregen</code> in the project. It reads where the study stands, does the next thing and stops when it needs you. Type it again and it goes on. The same walk runs in the browser with <code>babregen page</code>, see <a href="../../docs/tutorials/study-page.html">A study on a page in the browser</a>.</p>
+<section id="before-the-first-call" class="level2">
+<h2 class="anchored" data-anchor-id="before-the-first-call">Before the first call</h2>
+<ul>
+<li>The project is a git repository with at least one commit, and git knows your name (<code>git config user.name</code>), which the protocol of the study records as the approver.</li>
+<li>The project has records with evaluations: <code>babregen init</code>, then <code>babregen unit MODULE</code> for each module, then the intent and the tests that you write. The <a href="../../QUICKSTART.md">quickstart</a> shows each step. As long as something is missing, <code>babregen</code> names the command that is needed.</li>
+<li><a href="https://lmstudio.ai">LM Studio</a> is installed on this machine, with its command <code>lms</code>. A rebuild runs a model here; nothing is sent to another machine.</li>
+</ul>
+<p>You change nothing else by hand, and no option is needed.</p>
+</section>
+<section id="what-happens" class="level2">
+<h2 class="anchored" data-anchor-id="what-happens">What happens</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">step</th>
+<th style="text-align: left;">what <code>babregen</code> does</th>
+<th style="text-align: left;">do you act?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">model</td>
+<td style="text-align: left;">finds, loads and checks the model in LM Studio</td>
+<td style="text-align: left;">only if it has to download a model or unload another one</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">plan</td>
+<td style="text-align: left;">proposes the units, the number of runs and the time</td>
+<td style="text-align: left;">yes: start, change or not now</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">controls</td>
+<td style="text-align: left;">checks that each module passes its evaluations and its docstring alone does not</td>
+<td style="text-align: left;">only if a control gives the wrong verdict</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mutation</td>
+<td style="text-align: left;">plants small faults into each unit and sees whether the evaluations notice</td>
+<td style="text-align: left;">no</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">rebuilds</td>
+<td style="text-align: left;">rebuilds each unit, seed after seed, until a stopping rule is met</td>
+<td style="text-align: left;">only if a run cannot be completed</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">rescore and archive</td>
+<td style="text-align: left;">scores each rebuilt module again and commits the results</td>
+<td style="text-align: left;">no</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">advice</td>
+<td style="text-align: left;">lets the model read each open question and say what it thinks</td>
+<td style="text-align: left;">no</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">gate</td>
+<td style="text-align: left;">shows each change of the code that no evaluation noticed</td>
+<td style="text-align: left;">yes: say what it is</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">coding</td>
+<td style="text-align: left;">shows one failed rebuild of each of the three most frequent kinds of a unit</td>
+<td style="text-align: left;">yes: say why it failed</td>
+</tr>
+</tbody>
+</table>
+<p>The plan stops before anything is written. It says how long a study may take and how many seeds fit into that time. If you start, <code>babregen</code> writes the plan to <code>regen/ui.toml</code> and the protocol record to <code>regen/decisions/</code>, commits both, tags the commit <code>babregen-&lt;study&gt;-protocol</code> and, if you are on <code>main</code> or <code>master</code>, works on a new branch <code>babregen/&lt;study&gt;</code>. It never pushes. The change of branch, the commits and the tag are all it does to your history.</p>
+<p>A rebuild takes minutes, and a study can take hours. Leave the terminal open; on macOS <code>babregen</code> keeps the machine awake. You may stop at any time with Ctrl-C. The next <code>babregen</code> goes on from the files, and an interrupted run is repeated with its seed.</p>
+</section>
+<section id="a-walk-from-start-to-end" class="level2">
+<h2 class="anchored" data-anchor-id="a-walk-from-start-to-end">A walk from start to end</h2>
+<p>The text below is a walk of a project with one unit. A stand-in took the place of the model, so that every run takes less than a minute. The advice in it is text that we wrote for the stand-in; a real model writes its own, and it can be wrong. The answers after <code>&gt;</code> and after <code>Why? One line:</code> are what the person typed.</p>
+<pre class="text"><code>$ babregen
+samplepkg, 1 unit.
+Getting the model mistral-5-nano ready in LM Studio. The first time, this takes a few
+minutes.
+Loading mistralai/mistral-5-nano-preview@bf16
+Model loaded: mistral-5-nano.
+
+-- The plan of the study is proposed --
+I propose a study of 1 unit: core.calc.
+A rebuild writes a unit anew from its records alone. Each unit is rebuilt with seeds 1,
+2, 3, ... until 5 runs failed or 30 runs are done. A seed is the number that fixes the
+random choices of the model; another seed gives another rebuild.
+The study takes at most 8 hours. How many seeds fit into 8 hours I cannot say yet: no
+rebuild of this project has been timed. One rebuild took 3 to 30 minutes with this
+model, so expect between 16 and 30 seeds for each unit.
+Before the rebuilds I test your evaluations, which takes some minutes. Keep this machine
+on and this terminal open.
+Afterwards I ask you about changes of the code that the evaluations did not notice, and
+about failed rebuilds, one case of each of the 3 most frequent kinds of a unit. At the
+end the model can suggest a test or a sentence for your answers, and you accept each or
+not. Before I ask, the model reads each case and gives its advice, which takes about 1
+to 3 minutes a case on top of the hours.
+If you start, I write the plan and the protocol record study-protocol, put your name
+(Ada) on it as the approver and commit both on a new branch babregen/study. Nothing is
+pushed.
+
+  1  start this study
+  2  choose the units
+  3  open the plan in the editor
+     Nothing is frozen or committed until you start the study.
+  4  not now
+&gt; 1
+The study is frozen and committed (git tag babregen-study-protocol).
+First a test of your evaluations: each module as it is must pass, and its docstring
+alone must fail.
+  core.calc-positive: accepted, as it must be.
+  core.calc-negative: rejected, as it must be.
+Testing the evaluations of core.calc: I plant small faults into a copy of the module,
+one at a time.
+core.calc: the evaluations noticed 2 of 4 planted faults.
+core.calc, seed 1: rebuilding. So far 0 runs, 0 failed.
+core.calc, seed 1: accepted after less than a minute. 0 of 1 runs failed so far.
+core.calc, seed 2: rebuilding. So far 1 run, 0 failed.
+core.calc, seed 2: failed after less than a minute. 1 of 2 runs failed so far.
+core.calc, seed 3: rebuilding. So far 2 runs, 1 failed.
+core.calc, seed 3: failed after less than a minute. 2 of 3 runs failed so far.
+core.calc, seed 4: rebuilding. So far 3 runs, 2 failed.
+core.calc, seed 4: failed after less than a minute. 3 of 4 runs failed so far.
+core.calc, seed 5: rebuilding. So far 4 runs, 3 failed.
+core.calc, seed 5: failed after less than a minute. 4 of 5 runs failed so far.
+core.calc, seed 6: rebuilding. So far 5 runs, 4 failed.
+core.calc, seed 6: failed after less than a minute. 5 of 6 runs failed. It stopped
+because a unit stops at 5 failed runs. About 80% of rebuilds would fail; with 6 runs,
+the true share can lie anywhere between 36% and 100%.
+Scoring every rebuilt module again, to see that each verdict holds.
+The results are committed (regen/runs/study). Nothing is pushed.
+Before I ask you, the model reads each case and gives its advice. This takes about 1 to
+3 minutes a case, and you need not wait at the screen.
+Advice 1 of 2: the changes of core.calc (M003, M004).
+Advice 2 of 2: the failed rebuild of core.calc, seed 2.
+The advice is written down and committed.
+Now I need you: your judgement decides what the results mean.
+Done so far: I planted 4 small faults into copies of your modules, one at a time, and
+your evaluations (tests) noticed 2 (mutation testing). Then the model wrote units anew
+from their records (regeneration): 1 of 6 rebuilds passed.
+A change that no evaluation noticed (a surviving mutant) is a planted fault with which
+every test still passed.
+2 questions come: 1 about such changes, then 1 about failed rebuilds.
+Each question shows the code and the records above your choices.
+Your answers go into the account of the study. After it babregen can let a model suggest
+a test for an Evaluation gap and a sentence of the records for a Record gap. Nothing in
+your project changes until you accept a suggestion.
+
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 answered --
+The evaluations of core.calc did not notice these 2 changes of one place of the code.
+
+Advice: Harmless change. Both changes alter what _helper returns. No public function
+calls _helper, and no record speaks about it, so no evaluation can tell them apart.
+
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
+The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
+         9  def _helper():
+    -   10      return 1
+    +           return None   # M003
+    +           return 2   # M004
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
+The records (regen/units/core.calc.toml):
+    These are the records of the unit, as a rebuild would get them (the bundle).
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/units/core.calc.toml
+
+  1  Evaluation gap
+     A test is missing. Compare the original code and the code with the change, then
+        read the records (the files in regen/ that say what the code must do): they
+        demand the behaviour that the change alters, and no evaluation (test) checks it.
+        After the account, babregen can let a model suggest such a test, and you accept
+        it or not.
+     Example: The records say that an empty list raises ValueError; with the change it
+        returns 0, and every test still passes.
+  2  Record gap
+     The specification is missing. Compare the original code and the code with the
+        change with the records: the change alters something that no record states, so
+        no test could be owed yet. After the account, babregen can let a model suggest a
+        sentence for the records, and you accept it or not.
+     Example: The change returns two equal results in another order, and no record says
+        which order to return.
+  3  Harmless change
+     Compare the original code and the code with the change: both behave alike for every
+        call, or differ only in a detail that nobody needs fixed. babregen changes
+        nothing.
+     Example: `x &lt; n + 1` becomes `x &lt;= n` for a whole number x, or only the wording of
+        an error message changes.
+  4  Cannot decide
+     The code, the records and the evaluations do not settle it. babregen keeps your
+        answer and does not ask again.
+  5  answer the changes one by one
+     Choose it if the changes are not all of one kind. babregen then asks about each
+        change by itself.
+  6  ask the model a second time (about 1 min)
+     The model answers this question once more, so that you can compare. You still
+        decide.
+  7  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
+Type w and press return to print the whole functions and records here.
+&gt; 6
+Asking the model. This takes a few minutes.
+
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 answered --
+The evaluations of core.calc did not notice these 2 changes of one place of the code.
+
+Advice: Harmless change. Both changes alter what _helper returns. No public function
+calls _helper, and no record speaks about it, so no evaluation can tell them apart.
+The second answer is the same. It comes from the same model, so this is weak support.
+
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
+The code; - is a line as it is, + the line with the change (src/samplepkg/core/calc.py):
+         9  def _helper():
+    -   10      return 1
+    +           return None   # M003
+    +           return 2   # M004
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:10
+The records (regen/units/core.calc.toml):
+    These are the records of the unit, as a rebuild would get them (the bundle).
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/units/core.calc.toml
+
+  1  Evaluation gap
+     A test is missing. Compare the original code and the code with the change, then
+        read the records (the files in regen/ that say what the code must do): they
+        demand the behaviour that the change alters, and no evaluation (test) checks it.
+        After the account, babregen can let a model suggest such a test, and you accept
+        it or not.
+     Example: The records say that an empty list raises ValueError; with the change it
+        returns 0, and every test still passes.
+  2  Record gap
+     The specification is missing. Compare the original code and the code with the
+        change with the records: the change alters something that no record states, so
+        no test could be owed yet. After the account, babregen can let a model suggest a
+        sentence for the records, and you accept it or not.
+     Example: The change returns two equal results in another order, and no record says
+        which order to return.
+  3  Harmless change
+     Compare the original code and the code with the change: both behave alike for every
+        call, or differ only in a detail that nobody needs fixed. babregen changes
+        nothing.
+     Example: `x &lt; n + 1` becomes `x &lt;= n` for a whole number x, or only the wording of
+        an error message changes.
+  4  Cannot decide
+     The code, the records and the evaluations do not settle it. babregen keeps your
+        answer and does not ask again.
+  5  answer the changes one by one
+     Choose it if the changes are not all of one kind. babregen then asks about each
+        change by itself.
+  6  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
+Type w and press return to print the whole functions and records here.
+&gt; 3
+Why? One line: Nothing public reaches _helper.
+babregen stored your answer "Harmless change" in regen/runs/study/decisions.toml. To
+change it, you type c at the next question, or delete the block with id
+"gate-samplepkg.core.calc-10" in that file; babregen then asks you again.
+Your answers are committed.
+Now the failed rebuilds, one case of each frequent kind.
+
+-- Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1 answered --
+Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
+The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another
+reason.
+
+Advice: Model gap. The rebuild subtracts b where the module adds it, so add(2, 3) gives
+-1. Intent item C-1 says add(a, b) == a + b.
+
+C-1, C-2, ... are the intent items of the unit core.calc: each is one sentence of the
+records that says what the code must do.
+What failed:
+    1 check of 1 evaluation failed. They belong to 1 intent item of the records.
+    Start with the first group. Later failures often follow from an earlier one.
+    C-1 add(a, b) == a + b 1 evaluation failed (the advice names it).
+      test_add
+          wrong value: expected 5, got -1
+The records (regen/runs/study/core.calc-full-seed2-try1/bundle.md):
+    These are the records that the model got for this rebuild (the bundle). The
+       model saw nothing else of this unit.
+    What the model is asked to do (4 lines)
+    Purpose (5 lines)
+    Architecture (6 lines)
+    Intent (9 lines)
+      C-1  [named by the advice, its evaluations failed]
+          invariant: add(a, b) == a + b
+    Decisions (9 lines)
+    Public contract (10 lines)
+    Durable evaluations (15 lines)
+    Consumers (3 lines)
+    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/bundle.md
+The rebuild (calc-3.py); &gt; marks the lines that the advice names:
+         4  def add(a: int, b: int) -&gt; int:
+            ...
+    &gt;    6      return a - b
+    Open it in VS Code (command code needed): code --goto regen/runs/study/core.calc-full-seed2-try1/calc-3.py:6
+The original; &gt; marks the lines that the advice names (src/samplepkg/core/calc.py):
+         4  def add(a: int, b: int) -&gt; int:
+            ...
+    &gt;    6      return a + b
+    Open it in VS Code (command code needed): code --goto src/samplepkg/core/calc.py:6
+Compare both in VS Code (command code needed): code --diff src/samplepkg/core/calc.py regen/runs/study/core.calc-full-seed2-try1/calc-3.py
+
+  1  Record gap
+     The specification is missing. Compare the failed evaluations (tests) with the
+        records (the files in regen/ that say what the code must do): the records are
+        silent or unclear there, and a careful reader could have written this rebuild
+        (the module that the model wrote from them). After the account, babregen can let
+        a model suggest a sentence for the records, and you accept it or not.
+     Example: A test expects a tuple, and no record says which type the function
+        returns.
+  2  Model gap
+     The model did not do what is written. Compare the rebuild with the records: they
+        say it clearly, and the rebuild does not do it. babregen leaves the records as
+        they are.
+     Example: A record says that the weights sum to 1, and the rebuild returns weights
+        that sum to 2.
+  3  Overstrict evaluation
+     A test asks for too much. Compare the failed evaluations with the records: an
+        evaluation demands something that no record states. After the account, babregen
+        can let a model suggest a sentence that states the demand, or you loosen the
+        test yourself.
+     Example: A test expects one exact error message, and no record states its words.
+  4  Cannot decide
+     The records, the evaluations and the rebuild do not settle it, or the failed runs
+        of this kind have different causes. babregen keeps your answer and does not ask
+        again.
+  5  ask the model a second time (about 1 min)
+     The model answers this question once more, so that you can compare. You still
+        decide.
+  6  show the whole case in the editor
+     Everything about this question goes into one text file that opens in your editor.
+        The question stays open.
+Type w and press return to print the whole functions and records here.
+Type c and press return to change an earlier answer.
+&gt; 2
+Why? One line: The rebuild subtracts; C-1 says a + b.
+babregen stored your answer "Model gap" in regen/runs/study/decisions.toml. To change
+it, you type c at the next question, or delete the block with id
+"coding-samplepkg.core.calc-2" in that file; babregen then asks you again.
+Your answers are committed.
+The study is complete, and this is its account. It is also in regen/runs/study:
+account.md holds the text, account.svg the chart and account.json every number.
+The account of the study "study" of samplepkg
+...
+Part 2: What to do next
+
+The study is complete: 1 of 6 rebuilds were accepted.
+
+For 2 answers you chose Harmless change or Model gap: there is nothing to change for
+them.
+
+There is nothing left to do: your answers ask for no change of your records or tests.
+
+...
+The study is complete: 1 of 6 rebuilds were accepted.
+
+For 2 answers you chose Harmless change or Model gap: there is nothing to change for
+them.
+
+There is nothing left to do: your answers ask for no change of your records or tests.</code></pre>
+</section>
+<section id="the-advice" class="level2">
+<h2 class="anchored" data-anchor-id="the-advice">The advice</h2>
+<p>When the results are committed, the model reads each open question, one after another, and gives its advice: an answer, a reason and the lines that show it. This takes about 1 to 3 minutes a case and needs nobody at the screen. The time comes on top of the hours of the study. A walk that is stopped goes on with the next case, and no case is asked about twice.</p>
+<p>The advice stands below the question and names the verdict that it would take. Below it are the lines that it points at. It is a proposal, not a result: check it against the lines. A question whose case stands for several failed runs says so, because the advice is about one of them.</p>
+<ul>
+<li><em>ask the model a second time</em> is offered once for each question. If the second answer differs, the question shows it and its reason: the model is then not sure, so decide from the lines. If it is the same, that is weak support, because it comes from the same model.</li>
+<li>If the model gave no answer that can be used, the question says so and shows the case as it is. The intent items whose scope names the changed function are then open and marked <em>about the changed function</em>, and <em>ask the model again</em> is offered once. A usable reply is then the advice of the question.</li>
+<li>At a failed rebuild the facts list the intent items about the function in which the rebuild stopped. If the advice names lines of the records, they are shown and marked under <em>The records: the passage that the advice names</em>.</li>
+<li>A place with several changes can be answered one change at a time. Each single question then shows the advice for the place and offers to ask about that change alone.</li>
+</ul>
+<p>At the end <code>babregen</code> says how often you followed the advice. The count says nothing about whether the advice was right.</p>
+<p>The advice comes from <code>mistral-5-nano</code>, also when another model rebuilt the units. A machine with less than 96 GB of memory cannot hold it. There <code>babregen</code> says so once, asks the questions without advice and offers no second answer. No weaker model advises: measured on 18 cases with known answers, <code>devstral-small-2-24b</code> gave the same answer in every case.</p>
+</section>
+<section id="your-answers" class="level2">
+<h2 class="anchored" data-anchor-id="your-answers">Your answers</h2>
+<p>Every question has numbered answers. You type the number; a judgement also asks for one line that says why, also when you follow the advice. Below each choice stands a line that says what the choice means and what babregen does with it. Press Ctrl-C to leave a question open. Without a terminal (in a script) <code>babregen</code> asks nothing and leaves the question open.</p>
+<p>A question shows the code and the records that it is judged by. A change that no evaluation noticed stands at its line: <code>-</code> is the line as it is, <code>+</code> the line with the change. A failed rebuild shows what failed, grouped by the intent item that names each evaluation, with one line for each, then the records that the model got, as a list of their sections, and the difference to the original or, with an advice, the lines that it names, marked with <code>&gt;</code>. Type <code>w</code> to print the whole functions, the records and the details of what failed. Lines of code that are wider than the terminal are cut with <code>…</code>. The last answer, <em>show the whole case in the editor</em>, writes everything to <code>case.txt</code> in the directory of the study, opens it with <code>code</code> if that command exists, and asks the question again. git ignores the file.</p>
+<p>After each answer one sentence says what <code>babregen</code> stored, and how to change it. At a later question you type <code>c</code> and the number of the earlier answer: <code>babregen</code> removes it, with the suggestions that were made for it, and asks that question again. An answer whose suggestion you accepted cannot be changed this way.</p>
+<p>Below each piece of the case that has a file, a line gives the command that opens it in VS Code (<code>code --goto</code>), and where the rebuild can be compared with the original, the command for that (<code>code --diff</code>).</p>
+<p>A complete study ends with one statement: how many rebuilds were accepted, what is left to do with the file of each entry, what became of each suggestion, and how to go on. Accepted suggestions stand under <em>Done</em>, all else under <em>To do</em>. A follow-up study says first whether the changes helped. The statement is also <em>Part 2: What to do next</em> of the account.</p>
+<p>The answers and the advice are kept in <code>decisions.toml</code> in the directory of the study, the requests to the model and its replies in <code>advice.jsonl</code>. Both are committed with the study.</p>
+</section>
+<section id="change-the-plan" class="level2">
+<h2 class="anchored" data-anchor-id="change-the-plan">Change the plan</h2>
+<p>The proposed plan covers all units with one model on one machine. To change it, choose <em>open the plan in the editor</em>, change <code>regen/ui.toml</code>, save it and go on. <code>babregen</code> shows the plan again before anything runs. <a href="../../docs/commands.html#plan">The plan of a study</a> lists every key.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">what you want</th>
+<th style="text-align: left;">what you write</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">fewer units</td>
+<td style="text-align: left;">choose <em>choose the units</em>, or change <code>units</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">a shorter study</td>
+<td style="text-align: left;"><code>failures</code>, <code>runs</code> and <code>hours</code> in <code>[plan.limits]</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">a second model</td>
+<td style="text-align: left;">a second table <code>[[plan.models]]</code>: each unit is rebuilt by both with the same seeds</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">several machines</td>
+<td style="text-align: left;"><code>machines = 3</code> in <code>[plan]</code>: the seeds are dealt out in turn</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">a planned change</td>
+<td style="text-align: left;">a table <code>[[plan.changes]]</code> with <code>name</code> and <code>stale</code></td>
+</tr>
+</tbody>
+</table>
+<p>With several machines, this machine is number 1. It tests the evaluations and asks the questions. Each other machine gets the study with <code>git clone</code>, runs <code>babregen</code> there, and says which command fetches its runs to machine 1.</p>
+<p>A <em>planned change</em> is a change of the records or the code that you want to try without making it. Save it as a patch, <code>changes/NAME.patch</code> in the project, commit the file, and name in <code>stale</code> the units that the change should make stale. After the rebuilds <code>babregen</code> applies each patch to a copy of the project. It looks which units the records then call stale and rebuilds each unit that you named once from the changed records. Your branch is not changed. The account says for each change whether the records called the units stale that you expected and whether the rebuilds were accepted.</p>
+</section>
+<section id="what-you-find-afterwards" class="level2">
+<h2 class="anchored" data-anchor-id="what-you-find-afterwards">What you find afterwards</h2>
+<p>The study directory <code>regen/runs/&lt;study&gt;/</code> holds one directory for each run (<code>&lt;unit&gt;-&lt;bundle&gt;-seed&lt;n&gt;-try&lt;k&gt;/</code>, with the model before the seed in a study of two or more models), the controls, the mutation reports, the advice and your answers. The file <code>regen/runs/state.json</code> says where the study stands, for a program that watches it; <code>babregen</code> writes it and never reads it to decide anything.</p>
+</section>
+<section id="the-account" class="level2">
+<h2 class="anchored" data-anchor-id="the-account">The account</h2>
+<p>When the last question is answered, <code>babregen</code> prints the account of the study, writes it into the study directory and commits it:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">file</th>
+<th style="text-align: left;">holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>account.md</code></td>
+<td style="text-align: left;">the text that the terminal and the page show</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>account.svg</code></td>
+<td style="text-align: left;">the chart: one square for each run, one column for each seed, and the share of failing rebuilds on one scale</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>account.json</code></td>
+<td style="text-align: left;">every number, for other programs</td>
+</tr>
+</tbody>
+</table>
+<p>The text has fixed headings and fixed sentences, and code computes every number in it. No model writes a word of it. It says for each unit how many rebuilds failed, how many planted faults your tests noticed, what you answered, what to do next and what the study cannot show. A new call of <code>babregen</code> changes nothing in it unless other files of the study have changed.</p>
+</section>
+<section id="the-suggestions" class="level2">
+<h2 class="anchored" data-anchor-id="the-suggestions">The suggestions</h2>
+<p>Some verdicts leave something for you to repair: <em>Evaluation gap</em>, <em>Record gap</em> and <em>Overstrict evaluation</em>. After the account, <code>babregen</code> asks whether the model shall suggest a change for each of them. For an Evaluation gap it writes one test, for the other two a new wording of one sentence of the records. The model that writes a sentence sees the record and the signatures and docstrings of the unit, never the code. Where your reason names no value and no name from the code, <code>babregen</code> first asks you what the records should say.</p>
+<p><code>babregen</code> tries every suggestion before you see it. A test must pass on your module, notice at least one of the changes and have no import of its own; the question shows which changes it noticed and with which error. A sentence must keep within 5 sentences and 120 words. A reply that does not pass is asked once more, and if that fails too, the account lists the case as open.</p>
+<p>You then accept each suggestion or not. An accepted one is one commit, made only if <code>babregen check</code> finds nothing new apart from a warning that the old runs judged the records as they were. You take it back with <code>git revert</code>. The suggestions come from <code>mistral-5-nano</code>; on a machine that cannot hold it, <code>babregen</code> says so and suggests nothing. </p>
+<p>After the last suggestion, every accepted rebuild of a unit with a new test is scored once more, into <code>recheck/</code> of the study directory. The account then says in one sentence how many of them still pass. A rebuild that now fails shows that the gap was real; the counts of the study stay as they are.</p>
+<p><em>ask for another suggestion</em> is offered once for each suggestion and takes about a minute.</p>
+</section>
+<section id="the-follow-up-study" class="level2">
+<h2 class="anchored" data-anchor-id="the-follow-up-study">The follow-up study</h2>
+<p>A suggestion that you accepted changes what the model reads for a rebuild. If a rebuild of a changed unit had failed, <code>babregen</code> then asks whether it shall propose a follow-up study. It rebuilds these units twice with the same seeds, from the records before your changes and from the records after them. Its plan is shown first, and nothing runs before you agree. Its account begins with <em>Did your changes help?</em> and says for each model how many more or fewer rebuilds were accepted. If every rebuild of the changed units was accepted before, no follow-up study is offered, because it could not show an improvement. </p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/bartzandbartz-research\.github\.io\/babregen\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

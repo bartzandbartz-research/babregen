@@ -1,0 +1,19 @@
+# events.Event { #babregen.events.Event }
+
+```python
+events.Event(id, parent, name, start, seconds, status, attributes)
+```
+
+One step of a run.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name       | Type                                                                     | Description                                                              |
+|------------|--------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| id         | [int](`int`)                                                             | The number of the event in its run, from 1 in the order of the starts.   |
+| parent     | [int](`int`)                                                             | The id of the step that this step is part of, or 0 for the first.        |
+| name       | [str](`str`)                                                             | What kind of step it is, for example ``run``, ``session`` or ``pytest``. |
+| start      | [str](`str`)                                                             | UTC ``YYYY-MM-DDTHH:MM:SS.mmmZ``.                                        |
+| seconds    | [float](`float`)                                                         | How long the step took; 0.0 for an event that marks a moment.            |
+| status     | [str](`str`)                                                             | ``ok``, or ``error`` when the step ended with an exception.              |
+| attributes | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | What the step recorded about itself, by key.                             |
