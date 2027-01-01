@@ -137,7 +137,9 @@ failed tests in a fold of their own and the intent items closest to the failure;
 the records and the whole rebuild are in one fold. A
 button takes the last answer back. In the second part of the judgements the conversation is
 folded but for its opening or its last sentence. A question about a suggestion has the same two
-columns, with its question on top and the conversation in one line."""
+columns, with its question on top and the conversation in one line. The border between the two
+columns and the border between the conversation and the question are dragged to make one part
+larger and the other smaller."""
 reason = """
 
 The view must lead to the question and keep it in sight while the evidence is read; in walked
@@ -148,6 +150,7 @@ evaluations = [
     "test_a_crash_has_one_question_with_the_same_three_verdicts",
     "test_the_second_part_folds_what_was_said_before",
     "test_a_suggestion_has_its_question_on_top_as_a_failed_rebuild_has",
+    "test_the_borders_between_the_parts_are_dragged",
 ]
 decisions = ["walk-to-the-next-decision"]
 

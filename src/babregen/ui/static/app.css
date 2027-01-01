@@ -41,14 +41,20 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(22rem, 2fr) 3fr;
+  grid-template-columns: minmax(22rem, 2fr) auto 3fr;
 }
 
-#left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+#left { display: flex; flex-direction: column; min-height: 0; }
+.bar { flex: none; background: var(--line); touch-action: none; }
+.bar:hover, #high { background: var(--accent); }
+#wide { width: 5px; cursor: col-resize; }
+#high { height: 5px; cursor: row-resize; }
+#left:has(#ask:empty) #high { display: none; }
+#left[style]:has(#ask:not(:empty)) #talk { flex: 0 0 var(--high); max-height: none; }
+#left[style] #ask { flex: 1; max-height: none; }
 #talk { flex: 1; overflow: auto; padding: 0 1.2rem; color: var(--quiet); }
 #talk .said:last-child { color: var(--text); }
 #ask { max-height: var(--ask, 65%); overflow: auto; padding: 0 1.2rem; }
-#ask:not(:empty) { border-top: 2px solid var(--accent); }
 #panel { overflow: auto; padding: 0 1.2rem 1.2rem; }
 #panel > *, #talk > * { max-width: min(62rem, 100%); }
 
@@ -111,7 +117,7 @@ summary { cursor: pointer; margin: 0.6rem 0; }
 details.group, details.group > summary { margin: 0.25rem 0; }
 details.group > :not(summary) { margin-left: 1rem; }
 main:has(.focus) #talk { flex: 0 0 auto; max-height: 5.4rem; }
-main:has(.focus) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); --ask: none; }
+main:has(.focus) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); --ask: none; }
 .focus > .number, .focus > .question, .focus > .question p { display: inline; margin-right: 0.6rem; }
 .focus form.reason:has(> input):not([hidden]) { display: flex; gap: 0.5rem; margin: 0 0 0.4rem; white-space: nowrap; }
 .links button, .focus > button { border: 0; padding: 0 1rem 0 0; color: var(--accent); }
@@ -132,7 +138,7 @@ svg { display: block; max-width: 100%; fill: var(--text); font-size: 13px; }
 
 @media (max-width: 900px) {
   body { height: auto; }
-  main { grid-template-columns: 1fr; }
-  #left { border-right: 0; }
+  main { grid-template-columns: 1fr !important; }
+  #wide { display: none; }
   #ask { max-height: none; }
 }

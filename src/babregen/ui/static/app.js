@@ -73,6 +73,20 @@ document.querySelector("main").addEventListener("click", async (event) => {
   if (!reply.opened && !chosen.nextSibling?.data?.startsWith(" VS Code")) chosen.after(` VS Code did not open${away}. The file is ${reply.path}.`);
 }, true);
 
+// A border between two parts is dragged to make one larger and the other smaller.
+document.querySelectorAll(".bar").forEach((bar) => {
+  bar.onpointerup = () => (bar.onpointermove = null);
+  bar.onpointerdown = (down) => {
+    bar.setPointerCapture(down.pointerId);
+    bar.onpointermove = (move) => {
+      const left = part("left"), box = left.getBoundingClientRect();
+      const width = Math.max(200, Math.min(move.clientX - box.left, innerWidth - 200));
+      if (bar.id === "wide") document.querySelector("main").style.gridTemplateColumns = `${width}px auto minmax(0, 1fr)`;
+      else left.style.setProperty("--high", `${Math.max(40, Math.min(move.clientY - box.top, box.height - 120))}px`);
+    };
+  };
+});
+
 part("stop").addEventListener("click", () => {
   if (running !== "rebuild" || confirm("The rebuild that runs now is repeated next time. Stop?")) {
     send("stop", {});

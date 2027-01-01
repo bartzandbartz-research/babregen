@@ -316,6 +316,23 @@ def test_a_suggestion_has_its_question_on_top_as_a_failed_rebuild_has():
     assert ".focus form.reason:has(> input):not([hidden])" in css
 
 
+def test_the_borders_between_the_parts_are_dragged():
+    static = Path(render.__file__).parent / "static"
+    page, css = (static / "index.html").read_text(), (static / "app.css").read_text()
+    script = (static / "app.js").read_text()
+    # one border between the conversation and the question, one between the columns
+    assert page.index('id="talk"') < page.index('id="high" class="bar"')
+    assert page.index('id="high"') < page.index('id="ask"') < page.index('id="wide"')
+    assert page.index('id="wide" class="bar"') < page.index('id="panel"')
+    assert "#wide { width: 5px; cursor: col-resize; }" in css
+    assert "#high { height: 5px; cursor: row-resize; }" in css
+    assert "#left:has(#ask:empty) #high { display: none; }" in css  # nothing to part
+    assert "flex: 0 0 var(--high); max-height: none;" in css
+    assert 'left.style.setProperty("--high"' in script
+    assert "gridTemplateColumns = `${width}px auto minmax(0, 1fr)`" in script
+    assert "bar.onpointerup = () => (bar.onpointermove = null);" in script
+
+
 def test_the_window_shows_the_answers_their_trust_and_the_wait():
     window = {
         "said": [

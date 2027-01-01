@@ -5,7 +5,7 @@ summary = """
 babregen page: the second view of a walk, which runs in the main thread beside the server of the
 page. It keeps the conversation, waits for the answer of the page, follows a walk of another
 process and notes port and token for a later start. With desk, the page stays below
-2,150 lines, raised from 2,000 for the window of questions."""
+2,175 lines, raised from 2,000 for the window of questions and for the borders that are dragged."""
 pace = "slow"
 requires = ["git", "lsof"]
 public = ["Page", "detach", "run"]
