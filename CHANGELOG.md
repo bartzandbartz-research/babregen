@@ -1,4 +1,17 @@
 
+## [4.1.1](https://github.com/bartzandbartz-research/babregen/compare/v4.1.0...v4.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **walk:** say that the counter of a judgement step counts answers ([91c97f9](https://github.com/bartzandbartz-research/babregen/commit/91c97f9136602f955baae23c5d15f9a1814ddc57))
+
+
+### Features
+
+* **ui:** drag the borders between the parts of the page ([6c6c1b6](https://github.com/bartzandbartz-research/babregen/commit/6c6c1b68406b1ae5bcbcabf221505aabfd612459))
+
+
 ## [4.1.0](https://github.com/bartzandbartz-research/babregen/compare/v4.0.0...v4.1.0) (2026-12-31)
 
 
