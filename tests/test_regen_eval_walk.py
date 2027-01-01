@@ -154,11 +154,11 @@ def test_the_first_judgement_is_introduced_and_every_place_has_its_status(
     gate, coding = questions(person)
     assert (
         gate["status"]
-        == "Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1"
+        == "Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 answered"
     )
     assert (
         coding["status"]
-        == "Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1"
+        == "Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1 answered"
     )
     assert person.asked[0]["status"] == "The plan of the study is proposed"
 

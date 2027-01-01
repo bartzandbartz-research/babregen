@@ -129,7 +129,7 @@ Your answers go into the account of the study. After it babregen can let a model
 a test for an Evaluation gap and a sentence of the records for a Record gap. Nothing in
 your project changes until you accept a suggestion.
 
--- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 --
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 answered --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
 Advice: Harmless change. Both changes alter what _helper returns. No public function
@@ -193,7 +193,7 @@ Type w and press return to print the whole functions and records here.
 > 6
 Asking the model. This takes a few minutes.
 
--- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 --
+-- Part 1, mutation testing (gate): surviving mutants are judged: 0 of 1 answered --
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 
 Advice: Harmless change. Both changes alter what _helper returns. No public function
@@ -260,7 +260,7 @@ change it, you type c at the next question, or delete the block with id
 Your answers are committed.
 Now the failed rebuilds, one case of each frequent kind.
 
--- Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1 --
+-- Part 2, regeneration (coding): failed rebuilds are judged: 0 of 1 answered --
 Why did this rebuild of core.calc fail? (seed 2; 5 of 5 failed runs)
 The advice is about seed 2. The other 4 runs fail the same tests, perhaps for another
 reason.

@@ -1660,7 +1660,7 @@ class _Walk:
             if item["place"] == "gate"
             else "Part 2, regeneration (coding): failed rebuilds are judged"
         )
-        self.status = f"{what}: {done} of {place['total']}"
+        self.status = f"{what}: {done} of {place['total']} answered"
         asked = self._asked(item, stored) | place
         with self.listening(item) as listener:
             while True:
@@ -2147,7 +2147,9 @@ class _Walk:
         block = self.found.items[0]
         asked_of = [b for b in stored.latest if not b["problem"]]
         number = len(asked_of) - len(self.found.items) + 1
-        self.status = f"Suggestions are judged: {number - 1} of {len(asked_of)}"
+        self.status = (
+            f"Suggestions are judged: {number - 1} of {len(asked_of)} answered"
+        )
         asked = self._suggested(block, number, len(asked_of), _suggest_minutes(stored))
         while (answer := self.ask(asked)) and answer.choice == "case":
             pieces = [f"{p['title']}:\n{p['text']}" for p in asked["evidence"]]  # type: ignore[attr-defined]
