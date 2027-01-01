@@ -1,4 +1,23 @@
 
+## [4.2.0](https://github.com/bartzandbartz-research/babregen/compare/v4.1.1...v4.2.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* **why:** mark a changed bundle as changed ([57e266e](https://github.com/bartzandbartz-research/babregen/commit/57e266edb6bb3fae3f65a666b9776accde3eeb74))
+
+
+### Documentation
+
+* **reference:** regenerate the pages of check_unit and add_intent ([487ee56](https://github.com/bartzandbartz-research/babregen/commit/487ee56f4b45d90f29d9ac60b7a63c23c604624f))
+
+
+### Features
+
+* **write:** let add intent name an evaluation that is still to be written ([ffb129a](https://github.com/bartzandbartz-research/babregen/commit/ffb129a5abacbbed6e68e494ad424ac151c35b1a))
+* **checks:** warn when a list of the public names misses a new one (DELETE04) ([11e83e9](https://github.com/bartzandbartz-research/babregen/commit/11e83e9f194977da0d5eeef73e23d72c58f20f98))
+
+
 ## [4.1.1](https://github.com/bartzandbartz-research/babregen/compare/v4.1.0...v4.1.1) (2027-01-01)
 
 
